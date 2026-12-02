@@ -1,0 +1,161 @@
+docs/validation.md
+  s_feeb165a6959ba::t_b89ff15e52fb34 7-36
+src/saga2/motion.cpp
+  s_feeb165a6959ba::t_f03a54fae18ed1 554-556,558-560,563-566,569-571,573-578,580-581,583,615,921
+  s_feeb165a6959ba::t_5217124906cf28 26-27,619,621-642,644,647-673,675-680,682,685-693,695-701,703-722,725-732,734,737-759,762-771,773,776-781,784-793,795,798-820,823-829,831,834-839,843-850,852,854-861,864-866,868-882,885-891,894-896,898-900,902,909-911
+  s_feeb165a6959ba::t_efdc0fd8653539 38-39,582,584-601,604-611,613-614,616-618,912-915,917,920,922-927,929,931-937,940-950,952,1002,1007,1011,1025,1029,1033,1037,1041,1045,1049,1053,1057,1061,1109
+src/saga2/motion_ladder.cpp
+  s_feeb165a6959ba::t_f03a54fae18ed1 1-27,39-250
+  s_feeb165a6959ba::t_0f430357231dfd 28-38
+src/saga2/object_view.cpp
+  s_feeb165a6959ba::t_f03a54fae18ed1 69
+  s_feeb165a6959ba::t_7b2a6634956813 1-68,70-469
+research/code-health-refactoring.json
+  s_feeb165a6959ba::t_7c35a18f096511 1-435
+src/saga2/motion_defense.cpp
+  s_feeb165a6959ba::t_f03a54fae18ed1 1-27,39-458
+  s_feeb165a6959ba::t_753e8c7abef03e 28-38
+src/saga2/motion_commands.cpp
+  s_feeb165a6959ba::t_f03a54fae18ed1 1-27,39-870
+  s_feeb165a6959ba::t_28f4ff11a217b5 28-38
+src/saga2/motion_walk.cpp
+  s_feeb165a6959ba::t_f03a54fae18ed1 1-27,39-585
+  s_feeb165a6959ba::t_c00dfa1e3143f0 28-38
+src/saga2/contain.h
+  s_feeb165a6959ba::t_8e4465fcc4c9a5 199
+  s_feeb165a6959ba::t_387feffd4282f8 198
+src/audio/nuked.cpp
+  s_feeb165a6959ba::t_5217124906cf28 1107,1113,1159,1189-1191
+  s_feeb165a6959ba::t_bb8cc2082e136c 1533,1535-1537,1539-1546,1548-1564,1566,1568,1570-1573,1575-1577,1579-1589,1635
+  s_feeb165a6959ba::t_8e4465fcc4c9a5 1077-1101
+src/saga2/actor.h
+  s_feeb165a6959ba::t_41e486e01215c5 954-961
+docs/architecture.md
+  s_feeb165a6959ba::t_a10c886fbed115 5-14
+src/saga2/motion_archive.cpp
+  s_feeb165a6959ba::t_f03a54fae18ed1 1-27,39-584
+  s_feeb165a6959ba::t_411de5a850547e 28-38
+src/saga2/motion_ballistics.cpp
+  s_feeb165a6959ba::t_f03a54fae18ed1 1-27,39-299
+  s_feeb165a6959ba::t_e83a728ac14754 28-38
+src/platform/probe.cpp
+  s_feeb165a6959ba::t_f0fc0fe73461a5 55-88,91-93,101-102,107-108,111-112,117-119,125,127-128,135-137,143-145,163-164,167-169,190-191,201-203,253-255,293-295,299-301,316-318,427-433,435
+  s_feeb165a6959ba::t_5217124906cf28 89-90,94-100,103-106,109-110,113-116,120-124,126,129-134,138-142,146-162,165-166,170-189,192-200,204-252,256-292,296-298,302-315,319-320,323-324,327-335,338,342,344-347,350-352,355-365,367-369,371,373-394,398-400,402-404,407-409,411-413,416
+  s_feeb165a6959ba::t_fc1f41035ca7c9 2,5
+src/saga2/actor_behavior.cpp
+  s_feeb165a6959ba::t_d30c63b8e56a54 1-28,30-31,33,36-37,40-994
+  s_feeb165a6959ba::t_e2a32e91972b01 29,32,34-35,38-39
+src/saga2/path.cpp
+  s_feeb165a6959ba::t_5217124906cf28 922-1005,1015-1126
+  s_feeb165a6959ba::t_0bf1ad3a9c4481 1011
+  s_feeb165a6959ba::t_2be18d77f2c62f 34-35,77-78,80-81,83-84,386-388,919-921,1006-1010,1012-1014,1127-1128,1184,1187-1188
+src/saga2/motion_fall.cpp
+  s_feeb165a6959ba::t_f03a54fae18ed1 1-27,39-173
+  s_feeb165a6959ba::t_44f60ef0348579 28-38
+third_party/README.md
+  s_feeb165a6959ba::t_cc6826553ce658 14-24
+src/saga2/motion_attack.cpp
+  s_feeb165a6959ba::t_f03a54fae18ed1 1-27,39-501
+  s_feeb165a6959ba::t_64599442a3d8a4 28-38
+src/saga2/contain.cpp
+  s_feeb165a6959ba::t_5217124906cf28 315-316,332-333,337-339,342-343,384-390,392-394,398-399,405,410,417-418,679-680,688-689,698,886-887,898,902-903,905-912,928-931,935-936,1242-1248,1256-1257,1259-1260,1264,1271,1276,1282-1284
+  s_feeb165a6959ba::t_387feffd4282f8 313-314,317-331,334-336,340-341,344-347,372,391,395-397,400-404,406-409,411-416,1250-1251,1253-1254,1262-1263,1266-1270,1272-1275,1277-1281
+  s_feeb165a6959ba::t_bb8cc2082e136c 880-885,888-897,899-901,904,913-917
+  s_feeb165a6959ba::t_8e4465fcc4c9a5 681-687,690-697,699-708,729
+src/saga2/intrface.cpp
+  s_feeb165a6959ba::t_8392ab9f7baac3 3113-3114,3119-3123,3157-3160,3165-3170,3174-3187,3192-3194,3218,3227
+  s_feeb165a6959ba::t_f32e1c65a1fe99 3124-3156
+  s_feeb165a6959ba::t_5217124906cf28 3115-3118,3161-3164,3171-3173,3188-3191
+src/saga2/motion.h
+  s_feeb165a6959ba::t_5217124906cf28 29-30
+  s_feeb165a6959ba::t_45d591f5e663ee 278-287,317-321,583-592
+  s_feeb165a6959ba::t_2f686c4ee7225a 263-277
+src/saga2/actor_animation.cpp
+  s_feeb165a6959ba::t_d30c63b8e56a54 1-28,30-31,33,36-37,40-376
+  s_feeb165a6959ba::t_17ad7fa5c26402 29,32,34-35,38-39
+src/saga2/actor_prototype.cpp
+  s_feeb165a6959ba::t_d30c63b8e56a54 1-28,30-31,33,36-37,40-902
+  s_feeb165a6959ba::t_d8c1f8febc92c2 29,32,34-35,38-39
+CMakeLists.txt
+  s_feeb165a6959ba::t_c8589fc37466dd 35-43
+src/platform/probe_carried_storage.cpp
+  s_feeb165a6959ba::t_5312ee8687d093 1-444
+src/platform/probe_container_escape.cpp
+  s_feeb165a6959ba::t_86e69bb28dbecc 1-144
+src/platform/probe_container_owners.cpp
+  s_feeb165a6959ba::t_e43e7f07802255 1-248
+src/platform/probe_controls.cpp
+  s_feeb165a6959ba::t_49c4e29199ff70 1-201
+src/platform/probe_documents.cpp
+  s_feeb165a6959ba::t_657f232f34b7d1 1-326
+src/platform/probe_inventory.cpp
+  s_feeb165a6959ba::t_73b75d267fd17d 1-442
+src/platform/probe_map_shortcut.cpp
+  s_feeb165a6959ba::t_d98f1fb5a3e462 1-331
+src/platform/probe_mental_owners.cpp
+  s_feeb165a6959ba::t_a502b965f6afda 1-195
+src/platform/probe_mental_scroll.cpp
+  s_feeb165a6959ba::t_b0f01f5fb2c2fb 1-327
+src/platform/probe_options.cpp
+  s_feeb165a6959ba::t_00cd75f1e0237c 1-128
+src/platform/probe_physical_order.cpp
+  s_feeb165a6959ba::t_a20ecc2e8d226b 1-341
+src/platform/probe_sidebar.cpp
+  s_feeb165a6959ba::t_7a448908171a95 1-646
+src/platform/probe_speech.cpp
+  s_feeb165a6959ba::t_36a65e429462ae 1-323
+src/platform/probe_spell_order.cpp
+  s_feeb165a6959ba::t_a828248a4b3f8f 1-381
+src/platform/smoke_probe_internal.h
+  s_feeb165a6959ba::t_a439b8321b8ffe 1-166
+src/platform/widescreen_probe.cpp
+  s_feeb165a6959ba::t_ad1ae55fc8ee73 2,4,563,887-888
+src/platform/widescreen_probe_internal.h
+  s_feeb165a6959ba::t_0be88c1438fc31 1-72
+src/saga2/actor.cpp
+  s_feeb165a6959ba::t_5d515bb754c93a 1221-1222
+src/saga2/motion_internal.h
+  s_feeb165a6959ba::t_8868c9e96c8870 1-38
+src/saga2/object_iterators.cpp
+  s_feeb165a6959ba::t_73dec6acc94d0b 1-853
+src/saga2/object_sensors.cpp
+  s_feeb165a6959ba::t_c347d7912efd53 1-464
+src/saga2/object_world.cpp
+  s_feeb165a6959ba::t_fbe498bb9494ef 1-1045
+src/saga2/path_nearby.cpp
+  s_feeb165a6959ba::t_a13cfc6eb17708 1-518
+src/saga2/path_terrain.cpp
+  s_feeb165a6959ba::t_548f931330247a 1-580
+src/saga2/path_terrain.h
+  s_feeb165a6959ba::t_7c5b36b4ae3e71 1-172
+src/saga2/tile.cpp
+  s_feeb165a6959ba::t_6be5133d249238 47-48,155,157,175-176,272-274,276,278-280,282,286,289-290,292-294,297-298,300-302,305-308,312,314-315,317-324,329-330,333-334,336-338,340-342,344,347-349
+src/saga2/tile_active.cpp
+  s_feeb165a6959ba::t_ae1b181ea72135 1-899
+src/saga2/tile_internal.h
+  s_feeb165a6959ba::t_c5b07606861e60 1-120
+src/saga2/tile_pick.cpp
+  s_feeb165a6959ba::t_28e1cfbab09fb5 1-842
+src/saga2/tile_platform.cpp
+  s_feeb165a6959ba::t_32e29101542aaf 1-718
+src/saga2/tile_render.cpp
+  s_feeb165a6959ba::t_1655bf89a23cba 1-736
+src/saga2/tile_resources.cpp
+  s_feeb165a6959ba::t_537ac0123815c5 1-521
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "66af12cc84a416bd1eeb1e82d801b3ed2a5e173f",
+  "prompts": {},
+  "sessions": {
+    "s_feeb165a6959ba": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a232f3-83eb-7483-9047-d8f7259f3e69",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Celtian <dominik.hladik@seznam.cz>"
+    }
+  }
+}
