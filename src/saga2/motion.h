@@ -319,6 +319,7 @@ private:
 	void findWalkTarget(WalkState &state);
 	void chooseWalkStep(WalkState &state);
 	void finishWalkStep(WalkState &state);
+	int16 walkAnimation(WalkState &state);
 	void walkAction();
 	void giveAction();
 

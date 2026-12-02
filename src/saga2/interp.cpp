@@ -577,6 +577,68 @@ static void print_stack(int16 *_stackBase, int16 *stack) {
 #define D_OP2(x) debugC(1, kDebugScripts, "[%04ld 0x%04lx]: %s [%p] = %d", long(pc - _codeSeg - 1), long(pc - _codeSeg - 1), #x, (void *)addr, *stack)
 #define D_OP3(x) debugC(1, kDebugScripts, "[%04ld 0x%04lx]: %s [%p] %d", long(pc - _codeSeg - 1), long(pc - _codeSeg - 1), #x, (void *)addr, *addr)
 
+void Thread::switchBranch(uint8 *&pc, int16 *&stack) {
+	int16 n, w;
+	D_OP(kOpJmpSwitch);
+	IMMED_WORD(n); // n = number of cases
+	w = *stack++;  // w = value on stack
+	{
+		uint16 val, jmp;
+
+		while (n--) {
+			IMMED_WORD(val); // val = case value
+			IMMED_WORD(jmp); // jmp = address to jump to
+			debugC(3, kDebugScripts, "Case %d: jmp %d", val, jmp);
+
+			if (w == val) {	 // if case values match
+				BRANCH(jmp); // jump to case
+				break;
+			}
+		}
+		if (n < 0) {
+			IMMED_WORD(jmp); // def = jump offset for default
+			BRANCH(jmp);	 // take default jump
+		}
+	}
+}
+
+void Thread::randomBranch(uint8 op, uint8 *&pc, int16 *&stack) {
+	int16 n;
+
+	if (op == kOpJmp_seedrandom)
+		D_OP(kOpJmp_seedrandom);
+	else
+		D_OP(op_random);
+
+	if (op == kOpJmpRandom) {
+		IMMED_WORD(n);									  // n = number of cases
+		IMMED_WORD(n);									  // total probability
+		n = (uint16)(g_vm->_rnd->getRandomNumber(n - 1)); // random number between 0 and n-1
+	} else {
+		int16 seed, r;
+
+		seed = *stack++; // the seed value
+		IMMED_WORD(r);	 // n = restriction
+		IMMED_WORD(n);	 // n = number of cases
+		IMMED_WORD(n);	 // total probability
+
+		n = RRandom(n, r, seed);
+	}
+
+	for (;;) {
+		uint16 val, jmp;
+
+		IMMED_WORD(val); // val = probability of this case
+		IMMED_WORD(jmp); // jmp = address to jump to
+
+		n -= val;		 // subtract prob from overall prob
+		if (n < 0) {	 // if number within range
+			BRANCH(jmp); // jump to prob
+			break;
+		}
+	}
+}
+
 bool Thread::interpret() {
 	uint8               *pc,
 	                    *addr;
@@ -953,66 +1015,11 @@ bool Thread::interpret() {
 			break;
 
 		case kOpJmpSwitch:
-			D_OP(kOpJmpSwitch);
-			IMMED_WORD(n);                  // n = number of cases
-			w = *stack++;                   // w = value on stack
-			{
-				uint16      val,
-				            jmp;
-
-				while (n--) {
-					IMMED_WORD(val);         // val = case value
-					IMMED_WORD(jmp);         // jmp = address to jump to
-					debugC(3, kDebugScripts, "Case %d: jmp %d", val, jmp);
-
-					if (w == val) {         // if case values match
-						BRANCH(jmp);         // jump to case
-						break;
-					}
-				}
-				if (n < 0) {
-					IMMED_WORD(jmp);         // def = jump offset for default
-					BRANCH(jmp);             // take default jump
-				}
-			}
+			switchBranch(pc, stack);
 			break;
-
-		case kOpJmp_seedrandom:             // seeded random jump
-		case kOpJmpRandom:                 // random jump
-			if (op == kOpJmp_seedrandom)
-				D_OP(kOpJmp_seedrandom);
-			else
-				D_OP(op_random);
-
-			if (op == kOpJmpRandom) {
-				IMMED_WORD(n);              // n = number of cases
-				IMMED_WORD(n);              // total probability
-				n = (uint16)(g_vm->_rnd->getRandomNumber(n - 1));     // random number between 0 and n-1
-			} else {
-				int16   seed,
-				        r;
-
-				seed = *stack++;            // the seed value
-				IMMED_WORD(r);              // n = restriction
-				IMMED_WORD(n);              // n = number of cases
-				IMMED_WORD(n);              // total probability
-
-				n = RRandom(n, r, seed);
-			}
-
-			for (;;) {
-				uint16  val,
-				        jmp;
-
-				IMMED_WORD(val);             // val = probability of this case
-				IMMED_WORD(jmp);             // jmp = address to jump to
-
-				n -= val;                   // subtract prob from overall prob
-				if (n < 0) {                // if number within range
-					BRANCH(jmp);             // jump to prob
-					break;
-				}
-			}
+		case kOpJmp_seedrandom:
+		case kOpJmpRandom:
+			randomBranch(op, pc, stack);
 			break;
 
 		case kOpNegate:
@@ -1556,6 +1563,36 @@ void Thread::write(Native::MemoryWriteStreamDynamic *out) {
 //-----------------------------------------------------------------------
 //	Thread dispatcher
 
+void Thread::wakeIfReady() {
+	if (_flags & kTFWaiting) {
+		switch (_waitType) {
+
+		case kWaitDelay:
+
+			//  Wake up the thread!
+
+			if (_waitAlarm.check())
+				_flags &= ~kTFWaiting;
+			break;
+
+		case kWaitFrameDelay:
+
+			if (_waitFrameAlarm.check())
+				_flags &= ~kTFWaiting;
+			break;
+
+		case kWaitTagSemaphore:
+			if (_waitParam->isExclusive() == false) {
+				_flags &= ~kTFWaiting;
+				_waitParam->setExclusive(true);
+			}
+			break;
+		default:
+			break;
+		}
+	}
+}
+
 void Thread::dispatch() {
 	Thread              *th,
 	                    *nextThread;
@@ -1598,33 +1635,7 @@ void Thread::dispatch() {
 			continue;
 		}
 
-		if (th->_flags & kTFWaiting) {
-			switch (th->_waitType) {
-
-			case kWaitDelay:
-
-				//  Wake up the thread!
-
-				if (th->_waitAlarm.check())
-					th->_flags &= ~kTFWaiting;
-				break;
-
-			case kWaitFrameDelay:
-
-				if (th->_waitFrameAlarm.check())
-					th->_flags &= ~kTFWaiting;
-				break;
-
-			case kWaitTagSemaphore:
-				if (th->_waitParam->isExclusive() == false) {
-					th->_flags &= ~kTFWaiting;
-					th->_waitParam->setExclusive(true);
-				}
-				break;
-			default:
-				break;
-			}
-		}
+		th->wakeIfReady();
 
 		do {
 			if (th->_flags & (kTFWaiting | kTFFinished | kTFAborted))

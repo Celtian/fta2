@@ -405,6 +405,7 @@ public:
 
 private:
 	//  Unclipped text rendering
+	void drawStringShadow(const char *str, int16 len, int xpos, uint8 *buffer, uint16 stride);
 	void drawStringChars(const char *, int16, gPixelMap &, int, int);
 	//  Clipped but still low-level
 	int16 drawClippedString(const char *str, int16 len, int xpos, int ypos);

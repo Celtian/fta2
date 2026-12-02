@@ -37,6 +37,7 @@ class ContainerView;
 class ScrollingContainerView;
 class ActorContainerView;
 class ReadyContainerView;
+struct Sprite;
 class SmallContainerView;
 class EnchantContainerView;
 //		gWindow
@@ -217,7 +218,10 @@ private:
 
 class ReadyContainerView : public ContainerView {
 private:
+	void drawSlotImage(gPort &port, const Point16 &pos, int16 index);
 	void drawSlotBackgrounds(gPort &port, const Point16 &offset);
+	void drawReadyItem(gPort &port, GameObject *item, const Point16 &slot,
+	                   const Point16 &sprPos, Sprite *spr);
 	void            **_backImages;       // pointers to background imagery
 	int16           _numIm;
 

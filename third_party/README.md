@@ -11,6 +11,18 @@ The product is GPL-3.0-or-later. Original game data is neither relicensed nor in
 
 ## Changes to imported code
 
+The 2026-12-02 minimum-5.0 pass separates UI event phases, follower sensing,
+equipment-use discovery, ready-container rendering, path terrain sweeps and
+backtracking, stair walking animation, script branch decoding and thread wake-up.
+Text outlines share their original 16-bit pixel operation; shadows, italics and
+dialogue bitmap rendering retain the original layout. MIDI timed events and SysEx
+delay handling are separate; OPL3 drum keys share one ordered operation and
+envelope timer advancement is isolated. Miles timbre stream/file selection and
+entry counting retain the original precedence and parsing rules. Imported
+versions, licences, copyright headers, sample timing, RNG order and save layouts
+remain unchanged. See `research/code-health-5-validation.json` for measured scores
+and the executed integration, sanitizer, reference and differential checks.
+
 The subsequent 2026-12-02 minimum-4.5 pass simplifies actor needs/morale, path
 backtracking, terrain support, roof ripping, container reordering and wheel-target
 resolution. Object rendering separates pose preparation, held sprites, part order

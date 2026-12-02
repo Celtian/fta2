@@ -775,6 +775,169 @@ static ContainerView *findWheelView(const Native::Event &event, Native::List<gWi
 	return wheelView;
 }
 
+void gToolBase::handleWheel(const Native::Event &event, ContainerView *wheelView) {
+	if (lockUINest == 0) {
+		if (CDocument *document = dynamic_cast<CDocument *>(topWindow())) {
+			if (ModalWindow::_current == document) {
+				Rect16 box = document->getExtent();
+				document->handleWheel(Point16(event.mouse.x - box.x, event.mouse.y - box.y),
+									  event.wheelY);
+			}
+		}
+		const bool spellDrag = wheelView && _activePanel == wheelView &&
+							   wheelView->isSpellDragging() && _curMouseState.left &&
+							   !_curMouseState.right && !_rightDrag;
+		if (wheelView &&
+			(spellDrag ||
+			 (!_curMouseState.left && !_curMouseState.right && !_leftDrag && !_rightDrag)) &&
+			!g_vm->_cnm->_objToGet) {
+			const auto box = wheelView->_window.getExtent();
+			const auto grid = wheelView->getExtent();
+			wheelView->handleWheel(
+				Point16(event.mouse.x - box.x - grid.x, event.mouse.y - box.y - grid.y),
+				event.wheelY);
+		}
+	}
+}
+
+void gToolBase::dispatchMouseButtons(const gMouseState &prevState, int32 &lastClickTime,
+									 Point16 &lastClickPos) {
+	if (prevState.left != _curMouseState.left // if buttons changed state
+		|| prevState.right != _curMouseState.right) {
+
+		//  If both buttons were previously up, then a mouse
+		//  hit must have occurred.
+
+		if (prevState.left == 0 && prevState.right == 0) {
+
+			//  Check for mouse double-click. Check to see that
+			//  the elapsed time from the last click is less than
+			//  1/3 of a second, and that the mouse ptr hasn't moved
+			//  very much.
+
+			if (((uint32)(_msg._timeStamp - lastClickTime) < 333) || _curMouseState.left > 1 ||
+				_curMouseState.right > 1) {
+				Point16 diff = lastClickPos - _curMouseState.pos;
+
+				if (ABS(diff.x) + ABS(diff.y) < 6)
+					_msg._doubleClick = 1;
+			}
+
+			//  Record the last mouse time and position for
+			//  future double-click checks.
+
+			lastClickTime = _msg._timeStamp;
+			lastClickPos = _curMouseState.pos;
+
+			if (_mousePanel) {				// if over a control
+				setMsgQ(_msg, _mousePanel); // set up gPanelMessage
+				//				_msg._pickPos.x = _pickPos.x - _mousePanel->extent.x;
+				//				_msg._pickPos.y = _pickPos.y - _mousePanel->extent.y;
+				_msg._inPanel = 1;
+
+				if (_activeWindow && _activeWindow->isModal()) {
+					_mouseWindow = _activeWindow;
+				} else if (_mouseWindow == nullptr) {
+					_mouseWindow = &_mousePanel->_window;
+				}
+
+				if (_mouseWindow && _mouseWindow != _activeWindow) {
+					_msg._pickAbsPos = _pickPos;
+					//  Re-order the windows.
+					_mouseWindow->toFront();
+				}
+				// send it a hit message
+				if (_mousePanel->pointerHit(_msg)) {
+					_activePanel = _mousePanel;
+					if (_curMouseState.left)
+						_leftDrag = true;
+					else
+						_rightDrag = true;
+				}
+			}
+		} else if ((_leftDrag && _curMouseState.left == false) // check for release
+				   || (_rightDrag && _curMouseState.right == false)) {
+			if (_activePanel && _mousePanel) { // if a control is active
+				setMsg(_msg, _mousePanel);	   // send it a release message
+				_mousePanel->pointerRelease(_msg);
+			}
+			_leftDrag = _rightDrag = false;
+		}
+	}
+}
+
+bool gToolBase::updateMousePanel() {
+	gWindow *w;
+	gPanel *ctl, *pickPanel = nullptr;
+	//  If the point is within the window
+	Native::List<gWindow *>::iterator it;
+	for (it = _windowList.begin(); it != _windowList.end(); ++it) {
+		w = *it;
+		if (w->_extent.ptInside(_curMouseState.pos) || w->isModal()) {
+			//  Set up the pick position relative to the window
+
+			_pickPos.x = _curMouseState.pos.x - w->_extent.x;
+			_pickPos.y = _curMouseState.pos.y - w->_extent.y;
+
+			if ((ctl = w->hitTest(_pickPos)) != nullptr)
+				pickPanel = ctl;
+			else
+				pickPanel = w;
+
+			break;
+		}
+	}
+
+	if (it == _windowList.end()) {
+		return false;
+	}
+
+	_mouseWindow = w;
+
+	//  If the mouse is not over the control any more, tell it so.
+
+	if (_mousePanel && _mousePanel != pickPanel) {
+		if (&_mousePanel->_window != w) {
+			//  Temporarily adjust _pickPos to be relative to the old panel's window
+			//  instead of the new panel's window.
+			_pickPos.x = _curMouseState.pos.x - _mousePanel->_window._extent.x;
+			_pickPos.y = _curMouseState.pos.y - _mousePanel->_window._extent.y;
+
+			setMsgQ(_msg, _mousePanel); // set up gPanelMessage
+
+			_pickPos.x = _curMouseState.pos.x - w->_extent.x;
+			_pickPos.y = _curMouseState.pos.y - w->_extent.y;
+		} else {
+			setMsgQ(_msg, _mousePanel); // set up gPanelMessage
+		}
+		//			_msg._pickPos.x  = _pickPos.x - _mousePanel->extent.x;
+		//			_msg._pickPos.y  = _pickPos.y - _mousePanel->extent.y;
+		_msg._inPanel = 0;
+		_msg._pointerEnter = 0;
+		_msg._pointerLeave = 1;
+
+		_mousePanel->pointerMove(_msg);
+	}
+
+	//  If the mouse is over a new control, make that the current
+	//  mouse control.
+
+	if (pickPanel) {
+		setMsg(_msg, pickPanel); // set up gPanelMessage
+								 //			_msg._pickPos.x  = _pickPos.x - pickPanel->extent.x;
+								 //			_msg._pickPos.y  = _pickPos.y - pickPanel->extent.y;
+		_msg._leftButton = _curMouseState.left ? 1 : 0;
+		//			_msg._inPanel        = pickPanel->extent.ptInside(_pickPos);
+		_msg._pointerEnter = (_mousePanel == pickPanel) ? 0 : 1;
+		_msg._pointerLeave = 0;
+
+		_mousePanel = pickPanel;
+		_mousePanel->pointerMove(_msg);
+	} else
+		_mousePanel = nullptr;
+	return true;
+}
+
 void gToolBase::handleMouse(Native::Event &event, uint32 time) {
 	if (event.type == Native::EVENT_FOCUSLOST) {
 		leavePanel();
@@ -788,29 +951,10 @@ void gToolBase::handleMouse(Native::Event &event, uint32 time) {
 		wheelView = findWheelView(event, _windowList);
 	}
 	if (event.type == Native::EVENT_MOUSEWHEEL) {
-		if (lockUINest == 0) {
-			if (CDocument *document = dynamic_cast<CDocument *>(topWindow())) {
-				if (ModalWindow::_current == document) {
-					Rect16 box = document->getExtent();
-					document->handleWheel(Point16(event.mouse.x - box.x, event.mouse.y - box.y), event.wheelY);
-				}
-			}
-			const bool spellDrag = wheelView && _activePanel == wheelView &&
-			                       wheelView->isSpellDragging() && _curMouseState.left &&
-			                       !_curMouseState.right && !_rightDrag;
-			if (wheelView && (spellDrag || (!_curMouseState.left && !_curMouseState.right &&
-			    !_leftDrag && !_rightDrag)) && !g_vm->_cnm->_objToGet) {
-				const auto box = wheelView->_window.getExtent();
-				const auto grid = wheelView->getExtent();
-				wheelView->handleWheel(Point16(event.mouse.x - box.x - grid.x,
-				                              event.mouse.y - box.y - grid.y), event.wheelY);
-			}
-		}
+		handleWheel(event, wheelView);
 		return;
 	}
 	gWindow         *w = _activeWindow;
-	gPanel          *ctl,
-	                *pickPanel = nullptr;
 	static gMouseState prevState;
 	static int32    lastClickTime = 0x8000;
 	static Point16  lastClickPos;
@@ -908,75 +1052,9 @@ void gToolBase::handleMouse(Native::Event &event, uint32 time) {
 		}
 	}
 
-	if (!_activePanel /* && !ms.right */) {
-		//  If the point is within the window
-		Native::List<gWindow *>::iterator it;
-		for (it = _windowList.begin(); it != _windowList.end(); ++it) {
-			w = *it;
-			if (w->_extent.ptInside(_curMouseState.pos) || w->isModal()) {
-				//  Set up the pick position relative to the window
-
-				_pickPos.x = _curMouseState.pos.x - w->_extent.x;
-				_pickPos.y = _curMouseState.pos.y - w->_extent.y;
-
-				if ((ctl = w->hitTest(_pickPos)) != nullptr)
-					pickPanel = ctl;
-				else
-					pickPanel = w;
-
-				break;
-			}
-		}
-
-		if (it == _windowList.end()) {
-			prevState = _curMouseState;
-			return;
-		}
-
-		_mouseWindow = w;
-
-		//  If the mouse is not over the control any more, tell it so.
-
-		if (_mousePanel && _mousePanel != pickPanel) {
-			if (&_mousePanel->_window != w) {
-				//  Temporarily adjust _pickPos to be relative to the old panel's window
-				//  instead of the new panel's window.
-				_pickPos.x = _curMouseState.pos.x - _mousePanel->_window._extent.x;
-				_pickPos.y = _curMouseState.pos.y - _mousePanel->_window._extent.y;
-
-				setMsgQ(_msg, _mousePanel);        // set up gPanelMessage
-
-				_pickPos.x = _curMouseState.pos.x - w->_extent.x;
-				_pickPos.y = _curMouseState.pos.y - w->_extent.y;
-			} else {
-				setMsgQ(_msg, _mousePanel);        // set up gPanelMessage
-			}
-//			_msg._pickPos.x  = _pickPos.x - _mousePanel->extent.x;
-//			_msg._pickPos.y  = _pickPos.y - _mousePanel->extent.y;
-			_msg._inPanel     = 0;
-			_msg._pointerEnter = 0;
-			_msg._pointerLeave = 1;
-
-			_mousePanel->pointerMove(_msg);
-
-		}
-
-		//  If the mouse is over a new control, make that the current
-		//  mouse control.
-
-		if (pickPanel) {
-			setMsg(_msg, pickPanel);          // set up gPanelMessage
-//			_msg._pickPos.x  = _pickPos.x - pickPanel->extent.x;
-//			_msg._pickPos.y  = _pickPos.y - pickPanel->extent.y;
-			_msg._leftButton  = _curMouseState.left ? 1 : 0;
-//			_msg._inPanel        = pickPanel->extent.ptInside(_pickPos);
-			_msg._pointerEnter = (_mousePanel == pickPanel) ? 0 : 1;
-			_msg._pointerLeave = 0;
-
-			_mousePanel = pickPanel;
-			_mousePanel->pointerMove(_msg);
-		} else
-			_mousePanel = nullptr;
+	if (!_activePanel && !updateMousePanel()) {
+		prevState = _curMouseState;
+		return;
 	}
 
 	//  Fix up flags because earlier code may have changed them
@@ -986,69 +1064,7 @@ void gToolBase::handleMouse(Native::Event &event, uint32 time) {
 
 	//  Send appropriate button-press messages to the panels
 
-	if (prevState.left  != _curMouseState.left         // if buttons changed state
-	        || prevState.right != _curMouseState.right) {
-
-		//  If both buttons were previously up, then a mouse
-		//  hit must have occurred.
-
-		if (prevState.left == 0 && prevState.right == 0) {
-
-			//  Check for mouse double-click. Check to see that
-			//  the elapsed time from the last click is less than
-			//  1/3 of a second, and that the mouse ptr hasn't moved
-			//  very much.
-
-			if (((uint32)(_msg._timeStamp - lastClickTime) < 333)
-			        ||  _curMouseState.left > 1
-			        ||  _curMouseState.right > 1) {
-				Point16 diff = lastClickPos - _curMouseState.pos;
-
-				if (ABS(diff.x) + ABS(diff.y) < 6)
-					_msg._doubleClick = 1;
-			}
-
-			//  Record the last mouse time and position for
-			//  future double-click checks.
-
-			lastClickTime = _msg._timeStamp;
-			lastClickPos = _curMouseState.pos;
-
-			if (_mousePanel) {               // if over a control
-				setMsgQ(_msg, _mousePanel);        // set up gPanelMessage
-//				_msg._pickPos.x = _pickPos.x - _mousePanel->extent.x;
-//				_msg._pickPos.y = _pickPos.y - _mousePanel->extent.y;
-				_msg._inPanel     = 1;
-
-				if (_activeWindow && _activeWindow->isModal()) {
-					_mouseWindow = _activeWindow;
-				} else if (_mouseWindow == nullptr) {
-					_mouseWindow = &_mousePanel->_window;
-				}
-
-				if (_mouseWindow && _mouseWindow != _activeWindow) {
-					_msg._pickAbsPos = _pickPos;
-					//  Re-order the windows.
-					_mouseWindow->toFront();
-				}
-				// send it a hit message
-				if (_mousePanel->pointerHit(_msg)) {
-					_activePanel = _mousePanel;
-					if (_curMouseState.left)
-						_leftDrag = true;
-					else
-						_rightDrag = true;
-				}
-			}
-		} else if ((_leftDrag && _curMouseState.left == false)  // check for release
-		           || (_rightDrag && _curMouseState.right == false)) {
-			if (_activePanel && _mousePanel) {            // if a control is active
-				setMsg(_msg, _mousePanel);    // send it a release message
-				_mousePanel->pointerRelease(_msg);
-			}
-			_leftDrag = _rightDrag = false;
-		}
-	}
+	dispatchMouseButtons(prevState, lastClickTime, lastClickPos);
 
 	prevState = _curMouseState;
 }
@@ -1074,9 +1090,29 @@ void gToolBase::cancelSpellDrag() {
 			container->getView().cancelSpellDrag();
 }
 
+bool gToolBase::activateAccelerator(gWindow *w, uint16 k) {
+	gPanel *ctl;
+	if (k != 0) {
+		// Special key codes are outside the unsigned-char range accepted by toupper.
+		if (k <= 255)
+			k = toupper(k);
+
+		if ((ctl = w->keyTest(k)) != nullptr) {
+			if (_activePanel == ctl)
+				return true;
+			if (_activePanel)
+				_activePanel->deactivate();
+			if (ctl->activate(kEventKeyDown)) {
+				_activePanel = ctl;
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
 void gToolBase::handleKeyStroke(Native::Event &event) {
 	gWindow *w = _activeWindow;
-	gPanel  *ctl;
 
 	uint16 key = event.kbd.ascii; // FIXME
 	uint16 qualifier = 0;
@@ -1106,34 +1142,23 @@ void gToolBase::handleKeyStroke(Native::Event &event) {
 	//  Now, search the contents of the window for a control with
 	//  the correct accelerator key
 
-	if (w) {
-		uint16 k = key;
-		//uint8 k = key & 0xff;
+	if (!w)
+		return;
 
-		if (k != 0) {
-			// Special key codes are outside the unsigned-char range accepted by toupper.
-			if (k <= 255)
-				k = toupper(k);
+	uint16 k = key;
+	// uint8 k = key & 0xff;
 
-			if ((ctl = w->keyTest(k)) != nullptr) {
-				if (_activePanel == ctl) return;
-				if (_activePanel) _activePanel->deactivate();
-				if (ctl->activate(kEventKeyDown)) {
-					_activePanel = ctl;
-					return;
-				}
-			}
-		}
+	if (activateAccelerator(w, k))
+		return;
 
-		//  Try sending the message to the window
+	//  Try sending the message to the window
 
-		if (w->keyStroke(_msg))
-			return;
+	if (w->keyStroke(_msg))
+		return;
 
-		// else send the message to the app.
+	// else send the message to the app.
 
-		w->notify(kEventKeyDown, (qualifier << 16) | key);
-	}
+	w->notify(kEventKeyDown, (qualifier << 16) | key);
 }
 
 void gToolBase::handleTimerTick(int32 tick) {

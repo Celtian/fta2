@@ -197,21 +197,23 @@ void MidiParser::hangingNote(byte channel, byte note, uint32 timeLeft, bool recy
 void MidiParser::expireHangingNotes() {
 	// Scan our hanging notes for any
 	// that should be turned off.
-	if (_hangingNotesCount) {
-		NoteTimer *ptr = &_hangingNotes[0];
-		int i;
-		for (i = ARRAYSIZE(_hangingNotes); i; --i, ++ptr) {
-			if (ptr->timeLeft) {
-				if (ptr->timeLeft <= _timerRate) {
-					sendToDriver(0x80 | ptr->channel, ptr->note, 0);
-					ptr->timeLeft = 0;
-					--_hangingNotesCount;
-				} else {
-					ptr->timeLeft -= _timerRate;
-				}
-			}
+	if (!_hangingNotesCount)
+		return;
+
+	NoteTimer *ptr = &_hangingNotes[0];
+	int i;
+	for (i = ARRAYSIZE(_hangingNotes); i; --i, ++ptr) {
+		if (!ptr->timeLeft)
+			continue;
+
+		if (ptr->timeLeft <= _timerRate) {
+			sendToDriver(0x80 | ptr->channel, ptr->note, 0);
+			ptr->timeLeft = 0;
+			--_hangingNotesCount;
+		} else {
+			ptr->timeLeft -= _timerRate;
 		}
-	}
+		}
 }
 
 void MidiParser::advanceTracking(uint8 subtrack, uint32 eventTick, uint32 eventTime) {
@@ -227,6 +229,34 @@ void MidiParser::advanceTracking(uint8 subtrack, uint32 eventTick, uint32 eventT
 		parseNextEvent(_nextSubtrackEvents[subtrack]);
 	}
 	determineNextEvent();
+}
+
+bool MidiParser::processTimedEvent(EventInfo &info, uint32 endTime, uint32 eventTime) {
+	if (!info.noop) {
+		// Process the next info.
+		if (info.event < 0x80) {
+			warning("Bad command or running status %02X", info.event);
+			_position.stopTracking();
+			return false;
+		}
+
+		if (info.command() == 0x8) {
+			activeNote(info.channel(), info.basic.param1, false);
+		} else if (info.command() == 0x9) {
+			if (info.length > 0)
+				hangingNote(info.channel(), info.basic.param1,
+							info.length * _psecPerTick - (endTime - eventTime));
+			else
+				activeNote(info.channel(), info.basic.param1, true);
+		}
+
+		// Player::metaEvent() in SCUMM will delete the parser object,
+		// so return immediately if that might have happened.
+		bool ret = processEvent(info);
+		if (!ret)
+			return false;
+	}
+	return true;
 }
 
 void MidiParser::onTimer() {
@@ -273,29 +303,8 @@ void MidiParser::onTimer() {
 		if (eventTime > endTime)
 			break;
 
-		if (!info.noop) {
-			// Process the next info.
-			if (info.event < 0x80) {
-				warning("Bad command or running status %02X", info.event);
-				_position.stopTracking();
-				return;
-			}
-
-			if (info.command() == 0x8) {
-				activeNote(info.channel(), info.basic.param1, false);
-			} else if (info.command() == 0x9) {
-				if (info.length > 0)
-					hangingNote(info.channel(), info.basic.param1, info.length * _psecPerTick - (endTime - eventTime));
-				else
-					activeNote(info.channel(), info.basic.param1, true);
-			}
-
-			// Player::metaEvent() in SCUMM will delete the parser object,
-			// so return immediately if that might have happened.
-			bool ret = processEvent(info);
-			if (!ret)
-				return;
-		}
+		if (!processTimedEvent(info, endTime, eventTime))
+			return;
 
 		loopEvent |= info.loop;
 
@@ -374,26 +383,31 @@ void MidiParser::determineNextEvent() {
 	_nextEvent = &_nextSubtrackEvents[lowestNextEventTickSubtrack >= 0 ? lowestNextEventTickSubtrack : 0];
 }
 
+bool MidiParser::processSysEx(const EventInfo &info, bool fireEvents) {
+	// SysEx event
+	// Check for trailing 0xF7 -- if present, remove it.
+	if (fireEvents) {
+		if (_sysExDelay > 0)
+			// Don't process this event if the delay from
+			// the previous SysEx hasn't passed yet.
+			return false;
+
+		uint16 delay;
+		if (info.ext.data[info.length - 1] == 0xF7)
+			delay = _driver->sysExNoDelay(info.ext.data, (uint16)info.length - 1);
+		else
+			delay = _driver->sysExNoDelay(info.ext.data, (uint16)info.length);
+
+		// Set the delay in microseconds so the next
+		// SysEx event will be delayed if necessary.
+		_sysExDelay = delay * 1000;
+	}
+	return true;
+}
+
 bool MidiParser::processEvent(const EventInfo &info, bool fireEvents) {
 	if (info.event == 0xF0) {
-		// SysEx event
-		// Check for trailing 0xF7 -- if present, remove it.
-		if (fireEvents) {
-			if (_sysExDelay > 0)
-				// Don't process this event if the delay from
-				// the previous SysEx hasn't passed yet.
-				return false;
-
-			uint16 delay;
-			if (info.ext.data[info.length-1] == 0xF7)
-				delay = _driver->sysExNoDelay(info.ext.data, (uint16)info.length-1);
-			else
-				delay = _driver->sysExNoDelay(info.ext.data, (uint16)info.length);
-
-			// Set the delay in microseconds so the next
-			// SysEx event will be delayed if necessary.
-			_sysExDelay = delay * 1000;
-		}
+		return processSysEx(info, fireEvents);
 	} else if (info.event == 0xFF) {
 		// META event
 		bool sendEventToDriver = true;

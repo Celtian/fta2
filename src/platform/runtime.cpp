@@ -381,6 +381,16 @@ void Platform::fillScreen(const Rect& r, uint32 color) {
         for (int x = MAX(0, r.left); x < MIN(_screen.w, r.right); ++x)
             static_cast<byte*>(_screen.pixels)[y * _screen.pitch + x] = color;
 }
+static int cursorPixel(int x, int y, int background, int mouseX, int mouseY) {
+    if (!CursorMan.visible)
+        return background;
+    int cx = x - mouseX + CursorMan.hotX, cy = y - mouseY + CursorMan.hotY;
+    if (cx < 0 || cy < 0 || cx >= CursorMan.w || cy >= CursorMan.h)
+        return background;
+    byte value = CursorMan.pixels[cy * CursorMan.w + cx];
+    return value == CursorMan.key ? background : value;
+}
+
 void Platform::updateScreen() {
     if (!_texture)
         return;
@@ -388,14 +398,7 @@ void Platform::updateScreen() {
     for (int y = 0; y < _screen.h; ++y)
         for (int x = 0; x < _screen.w; ++x) {
             int index = static_cast<byte*>(_screen.pixels)[y * _screen.pitch + x];
-            if (CursorMan.visible) {
-                int cx = x - _mouseX + CursorMan.hotX, cy = y - _mouseY + CursorMan.hotY;
-                if (cx >= 0 && cy >= 0 && cx < CursorMan.w && cy < CursorMan.h) {
-                    byte v = CursorMan.pixels[cy * CursorMan.w + cx];
-                    if (v != CursorMan.key)
-                        index = v;
-                }
-            }
+            index = cursorPixel(x, y, index, _mouseX, _mouseY);
             size_t p = (y * _screen.w + x) * 4;
             memcpy(bytes + p, _palette.colors.data() + index * 3, 3);
             bytes[p + 3] = 255;

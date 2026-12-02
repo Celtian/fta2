@@ -857,17 +857,18 @@ void Actor::useKnowledge(scriptCallFrame &scf) {
 //	Polling function to determine if any of this actor's followers can
 //	sense a protagonist within a specified range
 
-bool Actor::canSenseProtaganistIndirectly(SenseInfo &info, int16 range) {
-	if (_followers != nullptr) {
-		int i;
-
-		for (i = 0; i < _followers->size(); i++) {
-			if ((*_followers)[i]->canSenseProtaganist(info, range))
-				return true;
-		}
-	}
-
+template <typename Sense> static bool anyFollowerSenses(Band *followers, Sense sense) {
+	if (!followers)
+		return false;
+	for (int i = 0; i < followers->size(); ++i)
+		if (sense((*followers)[i]))
+			return true;
 	return false;
+}
+
+bool Actor::canSenseProtaganistIndirectly(SenseInfo &info, int16 range) {
+	return anyFollowerSenses(
+		_followers, [&](Actor *follower) { return follower->canSenseProtaganist(info, range); });
 }
 
 //-----------------------------------------------------------------------
@@ -875,16 +876,9 @@ bool Actor::canSenseProtaganistIndirectly(SenseInfo &info, int16 range) {
 //	sense a specific actor within a specified range
 
 bool Actor::canSenseSpecificActorIndirectly(SenseInfo &info, int16 range, Actor *a) {
-	if (_followers != nullptr) {
-		int i;
-
-		for (i = 0; i < _followers->size(); i++) {
-			if ((*_followers)[i]->canSenseSpecificActor(info, range, a))
-				return true;
-		}
-	}
-
-	return false;
+	return anyFollowerSenses(_followers, [&](Actor *follower) {
+		return follower->canSenseSpecificActor(info, range, a);
+	});
 }
 
 //-----------------------------------------------------------------------
@@ -892,16 +886,9 @@ bool Actor::canSenseSpecificActorIndirectly(SenseInfo &info, int16 range, Actor 
 //	sense a specific object within a specified range
 
 bool Actor::canSenseSpecificObjectIndirectly(SenseInfo &info, int16 range, ObjectID obj) {
-	if (_followers != nullptr) {
-		int i;
-
-		for (i = 0; i < _followers->size(); i++) {
-			if ((*_followers)[i]->canSenseSpecificObject(info, range, obj))
-				return true;
-		}
-	}
-
-	return false;
+	return anyFollowerSenses(_followers, [&](Actor *follower) {
+		return follower->canSenseSpecificObject(info, range, obj);
+	});
 }
 
 //-----------------------------------------------------------------------
@@ -909,16 +896,9 @@ bool Actor::canSenseSpecificObjectIndirectly(SenseInfo &info, int16 range, Objec
 //	sense an actor with a specified property within a specified range
 
 bool Actor::canSenseActorPropertyIndirectly(SenseInfo &info, int16 range, ActorPropertyID prop) {
-	if (_followers != nullptr) {
-		int i;
-
-		for (i = 0; i < _followers->size(); i++) {
-			if ((*_followers)[i]->canSenseActorProperty(info, range, prop))
-				return true;
-		}
-	}
-
-	return false;
+	return anyFollowerSenses(_followers, [&](Actor *follower) {
+		return follower->canSenseActorProperty(info, range, prop);
+	});
 }
 
 //-----------------------------------------------------------------------
@@ -926,16 +906,9 @@ bool Actor::canSenseActorPropertyIndirectly(SenseInfo &info, int16 range, ActorP
 //	sense an object with a specified property within a specified range
 
 bool Actor::canSenseObjectPropertyIndirectly(SenseInfo &info, int16 range, ObjectPropertyID prop) {
-	if (_followers != nullptr) {
-		int i;
-
-		for (i = 0; i < _followers->size(); i++) {
-			if ((*_followers)[i]->canSenseObjectProperty(info, range, prop))
-				return true;
-		}
-	}
-
-	return false;
+	return anyFollowerSenses(_followers, [&](Actor *follower) {
+		return follower->canSenseObjectProperty(info, range, prop);
+	});
 }
 
 //-----------------------------------------------------------------------

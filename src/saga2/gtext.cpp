@@ -144,6 +144,16 @@ void DrawChar(gFont *font, int drawchar, int xpos, uint8 *baseline, uint8 color,
 
 #define SQUARE_OUTLINES 1
 
+static void drawOutlineBits(uint8 *dest, unsigned short bits, unsigned short firstBit,
+							uint8 color) {
+	while (bits) {
+		if (bits & firstBit)
+			*dest = color;
+		++dest;
+		bits <<= 1;
+	}
+}
+
 void DrawChar3x3Outline(gFont *font, int drawchar, int xpos, uint8 *baseline,
                         uint8 color, uint16 destwidth) {
 	uint8           *d;
@@ -188,12 +198,7 @@ void DrawChar3x3Outline(gFont *font, int drawchar, int xpos, uint8 *baseline,
 
 			s = s | (s << 1) | (s << 2);
 
-			while (s) {
-				if (s & 0x200)
-					*d = color;
-				++d;
-				s <<= 1;
-			}
+			drawOutlineBits(d, s, 0x200, color);
 
 			src += rowmod;
 			dst += destwidth;
@@ -253,12 +258,7 @@ void DrawChar5x5Outline(gFont *font, int drawchar, int xpos, uint8 *baseline,
 			s0 = s0 | (s0 << 1) | (s0 << 2) | (s0 << 3) | (s0 << 4);
 			s0 |= (s1 << 1) | (s1 << 2) | (s1 << 3);
 
-			while (s0) {
-				if (s0 & 0x800)
-					*d = color;
-				++d;
-				s0 <<= 1;
-			}
+			drawOutlineBits(d, s0, 0x800, color);
 
 			src += rowmod;
 			dst += destwidth;
@@ -274,32 +274,10 @@ void DrawChar5x5Outline(gFont *font, int drawchar, int xpos, uint8 *baseline,
     buffer.
 */
 
-void gPort::drawStringChars(
-    const char      *str,                   // string to draw
-    int16           len,                    // length of string
-    gPixelMap       &dest,
-    int             xpos,                   // x position to draw it
-    int             ypos) {                 // y position to draw it
-	const char     *s;                     // pointer to string
-	uint8           drawchar;               // char to draw
-	int16           x;                      // current x position
-	uint8           *buffer,                // buffer to render to
-	                *uBuffer;               // underline buffer
-	uint16          drowMod = dest._size.x;  // row modulus of dest
-	int16           i;                      // loop index
-	uint8           underbar = (_textStyles & textStyleBar) != 0;
-	bool            underscore;
-	int16           underPos;
-
-	// the address to start rendering pixels to.
-
-	underPos = _font->baseLine + 2;
-	if (underPos > _font->height) underPos = _font->height;
-	buffer = dest._data + (ypos * drowMod);
-	uBuffer = buffer + (underPos * drowMod);
-
-	// draw drop-shadow, if any
-
+void gPort::drawStringShadow(const char *str, int16 len, int xpos, uint8 *buffer, uint16 drowMod) {
+	int16 x, i;
+	const char *s;
+	uint8 drawchar;
 	if (_textStyles & kTextStyleShadow) {
 		x = xpos - 1;
 		s = str;
@@ -328,6 +306,35 @@ void gPort::drawStringChars(
 			}
 		}
 	}
+}
+
+void gPort::drawStringChars(const char *str, // string to draw
+							int16 len,		 // length of string
+							gPixelMap &dest,
+							int xpos,	// x position to draw it
+							int ypos) { // y position to draw it
+	const char *s;						// pointer to string
+	uint8 drawchar;						// char to draw
+	int16 x;							// current x position
+	uint8 *buffer,						// buffer to render to
+		*uBuffer;						// underline buffer
+	uint16 drowMod = dest._size.x;		// row modulus of dest
+	int16 i;							// loop index
+	uint8 underbar = (_textStyles & textStyleBar) != 0;
+	bool underscore;
+	int16 underPos;
+
+	// the address to start rendering pixels to.
+
+	underPos = _font->baseLine + 2;
+	if (underPos > _font->height)
+		underPos = _font->height;
+	buffer = dest._data + (ypos * drowMod);
+	uBuffer = buffer + (underPos * drowMod);
+
+	// draw drop-shadow, if any
+
+	drawStringShadow(str, len, xpos, buffer, drowMod);
 
 	// draw outline, if any
 
@@ -395,6 +402,45 @@ void gPort::drawStringChars(
 //  Draws a string clipped to the current clipping rectangle.
 //  Note that if several clipping rectangles were to be used,
 //  we would probably do this differently...
+
+static void slantTextBitmap(gPixelMap &tempMap, const gFont *font, uint16 style) {
+	if (!(style & kTextStyleItalics))
+		return;
+
+	int n = (font->height - font->baseLine - 1) / 2;
+	int shift = (n > 0 ? n : 0);
+	int flag = (font->height - font->baseLine - 1) & 1;
+
+	shift = -shift;
+
+	for (int k = font->height - 1; k >= 0; k--) {
+		if (shift < 0) {
+			uint8 *dest = tempMap._data + k * tempMap._size.x, *src = dest - shift;
+			int j;
+
+			for (j = 0; j < tempMap._size.x + shift; j++) {
+				*dest++ = *src++;
+			}
+			for (; j < tempMap._size.x; j++) {
+				*dest++ = 0;
+			}
+		} else if (shift > 0) {
+			uint8 *dest = tempMap._data + (k + 1) * tempMap._size.x, *src = dest - shift;
+			int j;
+
+			for (j = 0; j < tempMap._size.x - shift; j++) {
+				*--dest = *--src;
+			}
+			for (; j < tempMap._size.x; j++) {
+				*--dest = 0;
+			}
+		}
+
+		flag ^= 1;
+		if (flag)
+			shift++;
+	}
+}
 
 int16 gPort::drawClippedString(
     const char      *s,                     // string to draw
@@ -520,43 +566,7 @@ int16 gPort::drawClippedString(
 
 		//  apply slant if italics
 
-		if (_textStyles & kTextStyleItalics) {
-			int n = (_font->height - _font->baseLine - 1) / 2;
-			int shift = (n > 0 ? n : 0);
-			int flag = (_font->height - _font->baseLine - 1) & 1;
-
-			shift = -shift;
-
-			for (int k = _font->height - 1; k >= 0; k--) {
-				if (shift < 0) {
-					uint8   *dest = tempMap._data + k * tempMap._size.x,
-					         *src = dest - shift;
-					int     j;
-
-					for (j = 0; j < tempMap._size.x + shift; j++) {
-						*dest++ = *src++;
-					}
-					for (; j < tempMap._size.x; j++) {
-						*dest++ = 0;
-					}
-				} else if (shift > 0) {
-					uint8   *dest = tempMap._data + (k + 1) * tempMap._size.x,
-					         *src = dest - shift;
-					int     j;
-
-					for (j = 0; j < tempMap._size.x - shift; j++) {
-						*--dest = *--src;
-					}
-					for (; j < tempMap._size.x; j++) {
-						*--dest = 0;
-					}
-				}
-
-				flag ^= 1;
-				if (flag)
-					shift++;
-			}
-		}
+		slantTextBitmap(tempMap, _font, _textStyles);
 
 		//  blit the temp buffer onto the screen.
 

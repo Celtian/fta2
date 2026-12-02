@@ -4,6 +4,37 @@ The result is a standalone C++20 engine using SDL 3.4.18. It was built and run o
 
 The reference is a separate SAGA2 build at revision `1a3e816afd5ddc41cc2a5c51a5da292e6d61758c`, modified only by the supplied reference patches. Successful startup with DOS resources was verified before separating the engine. The missing `FTA2WIN.EXE` dependency was resolved by extracting the actual DOS resources.
 
+## Code Health minimum 5.0 (2026-12-02)
+
+Results are recorded in [`research/code-health-5-validation.json`](../research/code-health-5-validation.json).
+A fresh scan attempts all 296 C++ implementation/header and Python files under
+`src/`, `tests/` and `tools/`: 244 receive scores and 52 headers return no score.
+Every scored file reaches 5.0; the minimum is 5.01. All seventeen previously
+sub-5.0 files improve. No metric suppressions, threshold/rule changes, dependency
+upgrades or serialized layout changes are introduced. Scores are file-level.
+
+Linux Release and ASan/LSan builds pass 12/12 public tests. Each build passes two
+classic, two widescreen and two localization processes, with the verified local
+English CD voice archive in localization. Leak detection remains enabled through
+host thread inspection. Eight original villager-death scenarios pass in Release.
+
+Compared with baseline commit `482da8bfc47be8f63358e637751065a2a85bf563`, all
+2,960 PPM/portrait-RAW captures, 94 metadata files and 2,794 chunks across 90 saves
+are identical, including native metadata. Release and sanitizer results match
+the same complete set. The rebuilt pinned reference matches both Release and
+both sanitizer classic processes: two images, four simulation checkpoints and
+all thirty original chunks in each of two saves. Only the existing 113-pixel
+About icon difference is allowed.
+
+Differential OPL3 checks match 1.2 million four-channel frames in both stereo
+extension modes. Synthetic MIDI playback and seek checks match all 7,158 emitted
+events and tracker states across twelve scenarios and 6,000 timer steps.
+All 54 original installation files remain unchanged.
+
+Windows/MSVC, macOS, distribution packages, manual hardware input and a full
+playthrough were not rerun for this pass. The previous Windows ZIP remains
+unchanged. Development-alpha status is retained.
+
 ## Code Health minimum 4.5 (2026-12-02)
 
 Results are recorded in [`research/code-health-4.5-validation.json`](../research/code-health-4.5-validation.json).

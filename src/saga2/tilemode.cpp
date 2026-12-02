@@ -94,6 +94,7 @@ extern int16                    cycleCount;
 extern int32                lastUpdateTime;         // time of last display update
 
 //Prototypes For Tile Mode GameMode Object Init
+
 void TileModeHandleTask();
 
 void TileModeHandleKey(int16 key, int16 qual);
@@ -343,14 +344,17 @@ uint16 timeSinceLastAggressiveAct() {
 //-----------------------------------------------------------------------
 //	Determine if there are any enemies within the active regions.
 
+static bool isLivingEnemy(GameObject *object) {
+	return isActor(object) && !((Actor *)object)->isDead() &&
+	       ((Actor *)object)->_disposition == kDispositionEnemy;
+}
+
 bool areThereActiveEnemies() {
 	ActiveRegionObjectIterator  iter;
 	GameObject                  *obj = nullptr;
 
 	for (iter.first(&obj); obj != nullptr; iter.next(&obj)) {
-		if (isActor(obj)
-		        &&  !((Actor *)obj)->isDead()
-		        && ((Actor *)obj)->_disposition == kDispositionEnemy)
+		if (isLivingEnemy(obj))
 			return true;
 	}
 
@@ -384,9 +388,7 @@ void CheckCombatMood() {
 	wasHostile = false;
 	clearActiveFactions();
 	for (iter8.first(&obj); obj != nullptr; iter8.next(&obj)) {
-		if (isActor(obj)
-		        &&  !((Actor *)obj)->isDead()
-		        && ((Actor *)obj)->_disposition == kDispositionEnemy) {
+		if (isLivingEnemy(obj)) {
 			if (agress || !(((Actor *)obj)->_flags & Actor::kAFAfraid)) {
 				incrementActiveFaction((Actor *) obj);
 				wasHostile = true;
@@ -407,31 +409,24 @@ static void evaluateHeldMouse(GameObject *obj, Actor *a, bool interruptable) {
 	//  on whether the mouse is pointing at another object
 	//  and if so, whether the other object is within the
 	//  use range of the center actor
-	if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntUse) {
-		assert(obj != nullptr);
+	if (g_vm->_mouseInfo->getIntent() != GrabInfo::kIntUse)
+		return;
 
-		if (mObj->containmentSet() & (ProtoObj::kIsSkill | ProtoObj::kIsSpell)) {
-			GameObject  *tob = pickedObject != Nothing ? obj : nullptr;
-			// If it's a spell we need to do more complex testing
-			//   to see if the current target is valid
-			g_vm->_mouseInfo->setDoable(
-			    interruptable
-			    &&  validTarget(
-			        a,
-			        tob,
-			        pickedTAI,
-			        (SkillProto *)GameObject::protoAddress(
-			            mObj->thisID())));
-		} else {
-			g_vm->_mouseInfo->setDoable(
-			    interruptable
-			    && (pickedObject == Nothing
-			        || (a->inUseRange(
-			                obj->getLocation(),
-			                mObj)
-			            && (a->inRange(obj->getLocation(), 8)
-			                ||  lineOfSight(a, obj, kTerrainTransparent)))));
-		}
+	assert(obj != nullptr);
+
+	if (mObj->containmentSet() & (ProtoObj::kIsSkill | ProtoObj::kIsSpell)) {
+		GameObject *tob = pickedObject != Nothing ? obj : nullptr;
+		// If it's a spell we need to do more complex testing
+		//   to see if the current target is valid
+		g_vm->_mouseInfo->setDoable(
+			interruptable &&
+			validTarget(a, tob, pickedTAI, (SkillProto *)GameObject::protoAddress(mObj->thisID())));
+	} else {
+		g_vm->_mouseInfo->setDoable(
+			interruptable &&
+			(pickedObject == Nothing ||
+			 (a->inUseRange(obj->getLocation(), mObj) &&
+			  (a->inRange(obj->getLocation(), 8) || lineOfSight(a, obj, kTerrainTransparent)))));
 	}
 }
 
@@ -675,19 +670,8 @@ static int postDisplayFrame = 3;
 //  We need to test if UI is locked, so as to not pause combat
 extern int          lockUINest;
 
-void CheckCombat() {
-	static int flipper = 0;
-
-	//  Get the actor we're controlling.
-	Actor *a = getCenterActor();
-
-	audioEnvironmentSetAggression(isCenterActorAggressive());
-
-	//  Check combat mood once every 8 frames or so.
-	//  Otherwise, check for combat start/stop
-	//  (Kludge to balance CPU usage).
-
-	if ((++flipper & 0xF) == 0)
+static void updateCombatState(int phase) {
+	if ((phase & 0xF) == 0)
 		CheckCombatMood();
 	else if (timeSinceLastAggressiveAct() < 60 && areThereActiveEnemies()) {
 		if (!inCombat) {
@@ -700,21 +684,37 @@ void CheckCombat() {
 			endCombat();
 		}
 	}
+}
+
+static void updateCombatPause(Actor *a) {
+	const bool shouldPause = !a->isMoving() && a->isInterruptable() && lockUINest == 0;
+	if (combatPaused == shouldPause)
+		return;
+	combatPaused = shouldPause;
+	if (combatPaused)
+		pauseCombat();
+	else
+		resumeCombat();
+}
+
+void CheckCombat() {
+	static int flipper = 0;
+
+	//  Get the actor we're controlling.
+	Actor *a = getCenterActor();
+
+	audioEnvironmentSetAggression(isCenterActorAggressive());
+
+	//  Check combat mood once every 8 frames or so.
+	//  Otherwise, check for combat start/stop
+	//  (Kludge to balance CPU usage).
+
+	updateCombatState(++flipper);
 
 	if (!inCombat)
 		return;
 
-	if (!a->isMoving() && a->isInterruptable() && lockUINest == 0) {
-		if (!combatPaused) {
-			combatPaused = true;
-			pauseCombat();
-		}
-	} else {
-		if (combatPaused) {
-			combatPaused = false;
-			resumeCombat();
-		}
-	}
+	updateCombatPause(a);
 }
 
 static void updateMapHoverText(GameObject *item) {
@@ -801,6 +801,32 @@ static void updateMapMouse() {
 	evalMouseState();
 }
 
+static void updateMapInput() {
+	// do an alarm check for container views
+	if (containerObjTextAlarm.check()) {
+		g_vm->_cnm->_objTextAlarm = true;
+	}
+
+	if (g_vm->_cnm->_objTextAlarm == true) {
+		// if the mouse is in a container...
+		if (g_vm->_cnm->_mouseInView) {
+			g_vm->_mouseInfo->setText(g_vm->_cnm->_mouseText);
+		}
+	}
+
+	if (g_vm->_toolBase->isMousePanel(tileMapControl)) {
+		updateMapMouse();
+	}
+
+	if (navigationDelayed && delayedNavigation.delay.check()) {
+		if (delayedNavigation.pathFindFlag)
+			navigatePath(delayedNavigation.walkToPos);
+		else
+			navigateDirect(delayedNavigation.walkToPos, false);
+		navigationDelayed = false;
+	}
+}
+
 void TileModeHandleTask() {
 	bool taskChek = false;
 	//  Run any SAGA scripts which are waiting to run.
@@ -825,29 +851,7 @@ void TileModeHandleTask() {
 		if (g_vm->getGameId() == GID_FTA2)
 			doBackgroundSimulation();
 
-		// do an alarm check for container views
-		if (containerObjTextAlarm.check()) {
-			g_vm->_cnm->_objTextAlarm = true;
-		}
-
-		if (g_vm->_cnm->_objTextAlarm == true) {
-			// if the mouse is in a container...
-			if (g_vm->_cnm->_mouseInView) {
-				g_vm->_mouseInfo->setText(g_vm->_cnm->_mouseText);
-			}
-		}
-
-		if (g_vm->_toolBase->isMousePanel(tileMapControl)) {
-			updateMapMouse();
-		}
-
-		if (navigationDelayed && delayedNavigation.delay.check()) {
-			if (delayedNavigation.pathFindFlag)
-				navigatePath(delayedNavigation.walkToPos);
-			else
-				navigateDirect(delayedNavigation.walkToPos, false);
-			navigationDelayed = false;
-		}
+		updateMapInput();
 
 		updateContainerWindows();
 
@@ -950,6 +954,17 @@ static void waitOnMap(Actor *a) {
 	MotionTask::wait(*a);
 }
 
+static int mindShortcut(int key) {
+	switch (key) {
+	case 'i':
+		return 0;
+	case 's':
+		return 1;
+	default:
+		return 2;
+	}
+}
+
 void TileModeHandleKey(int16 key, int16 qual) {
 	TilePoint Pos, ActorTP;
 	Actor   *a = getCenterActor();
@@ -998,13 +1013,9 @@ void TileModeHandleKey(int16 key, int16 qual) {
 		toggleIndivMode();
 		break;
 	case '1':
-		setCenterBrother(FTA_JULIAN);
-		break;
 	case '2':
-		setCenterBrother(FTA_PHILIP);
-		break;
 	case '3':
-		setCenterBrother(FTA_KEVIN);
+		setCenterBrother(FTA_JULIAN + action - '1');
 		break;
 	case 'o':
 		OptionsDialog();
@@ -1016,13 +1027,9 @@ void TileModeHandleKey(int16 key, int16 qual) {
 
 	//  Keyboard equivalents for mental containers
 	case 'i':
-		OpenMindContainer(getCenterActorPlayerID(), true, 0);
-		break;
 	case 's':
-		OpenMindContainer(getCenterActorPlayerID(), true, 1);
-		break;
 	case 'k':
-		OpenMindContainer(getCenterActorPlayerID(), true, 2);
+		OpenMindContainer(getCenterActorPlayerID(), true, mindShortcut(action));
 		break;
 
 	case 'm':
@@ -1157,6 +1164,36 @@ static void pressMapObject(Actor *centerActorPtr, ObjectID centerActorID, gEvent
 	}
 }
 
+static void pressMapTerrain() {
+	if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntWalkTo && g_vm->_mouseInfo->getDoable()) {
+		if (pickedTAI == nullptr) {
+			navigateDirect(walkToPos, false);
+			//      ( ( gGenericControl * )ev.panel )->disableDblClick();
+		} else {
+			navigationDelayed = true;
+			delayedNavigation.walkToPos = walkToPos;
+			delayedNavigation.pathFindFlag = false;
+			delayedNavigation.delay.set(kTicksPerSecond / 2);
+		}
+		pathFindAlarm.set(kTicksPerSecond / 2);
+	}
+}
+
+static void resolveSpellActor(ObjectID &centerActorID, Actor *&centerActorPtr) {
+	//  If we are using an intangible object (spell) then consider
+	//  the owner of the spell to be the center actor for the rest
+	//  of this action.
+	if (mouseObject->proto()->containmentSet() &
+		(ProtoObj::kIsIntangible | ProtoObj::kIsSpell | ProtoObj::kIsSkill)) {
+		ObjectID possessor = mouseObject->possessor();
+
+		if (possessor != Nothing) {
+			centerActorID = possessor;
+			centerActorPtr = (Actor *)GameObject::objectAddress(possessor);
+		}
+	}
+}
+
 static void pressMapMouse(gEvent &ev) {
 	mousePressed = true;
 
@@ -1165,22 +1202,11 @@ static void pressMapMouse(gEvent &ev) {
 	{
 		//  Get the center actor's ID and a pointer to the center
 		//  actor's structure
-		ObjectID    centerActorID = getCenterActorID();
-		Actor       *centerActorPtr =
-		    (Actor *)GameObject::objectAddress(centerActorID);
+		ObjectID centerActorID = getCenterActorID();
+		Actor *centerActorPtr = (Actor *)GameObject::objectAddress(centerActorID);
 
 		if ((mouseObject = g_vm->_mouseInfo->getObject()) != nullptr) {
-			//  If we are using an intangible object (spell) then consider
-			//  the owner of the spell to be the center actor for the rest
-			//  of this action.
-			if (mouseObject->proto()->containmentSet() & (ProtoObj::kIsIntangible | ProtoObj::kIsSpell | ProtoObj::kIsSkill)) {
-				ObjectID    possessor = mouseObject->possessor();
-
-				if (possessor != Nothing) {
-					centerActorID = possessor;
-					centerActorPtr = (Actor *)GameObject::objectAddress(possessor);
-				}
-			}
+			resolveSpellActor(centerActorID, centerActorPtr);
 
 			if (pickedObject != Nothing) {
 				dropMapObjectOnObject(centerActorPtr, ev);
@@ -1195,19 +1221,7 @@ static void pressMapMouse(gEvent &ev) {
 		//  We're not pointing at an object and the mouse cursor
 		//  does not have an object
 		else {
-			if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntWalkTo
-			        &&  g_vm->_mouseInfo->getDoable()) {
-				if (pickedTAI == nullptr) {
-					navigateDirect(walkToPos, false);
-					//      ( ( gGenericControl * )ev.panel )->disableDblClick();
-				} else {
-					navigationDelayed = true;
-					delayedNavigation.walkToPos = walkToPos;
-					delayedNavigation.pathFindFlag = false;
-					delayedNavigation.delay.set(kTicksPerSecond / 2);
-				}
-				pathFindAlarm.set(kTicksPerSecond / 2);
-			}
+			pressMapTerrain();
 		}
 	}
 }
@@ -1309,6 +1323,21 @@ static void rightClickMap() {
 	}
 }
 
+static void leaveMapPointer(const gEvent &ev) {
+	if (ev.value & gGenericControl::kCVLeave) {
+		mousePressed = false;
+
+		if (g_vm->_mouseInfo->getObject() == nullptr)
+			g_vm->_mouseInfo->setIntent(GrabInfo::kIntWalkTo);
+		g_vm->_mouseInfo->setDoable(true);
+
+		//  Remove any mouse text
+		lastPickedObject = Nothing;
+		g_vm->_mouseInfo->setText(nullptr);
+		g_vm->_mouseInfo->clearGauge();
+	}
+}
+
 static APPFUNC(cmdClickTileMap) {
 
 	static bool dblClick = false;
@@ -1328,18 +1357,7 @@ static APPFUNC(cmdClickTileMap) {
 
 	case kEventMouseMove:
 	case kEventMouseDrag:
-		if (ev.value & gGenericControl::kCVLeave) {
-			mousePressed = false;
-
-			if (g_vm->_mouseInfo->getObject() == nullptr)
-				g_vm->_mouseInfo->setIntent(GrabInfo::kIntWalkTo);
-			g_vm->_mouseInfo->setDoable(true);
-
-			//  Remove any mouse text
-			lastPickedObject = Nothing;
-			g_vm->_mouseInfo->setText(nullptr);
-			g_vm->_mouseInfo->clearGauge();
-		}
+		leaveMapPointer(ev);
 		lastMousePos.set(ev.mouse.x, ev.mouse.y);
 		break;
 

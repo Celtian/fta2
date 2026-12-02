@@ -277,10 +277,8 @@ void PathArray::reset() {
 
 				chunkPtrPtr = &_array[plat][chunkU][chunkV];
 
-				if (*chunkPtrPtr != nullptr) {
-					delete *chunkPtrPtr;
-					*chunkPtrPtr = nullptr;
-				}
+				delete *chunkPtrPtr;
+				*chunkPtrPtr = nullptr;
 			}
 		}
 	}
@@ -380,10 +378,18 @@ public:
 	}
 
 	virtual void initialize();
+	int16 buildResultPath();
 	virtual void finish();           // completion method
 	virtual void abortReq();                // abnormal termination method
 
 	void fetchForwardTiles(const QueueItem &qi);
+	struct NeighborScan {
+		TilePoint point;
+		PathTileInfo tile;
+		uint8 platform;
+		uint32 terrain = 0;
+	};
+	bool sweepNeighbor(int32 dir, const TilePoint &centerTileCoords, NeighborScan &scan);
 	void visitNeighbor(const QueueItem &qi, int32 dir, const TilePoint &centerTileCoords);
 	bool blockedByObject(const TileRegion &actorVolume, int u, int v);
 	PathResult findPath();
@@ -827,69 +833,69 @@ big_break:
 	}
 }
 
-void PathRequest::finish() {
-	Direction           prevDir;
-	int16               prevHeight = 0;
-	TilePoint           *resultSteps = _path,
-	                    coords;
-	int16               stepCount = 0;
-	TilePoint           *res;
-	PathCell            *cell;
-
+int16 PathRequest::buildResultPath() {
+	Direction prevDir;
+	int16 prevHeight = 0, stepCount = 0;
+	TilePoint *resultSteps = _path, coords, *res;
+	PathCell *cell;
 	static TilePoint tempResult[32];
+	if (_bestLoc == Nowhere)
+		return 0;
+	cell = cellArray->getCell(_bestPlatform, _bestLoc.u, _bestLoc.v);
+	assert(cell != nullptr);
 
-	debugC(2, kDebugPath, "Finishing Path Request: %p", (void *)this);
+	if (cell->direction == kDirInvalid) {
+		_flags |= completed;
+		return 0;
+	}
+	res = &tempResult[ARRAYSIZE(tempResult)];
 
-	if (_bestLoc != Nowhere) {
+	prevDir = kDirInvalid;
+
+	for (;;) {
+		int16 reverseDir;
+
 		cell = cellArray->getCell(_bestPlatform, _bestLoc.u, _bestLoc.v);
 		assert(cell != nullptr);
 
-		if (cell->direction != kDirInvalid) {
-			res = &tempResult[ARRAYSIZE(tempResult)];
+		if (cell->direction == kDirInvalid)
+			break;
 
-			prevDir = kDirInvalid;
+		if (cell->direction != prevDir || ABS(cell->height - prevHeight) > kMaxStepHeight) {
+			if (res <= tempResult)
+				break;
 
-			for (;;) {
-				int16       reverseDir;
+			coords.u = (_bestLoc.u << kTileUVShift) + _baseCoords.u + kTileUVSize / 2;
+			coords.v = (_bestLoc.v << kTileUVShift) + _baseCoords.v + kTileUVSize / 2;
+			coords.z = cell->height;
+			*--res = coords;
 
-				cell = cellArray->getCell(_bestPlatform, _bestLoc.u, _bestLoc.v);
-				assert(cell != nullptr);
+			prevDir = cell->direction;
+			prevHeight = cell->height;
+		}
 
-				if (cell->direction == kDirInvalid)
-					break;
-
-				if (cell->direction != prevDir || ABS(cell->height - prevHeight) > kMaxStepHeight) {
-					if (res <= tempResult)
-						break;
-
-					coords.u = (_bestLoc.u << kTileUVShift) + _baseCoords.u + kTileUVSize / 2;
-					coords.v = (_bestLoc.v << kTileUVShift) + _baseCoords.v + kTileUVSize / 2;
-					coords.z = cell->height;
-					*--res = coords;
-
-					prevDir = cell->direction;
-					prevHeight = cell->height;
-				}
-
-				reverseDir = (cell->direction + 4) & 0x07;
-				_bestLoc += tDirTable2[reverseDir];
-				assert(_bestLoc.u >= 0 && _bestLoc.u < searchDiameter);
-				assert(_bestLoc.v >= 0 && _bestLoc.v < searchDiameter);
-				_bestPlatform -= cell->platformDelta;
-				assert(_bestPlatform < kMaxPlatforms);
-			}
-
-			if (resultSteps) {
-				while (stepCount < kPathSize
-				        &&  res < &tempResult[ARRAYSIZE(tempResult)]) {
-					*resultSteps++ = *res++;
-					stepCount++;
-				}
-			}
-		} else
-			//  if pathfinder didn't get anywhere, we're done
-			_flags |= completed;
+		reverseDir = (cell->direction + 4) & 0x07;
+		_bestLoc += tDirTable2[reverseDir];
+		assert(_bestLoc.u >= 0 && _bestLoc.u < searchDiameter);
+		assert(_bestLoc.v >= 0 && _bestLoc.v < searchDiameter);
+		_bestPlatform -= cell->platformDelta;
+		assert(_bestPlatform < kMaxPlatforms);
 	}
+
+	if (resultSteps) {
+		while (stepCount < kPathSize && res < &tempResult[ARRAYSIZE(tempResult)]) {
+			*resultSteps++ = *res++;
+			stepCount++;
+		}
+	}
+
+	return stepCount;
+}
+
+void PathRequest::finish() {
+	debugC(2, kDebugPath, "Finishing Path Request: %p", (void *)this);
+
+	const int16 stepCount = buildResultPath();
 
 	_pathLength = stepCount;
 
@@ -967,22 +973,46 @@ bool PathRequest::blockedByObject(const TileRegion &actorVolume, int u, int v) {
 	return false;
 }
 
-void PathRequest::visitNeighbor(const QueueItem &qi, int32 dir, const TilePoint &centerTileCoords) {
-	static const uint8 costTable[] = {4, 10, 12, 16, 12, 10, 4, 0, 4, 10, 12, 16, 12, 10, 4, 0};
+static bool stairDirection(const PathTileInfo &pti, int32 dir, uint8 &stairDir,
+						   int16 &stairHeight) {
+	uint8 *cornerHeight = pti.surfaceTile->attrs.cornerHeight;
+
+	//  Determine the direction and upper altitude of the
+	//  stairs
+
+	if (*((uint16 *)&cornerHeight[0]) == 0) {
+		stairDir = 1;
+		stairHeight = pti.surfaceHeight + cornerHeight[2];
+	} else if (*((uint16 *)&cornerHeight[1]) == 0) {
+		stairDir = 3;
+		stairHeight = pti.surfaceHeight + cornerHeight[3];
+	} else if (*((uint16 *)&cornerHeight[2]) == 0) {
+		stairDir = 5;
+		stairHeight = pti.surfaceHeight + cornerHeight[0];
+	} else if (cornerHeight[0] == 0 && cornerHeight[3] == 0) {
+		stairDir = 7;
+		stairHeight = pti.surfaceHeight + cornerHeight[1];
+	} else
+		return false;
+
+	//  Do not go onto the stair at a right angle
+
+	if (stairDir == 1 || stairDir == 5) {
+		if (dir == 3 || dir == 7)
+			return false;
+	} else if (stairDir == 3 || stairDir == 7) {
+		if (dir == 1 || dir == 5)
+			return false;
+	}
+
+	return true;
+}
+
+bool PathRequest::sweepNeighbor(int32 dir, const TilePoint &centerTileCoords, NeighborScan &scan) {
 	ProtoObj *proto = _actor->proto();
 	const uint8 pCross = proto->crossSection;
-	const auto *tDir = &tDirTable2[dir];
-	if (!validMove(_centerPt + tDirTable3[dir]))
-		return;
-
-	PathTileInfo pti;
-	TilePoint testPt = _centerPt;
-	uint8 testPlatform;
-	uint32 terrain = 0;
-	int32 cost;
 	DirMask &dMask = (*_dirMasks)[dir];
 	int16 prevZ = _centerPt.z;
-
 	for (int d = 0; d < 4; d++) {
 		int u, v;
 		uint8 maskU, maskV;
@@ -994,24 +1024,24 @@ void PathRequest::visitNeighbor(const QueueItem &qi, int32 dir, const TilePoint 
 		maskReg.min.v = centerTileCoords.v + ptMask.offset.v;
 		maskReg.max.v = maskReg.min.v + ptMask.size.v;
 
-		testPt.u += tDirTable[dir].u;
-		testPt.v += tDirTable[dir].v;
-		testPt.z = tileSlopeHeight(*_tileArray, testPt, _actor, &pti, &testPlatform);
+		scan.point.u += tDirTable[dir].u;
+		scan.point.v += tDirTable[dir].v;
+		scan.point.z = tileSlopeHeight(*_tileArray, scan.point, _actor, &scan.tile, &scan.platform);
 
 		//  Determine if elevation change is too great
-		if (ABS(testPt.z - prevZ) <= kMaxStepHeight)
-			prevZ = testPt.z;
+		if (ABS(scan.point.z - prevZ) <= kMaxStepHeight)
+			prevZ = scan.point.z;
 		else
-			return;
+			return false;
 
 		//  Compute the actor's volume at this point relative to
 		//  the base of the search region
-		actorVolume.min.u = testPt.u - _baseCoords.u - pCross;
+		actorVolume.min.u = scan.point.u - _baseCoords.u - pCross;
 		actorVolume.max.u = actorVolume.min.u + pCross * 2;
-		actorVolume.min.v = testPt.v - _baseCoords.v - pCross;
+		actorVolume.min.v = scan.point.v - _baseCoords.v - pCross;
 		actorVolume.max.v = actorVolume.min.v + pCross * 2;
-		actorVolume.min.z = testPt.z;
-		actorVolume.max.z = testPt.z + proto->height;
+		actorVolume.min.z = scan.point.z;
+		actorVolume.max.z = scan.point.z + proto->height;
 		int16 aph = _actor->proto()->height;
 
 		for (u = maskReg.min.u, maskU = 0; u < maskReg.max.u; u++, maskU++) {
@@ -1020,13 +1050,33 @@ void PathRequest::visitNeighbor(const QueueItem &qi, int32 dir, const TilePoint 
 
 			for (v = maskReg.min.v, maskV = 0; v < maskReg.max.v; v++, maskV++) {
 				if (blockedByObject(actorVolume, u, v))
-					return;
+					return false;
 
-				terrain |= tileTerrain(&arrRow[v - _tileArray->_origin.v],
-				                       ptMask.mask[(maskU << 2) | maskV], testPt.z, testPt.z + aph);
+				scan.terrain |= tileTerrain(&arrRow[v - _tileArray->_origin.v],
+											ptMask.mask[(maskU << 2) | maskV], scan.point.z,
+											scan.point.z + aph);
 			}
 		}
 	}
+
+	return true;
+}
+
+void PathRequest::visitNeighbor(const QueueItem &qi, int32 dir, const TilePoint &centerTileCoords) {
+	static const uint8 costTable[] = {4, 10, 12, 16, 12, 10, 4, 0, 4, 10, 12, 16, 12, 10, 4, 0};
+	const auto *tDir = &tDirTable2[dir];
+	if (!validMove(_centerPt + tDirTable3[dir]))
+		return;
+
+	int32 cost;
+	NeighborScan scan;
+	scan.point = _centerPt;
+	if (!sweepNeighbor(dir, centerTileCoords, scan))
+		return;
+	const auto &testPt = scan.point;
+	const auto &pti = scan.tile;
+	const auto testPlatform = scan.platform;
+	const auto terrain = scan.terrain;
 
 	if (terrain & (kTerrainImpassable | kTerrainRaised))
 		return;
@@ -1047,37 +1097,10 @@ void PathRequest::visitNeighbor(const QueueItem &qi, int32 dir, const TilePoint 
 	//  We must treat stairs as a special case
 
 	if (pti.surfaceTile != nullptr && (pti.surfaceTile->combinedTerrainMask() & kTerrainStair)) {
-		uint8 *cornerHeight = pti.surfaceTile->attrs.cornerHeight;
 		uint8 stairDir;
 		int16 stairHeight;
-
-		//  Determine the direction and upper altitude of the
-		//  stairs
-
-		if (*((uint16 *)&cornerHeight[0]) == 0) {
-			stairDir = 1;
-			stairHeight = pti.surfaceHeight + cornerHeight[2];
-		} else if (*((uint16 *)&cornerHeight[1]) == 0) {
-			stairDir = 3;
-			stairHeight = pti.surfaceHeight + cornerHeight[3];
-		} else if (*((uint16 *)&cornerHeight[2]) == 0) {
-			stairDir = 5;
-			stairHeight = pti.surfaceHeight + cornerHeight[0];
-		} else if (cornerHeight[0] == 0 && cornerHeight[3] == 0) {
-			stairDir = 7;
-			stairHeight = pti.surfaceHeight + cornerHeight[1];
-		} else
+		if (!stairDirection(pti, dir, stairDir, stairHeight))
 			return;
-
-		//  Do not go onto the stair at a right angle
-
-		if (stairDir == 1 || stairDir == 5) {
-			if (dir == 3 || dir == 7)
-				return;
-		} else if (stairDir == 3 || stairDir == 7) {
-			if (dir == 1 || dir == 5)
-				return;
-		}
 
 		//  Add any additional costs for travelling on these
 		//  stairs.

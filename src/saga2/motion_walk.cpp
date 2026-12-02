@@ -364,6 +364,49 @@ void MotionTask::chooseWalkStep(WalkState &state) {
 	}
 }
 
+int16 MotionTask::walkAnimation(WalkState &state) {
+	Actor *a = (Actor *)_object;
+	int16 newAction;
+	if (state.sti.surfaceTile != nullptr &&
+		(state.sti.surfaceTile->combinedTerrainMask() & kTerrainStair) &&
+		a->isActionAvailable(kActionSpecial7)) {
+		Direction stairsDir;
+		uint8 *cornerHeight;
+
+		cornerHeight = state.sti.surfaceTile->attrs.cornerHeight;
+
+		if (cornerHeight[0] == 0 && cornerHeight[1] == 0)
+			stairsDir = 1;
+		else if (cornerHeight[1] == 0 && cornerHeight[2] == 0)
+			stairsDir = 3;
+		else if (cornerHeight[2] == 0 && cornerHeight[3] == 0)
+			stairsDir = 5;
+		else
+			stairsDir = 7;
+
+		if (a->_currentFacing == stairsDir) {
+			//  walk up stairs
+			newAction = kActionSpecial7;
+			_flags |= kMfOnStairs;
+		} else if (a->_currentFacing == ((stairsDir - 4) & 0x7)) {
+			//  walk down stairs
+			newAction = kActionSpecial8;
+			_flags |= kMfOnStairs;
+		} else {
+			_flags &= ~kMfOnStairs;
+			if (state.walkType == WalkState::kWalkStairs)
+				state.walkType = WalkState::kWalkNormal;
+			newAction = (state.walkType == WalkState::kWalkRun) ? kActionRun : kActionWalk;
+		}
+	} else {
+		_flags &= ~kMfOnStairs;
+		if (state.walkType == WalkState::kWalkStairs)
+			state.walkType = WalkState::kWalkNormal;
+		newAction = (state.walkType == WalkState::kWalkRun) ? kActionRun : kActionWalk;
+	}
+	return newAction;
+}
+
 void MotionTask::finishWalkStep(WalkState &state) {
 	Actor *a = (Actor *)_object;
 	if (state.movementDirection != a->_currentFacing) {
@@ -437,43 +480,7 @@ void MotionTask::finishWalkStep(WalkState &state) {
 		if (freeFall(state.newPos, state.sti) == false) {
 			int16 newAction;
 
-			if (state.sti.surfaceTile != nullptr &&
-			    (state.sti.surfaceTile->combinedTerrainMask() & kTerrainStair) &&
-			    a->isActionAvailable(kActionSpecial7)) {
-				Direction stairsDir;
-				uint8 *cornerHeight;
-
-				cornerHeight = state.sti.surfaceTile->attrs.cornerHeight;
-
-				if (cornerHeight[0] == 0 && cornerHeight[1] == 0)
-					stairsDir = 1;
-				else if (cornerHeight[1] == 0 && cornerHeight[2] == 0)
-					stairsDir = 3;
-				else if (cornerHeight[2] == 0 && cornerHeight[3] == 0)
-					stairsDir = 5;
-				else
-					stairsDir = 7;
-
-				if (a->_currentFacing == stairsDir) {
-					//  walk up stairs
-					newAction = kActionSpecial7;
-					_flags |= kMfOnStairs;
-				} else if (a->_currentFacing == ((stairsDir - 4) & 0x7)) {
-					//  walk down stairs
-					newAction = kActionSpecial8;
-					_flags |= kMfOnStairs;
-				} else {
-					_flags &= ~kMfOnStairs;
-					if (state.walkType == WalkState::kWalkStairs)
-						state.walkType = WalkState::kWalkNormal;
-					newAction = (state.walkType == WalkState::kWalkRun) ? kActionRun : kActionWalk;
-				}
-			} else {
-				_flags &= ~kMfOnStairs;
-				if (state.walkType == WalkState::kWalkStairs)
-					state.walkType = WalkState::kWalkNormal;
-				newAction = (state.walkType == WalkState::kWalkRun) ? kActionRun : kActionWalk;
-			}
+			newAction = walkAnimation(state);
 
 			_object->move(state.newPos);
 

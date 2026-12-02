@@ -627,6 +627,18 @@ static inline void OPL3_SlotCalcFB(opl3_slot *slot, uint8_t fb)
 
 static void OPL3_ChannelSetupAlg(opl3_channel *channel);
 
+static void OPL3_SetDrumKey(opl3_slot *slot, uint8_t enabled)
+{
+    if (enabled)
+    {
+        OPL3_EnvelopeKeyOn(slot, egk_drum);
+    }
+    else
+    {
+        OPL3_EnvelopeKeyOff(slot, egk_drum);
+    }
+}
+
 static void OPL3_ChannelUpdateRhythm(opl3_chip *chip, uint8_t data)
 {
     opl3_channel *channel6;
@@ -662,53 +674,13 @@ static void OPL3_ChannelUpdateRhythm(opl3_chip *chip, uint8_t data)
         OPL3_ChannelSetupAlg(channel6);
         OPL3_ChannelSetupAlg(channel7);
         OPL3_ChannelSetupAlg(channel8);
-        /* hh */
-        if (chip->rhy & 0x01)
-        {
-            OPL3_EnvelopeKeyOn(channel7->slotz[0], egk_drum);
-        }
-        else
-        {
-            OPL3_EnvelopeKeyOff(channel7->slotz[0], egk_drum);
-        }
-        /* tc */
-        if (chip->rhy & 0x02)
-        {
-            OPL3_EnvelopeKeyOn(channel8->slotz[1], egk_drum);
-        }
-        else
-        {
-            OPL3_EnvelopeKeyOff(channel8->slotz[1], egk_drum);
-        }
-        /* tom */
-        if (chip->rhy & 0x04)
-        {
-            OPL3_EnvelopeKeyOn(channel8->slotz[0], egk_drum);
-        }
-        else
-        {
-            OPL3_EnvelopeKeyOff(channel8->slotz[0], egk_drum);
-        }
-        /* sd */
-        if (chip->rhy & 0x08)
-        {
-            OPL3_EnvelopeKeyOn(channel7->slotz[1], egk_drum);
-        }
-        else
-        {
-            OPL3_EnvelopeKeyOff(channel7->slotz[1], egk_drum);
-        }
-        /* bd */
-        if (chip->rhy & 0x10)
-        {
-            OPL3_EnvelopeKeyOn(channel6->slotz[0], egk_drum);
-            OPL3_EnvelopeKeyOn(channel6->slotz[1], egk_drum);
-        }
-        else
-        {
-            OPL3_EnvelopeKeyOff(channel6->slotz[0], egk_drum);
-            OPL3_EnvelopeKeyOff(channel6->slotz[1], egk_drum);
-        }
+        /* hh, tc, tom, sd, bd: preserve the original key update order. */
+        OPL3_SetDrumKey(channel7->slotz[0], chip->rhy & 0x01);
+        OPL3_SetDrumKey(channel8->slotz[1], chip->rhy & 0x02);
+        OPL3_SetDrumKey(channel8->slotz[0], chip->rhy & 0x04);
+        OPL3_SetDrumKey(channel7->slotz[1], chip->rhy & 0x08);
+        OPL3_SetDrumKey(channel6->slotz[0], chip->rhy & 0x10);
+        OPL3_SetDrumKey(channel6->slotz[1], chip->rhy & 0x10);
     }
     else
     {
@@ -1222,40 +1194,9 @@ static void OPL3_MixRight(opl3_chip *chip)
     chip->mixbuff[3] = mix1;
 }
 
-static void OPL3_AdvanceTimers(opl3_chip *chip)
+static void OPL3_AdvanceEnvelopeTimer(opl3_chip *chip)
 {
     uint8_t shift = 0;
-    uint8_t update_tremolo;
-    update_tremolo = chip->tremolo_dirty;
-    if ((chip->timer & 0x3f) == 0x3f)
-    {
-        chip->tremolopos++;
-        if (chip->tremolopos == 210)
-        {
-            chip->tremolopos = 0;
-        }
-        update_tremolo = 1;
-    }
-    if (update_tremolo)
-    {
-        if (chip->tremolopos < 105)
-        {
-            chip->tremolo = chip->tremolopos >> chip->tremoloshift;
-        }
-        else
-        {
-            chip->tremolo = (210 - chip->tremolopos) >> chip->tremoloshift;
-        }
-        chip->tremolo_dirty = 0;
-    }
-
-    if ((chip->timer & 0x3ff) == 0x3ff)
-    {
-        chip->vibpos = (chip->vibpos + 1) & 7;
-    }
-
-    chip->timer++;
-
     if (chip->eg_state)
     {
         uint32_t eg_timer_low = (uint32_t)chip->eg_timer & 0x1fffu;
@@ -1291,9 +1232,44 @@ static void OPL3_AdvanceTimers(opl3_chip *chip)
             chip->eg_timerrem = 0;
         }
     }
+}
+
+static void OPL3_AdvanceTimers(opl3_chip *chip)
+{
+    uint8_t update_tremolo;
+    update_tremolo = chip->tremolo_dirty;
+    if ((chip->timer & 0x3f) == 0x3f)
+    {
+        chip->tremolopos++;
+        if (chip->tremolopos == 210)
+        {
+            chip->tremolopos = 0;
+        }
+        update_tremolo = 1;
+    }
+    if (update_tremolo)
+    {
+        if (chip->tremolopos < 105)
+        {
+            chip->tremolo = chip->tremolopos >> chip->tremoloshift;
+        }
+        else
+        {
+            chip->tremolo = (210 - chip->tremolopos) >> chip->tremoloshift;
+        }
+        chip->tremolo_dirty = 0;
+    }
+
+    if ((chip->timer & 0x3ff) == 0x3ff)
+    {
+        chip->vibpos = (chip->vibpos + 1) & 7;
+    }
+
+    chip->timer++;
+
+    OPL3_AdvanceEnvelopeTimer(chip);
 
     chip->eg_state ^= 1;
-
 }
 
 static void OPL3_MixLeft(opl3_chip *chip)

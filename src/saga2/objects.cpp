@@ -388,28 +388,24 @@ ProtoObj *GameObject::protoAddress(ObjectID id) {
 	return obj ? obj-> _prototype : nullptr ;
 }
 
+static bool hasNameIndex(GameObject &object, uint16 index) {
+	return object._data.nameIndex == index ||
+		   (object.proto() && object.proto()->nameIndex == index);
+}
+
 int32 GameObject::nameIndexToID(uint16 ind) {
 	for (int i = 0; i < objectCount; ++i) {
-		if (objectList[i]._data.nameIndex == ind)
-			return objectList[i].thisID();
-
-		if (objectList[i]._prototype && objectList[i]._prototype->nameIndex == ind)
+		if (hasNameIndex(objectList[i], ind))
 			return objectList[i].thisID();
 	}
 
 	for (int i = 0; i < kActorCount; ++i) {
-		if (g_vm->_act->_actorList[i]->_data.nameIndex == ind)
-			return g_vm->_act->_actorList[i]->thisID();
-
-		if (g_vm->_act->_actorList[i]-> _prototype && g_vm->_act->_actorList[i]->_prototype->nameIndex == ind)
+		if (hasNameIndex(*g_vm->_act->_actorList[i], ind))
 			return g_vm->_act->_actorList[i]->thisID();
 	}
 
 	for (int i = 0; i < worldCount; ++i) {
-		if (worldList[i]._data.nameIndex == ind)
-			return worldList[i].thisID();
-
-		if (worldList[i]._prototype && worldList[i]._prototype->nameIndex == ind)
+		if (hasNameIndex(worldList[i], ind))
 			return worldList[i].thisID();
 	}
 
@@ -1161,43 +1157,33 @@ void GameObject::deleteObjectRecursive() {
 		//  If the object is already in a world there's nothing to do.
 		if (isWorld(_data.parentID))
 			return;
-		else {
-			ObjectID        ancestorID = _data.parentID;
+		ObjectID ancestorID = _data.parentID;
 
-			//  Search up the parent chain
-			while (ancestorID > ImportantLimbo) {
-				GameObject      *ancestor = objectAddress(ancestorID);
+		//  Search up the parent chain
+		while (ancestorID > ImportantLimbo) {
+			GameObject *ancestor = objectAddress(ancestorID);
 
-				//  If this ancestor is in a world, drop the object and
-				//  we're done.
-				if (isWorld(ancestor->_data.parentID)) {
-					ancestor->dropInventoryObject(
-					    this,
-					    isMergeable()
-					    ?   _data.massCount
-					    :   1);
-					return;
-				}
-
-				ancestorID = ancestor->_data.parentID;
+			//  If this ancestor is in a world, drop the object and
+			//  we're done.
+			if (isWorld(ancestor->_data.parentID)) {
+				ancestor->dropInventoryObject(this, isMergeable() ? _data.massCount : 1);
+				return;
 			}
+
+			ancestorID = ancestor->_data.parentID;
 		}
 	}
 	//  The object is not important so recursively call this function
 	//  for all of its children.
-	else {
-		if (_data.childID != Nothing) {
-			GameObject          *childObj,
-			                    *nextChildObj;
+	else if (_data.childID != Nothing) {
+		GameObject *childObj, *nextChildObj;
 
-			for (childObj = objectAddress(_data.childID);
-			        childObj != nullptr;
-			        childObj = nextChildObj) {
-				nextChildObj =  childObj->_data.siblingID != Nothing
-				                ?   objectAddress(childObj->_data.siblingID)
-				                :   nullptr;
-				childObj->deleteObjectRecursive();
-			}
+		for (childObj = objectAddress(_data.childID); childObj != nullptr;
+			 childObj = nextChildObj) {
+			nextChildObj = childObj->_data.siblingID != Nothing
+							   ? objectAddress(childObj->_data.siblingID)
+							   : nullptr;
+			childObj->deleteObjectRecursive();
 		}
 	}
 

@@ -368,7 +368,6 @@ static ActorSpriteOrder actorSpriteOrder(const Actor &actor, int16 poseFlags) {
 	ActorSpriteOrder order;
 	if (actor._leftHandObject != Nothing) {
 		order.count++;
-
 		if (poseFlags & ActorPose::kLeftObjectInFront) {
 			order.left = 1;
 		} else {
@@ -376,30 +375,28 @@ static ActorSpriteOrder actorSpriteOrder(const Actor &actor, int16 poseFlags) {
 			order.body = 1;
 		}
 	}
-
-	if (actor._rightHandObject != Nothing) {
-		order.count++;
-
-		if (poseFlags & ActorPose::kRightObjectInFront) {
-			if (order.left == 1 && poseFlags & ActorPose::kLeftOverRight) {
-				order.left = 2;
-				order.right = 1;
-			} else {
-				order.right = order.count - 1;
-			}
+	if (actor._rightHandObject == Nothing)
+		return order;
+	order.count++;
+	if (poseFlags & ActorPose::kRightObjectInFront) {
+		if (order.left == 1 && poseFlags & ActorPose::kLeftOverRight) {
+			order.left = 2;
+			order.right = 1;
 		} else {
-			if (order.left == 0 && poseFlags & ActorPose::kLeftOverRight) {
-				order.right = 0;
-				order.left = 1;
-				order.body = 2;
-			} else {
-				order.right = 0;
-				order.body++;
-				if (order.left != -2)
-					order.left++;
-			}
+			order.right = order.count - 1;
 		}
+		return order;
 	}
+	if (order.left == 0 && poseFlags & ActorPose::kLeftOverRight) {
+		order.right = 0;
+		order.left = 1;
+		order.body = 2;
+		return order;
+	}
+	order.right = 0;
+	order.body++;
+	if (order.left != -2)
+		order.left++;
 	return order;
 }
 

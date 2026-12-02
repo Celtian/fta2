@@ -116,6 +116,7 @@ private:
 
 	void write(Native::MemoryWriteStreamDynamic *out);
 
+	void drawTextBitmap();
 	bool setupActive();                  // render speech into temp image
 	bool displayText();
 	int16 fits(int16 space);

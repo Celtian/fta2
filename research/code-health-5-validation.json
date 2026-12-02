@@ -1,0 +1,559 @@
+{
+  "date": "2026-12-02",
+  "baseline_commit": "482da8bfc47be8f63358e637751065a2a85bf563",
+  "purpose": "Raise every measured file to Code Health 5.0 or above while preserving behavior.",
+  "threshold": 5.0,
+  "threshold_passed": true,
+  "measurement": {
+    "scope": "All .cpp, .h and .py files under src/, tests/ and tools/.",
+    "attempted": 296,
+    "scored": 244,
+    "unscored": 52,
+    "minimum": 5.01
+  },
+  "original_files": [
+    {
+      "path": "src/saga2/panel.cpp",
+      "before": 4.52,
+      "after": 5.07
+    },
+    {
+      "path": "src/audio/midiparser.cpp",
+      "before": 4.57,
+      "after": 5.23
+    },
+    {
+      "path": "src/audio/nuked.cpp",
+      "before": 4.58,
+      "after": 5.09
+    },
+    {
+      "path": "src/audio/miles_adlib.cpp",
+      "before": 4.62,
+      "after": 5.24
+    },
+    {
+      "path": "src/saga2/path.cpp",
+      "before": 4.62,
+      "after": 5.08
+    },
+    {
+      "path": "src/saga2/actor_behavior.cpp",
+      "before": 4.63,
+      "after": 5.18
+    },
+    {
+      "path": "src/saga2/tilemode.cpp",
+      "before": 4.64,
+      "after": 5.2
+    },
+    {
+      "path": "src/saga2/objects.cpp",
+      "before": 4.67,
+      "after": 5.1
+    },
+    {
+      "path": "src/saga2/actor_prototype.cpp",
+      "before": 4.69,
+      "after": 5.1
+    },
+    {
+      "path": "src/saga2/gtext.cpp",
+      "before": 4.7,
+      "after": 5.25
+    },
+    {
+      "path": "src/saga2/interp.cpp",
+      "before": 4.73,
+      "after": 5.01
+    },
+    {
+      "path": "src/saga2/container_view.cpp",
+      "before": 4.75,
+      "after": 5.36
+    },
+    {
+      "path": "src/saga2/gdraw.cpp",
+      "before": 4.83,
+      "after": 5.44
+    },
+    {
+      "path": "src/saga2/dispnode.cpp",
+      "before": 4.87,
+      "after": 5.01
+    },
+    {
+      "path": "src/platform/runtime.cpp",
+      "before": 4.91,
+      "after": 5.05
+    },
+    {
+      "path": "src/saga2/motion_walk.cpp",
+      "before": 4.96,
+      "after": 5.12
+    },
+    {
+      "path": "src/saga2/speech.cpp",
+      "before": 4.97,
+      "after": 5.04
+    }
+  ],
+  "lowest_scores": [
+    {
+      "path": "src/saga2/dispnode.cpp",
+      "score": 5.01
+    },
+    {
+      "path": "src/saga2/interp.cpp",
+      "score": 5.01
+    },
+    {
+      "path": "src/saga2/sagafunc.cpp",
+      "score": 5.04
+    },
+    {
+      "path": "src/saga2/speech.cpp",
+      "score": 5.04
+    },
+    {
+      "path": "src/platform/runtime.cpp",
+      "score": 5.05
+    },
+    {
+      "path": "src/saga2/tile_render.cpp",
+      "score": 5.05
+    },
+    {
+      "path": "src/saga2/panel.cpp",
+      "score": 5.07
+    },
+    {
+      "path": "src/saga2/path.cpp",
+      "score": 5.08
+    },
+    {
+      "path": "src/saga2/spelcast.cpp",
+      "score": 5.08
+    },
+    {
+      "path": "src/audio/nuked.cpp",
+      "score": 5.09
+    },
+    {
+      "path": "src/saga2/actor_prototype.cpp",
+      "score": 5.1
+    },
+    {
+      "path": "src/saga2/objects.cpp",
+      "score": 5.1
+    },
+    {
+      "path": "src/saga2/path_terrain.cpp",
+      "score": 5.1
+    },
+    {
+      "path": "src/saga2/tile_pick.cpp",
+      "score": 5.11
+    },
+    {
+      "path": "src/saga2/motion_walk.cpp",
+      "score": 5.12
+    },
+    {
+      "path": "src/saga2/terrain.cpp",
+      "score": 5.15
+    },
+    {
+      "path": "src/saga2/actor_behavior.cpp",
+      "score": 5.18
+    },
+    {
+      "path": "src/saga2/tilemode.cpp",
+      "score": 5.2
+    },
+    {
+      "path": "src/audio/midiparser.cpp",
+      "score": 5.23
+    },
+    {
+      "path": "src/audio/miles_adlib.cpp",
+      "score": 5.24
+    }
+  ],
+  "full_local_measurement": ".cache/health5/scores.json",
+  "measurement_note": "File-level metric. All modified headers are included. No metric suppressions, threshold/rule changes or dependency upgrades.",
+  "source_sha256": {
+    "src/audio/midiparser.cpp": "8c99b193ed717b82180089a85a6940c055f575d1faa223b8042b57b43c3e6aee",
+    "src/audio/midiparser.h": "7143196320ce797ef0951f771db19d4ca625b06ea0682b958dd7c57507507ba2",
+    "src/audio/miles_adlib.cpp": "07d0298320122561a337099a90e2bb7f08b6f1775cc20cf757895e171fc6e8db",
+    "src/audio/nuked.cpp": "21f8d9338c058f4b207b43939ab43709ca7e67fec1337829681c6daf9c4fa6d8",
+    "src/platform/runtime.cpp": "3b4d4cc03ad0e2602fc02e0adb7718186ccbca73cd658e971b0bec9d425d114f",
+    "src/saga2/actor_behavior.cpp": "73ccaf8cee51d916b711d2b7243a63dc7c822b031dd7decf9c807d162f7aa2ae",
+    "src/saga2/actor_prototype.cpp": "95029efab5d4119a0699c59167f2918fd574f13f18ad013eda27568b84447e1d",
+    "src/saga2/contain.h": "154d6f4d04b881644a1a81327a13f5c5bc7aff1a7b97f61cbb70e9f8cb639377",
+    "src/saga2/container_view.cpp": "dec72afe7fe0e8a1e35906d4e8d4cb6f00f477ea3e61fdfdab3a0d56231b2abe",
+    "src/saga2/dispnode.cpp": "25dc7e6c9207e64a72a751ae5d2c98db96bafbebc8d3d81089c1bfac871e2c98",
+    "src/saga2/gdraw.cpp": "42aed46e9a69c20a9b6cb9f0a3e89e016652cc38eb9a0107e92e492508906cf6",
+    "src/saga2/gdraw.h": "a24e849118b5c122a02179186946f588a4446ebc7c37de342b9e3ba48fe8a7a8",
+    "src/saga2/gtext.cpp": "e166f81cd57947a610dc5deb221a278490d26b837c2c96fd412392c972652c6f",
+    "src/saga2/interp.cpp": "f110e2133bc4865bc96dce2c93a1b3013ad28565bd91e031b37c6bd301064c31",
+    "src/saga2/motion.h": "8b1d90dec481289fa01c2224428a0c4c4f4f04eca337e7f94c189352a2e613d1",
+    "src/saga2/motion_walk.cpp": "a60cc978d9731d9b4c7342e4f5f686d870eda85cf4e893900ad98644727ffa69",
+    "src/saga2/objects.cpp": "cf9b0afe239c5dbf8aa99a44508adf095e35f283f0f5adb5092faca7d78946b1",
+    "src/saga2/panel.cpp": "3911cdbae77ab4f6e5161e61ea93f886f3608128444dc97c09c887e4d40902ae",
+    "src/saga2/panel.h": "1c76dea684881c1aeacf308710e5f84101231380f040fcc0ebe4c55c2334e5d1",
+    "src/saga2/path.cpp": "e0047a0874f52144c9b37949fef90dc991e31d75c63079bc4db37fdab7c85612",
+    "src/saga2/script.h": "b724a545abbe44d5a5fedc26a70d0f4cd37490fb3b04d59ff16eae5d3c9db1d2",
+    "src/saga2/speech.cpp": "7d667eca179f34aad52e5bbaf922b039fdbfe9c0e6919b8bf4f949e040c07222",
+    "src/saga2/speech.h": "3370a9b7d203f99f89562dca14fa814a4a2a643d95c3f7265bfb193172698793",
+    "src/saga2/tilemode.cpp": "0312fbf98596ba9a23641acafef02d8c2e6ca57c56a4794d2545f752737be301"
+  },
+  "changes": [
+    "Separate UI wheel delivery, hover-panel routing, button transitions and accelerator activation while retaining event and focus order.",
+    "Share ordered follower sensing and name-index matching; retain object deletion rules and inventory drop mutation checks.",
+    "Separate equipment-use discovery, ready-slot backgrounds/items, stair walking animation and dialogue bitmap rendering.",
+    "Separate path neighbor terrain sweeps, stair direction checks and result backtracking; deleting null path chunks remains a no-op.",
+    "Separate switch/random script branch decoding and thread wake-up checks without changing opcode, stack, timer or RNG order.",
+    "Share matte pixel and text-outline scanlines; isolate shadow, italics and native cursor composition with the original integer widths.",
+    "Separate map input phases, living-enemy checks, combat pause transitions and spell-owner resolution.",
+    "Separate timed MIDI events and SysEx delays; share OPL3 drum-key updates and isolate envelope timer advancement.",
+    "Separate Miles timbre stream/file selection and instrument counting while preserving filename precedence and legacy parsing behavior."
+  ],
+  "validation": {
+    "linux_release_build": {
+      "status": "passed",
+      "log": ".cache/health5/build-final.log"
+    },
+    "linux_release_public_tests": {
+      "passed": 12,
+      "total": 12,
+      "log": ".cache/health5/ctest.log"
+    },
+    "linux_asan_lsan_build": {
+      "status": "passed",
+      "log": ".cache/health5/asan-build.log"
+    },
+    "linux_asan_lsan_public_tests": {
+      "passed": 12,
+      "total": 12,
+      "log": ".cache/health5/asan-ctest.log"
+    },
+    "sanitizer_environment": "ASAN_OPTIONS=detect_leaks=1:halt_on_error=1. Host execution permits LeakSanitizer thread inspection. Public tests use an isolated .cache TMPDIR and ignore global/system Git configuration.",
+    "original_data_integrations": {
+      "release": {
+        "classic_processes": 2,
+        "widescreen_processes": 2,
+        "localization_processes": 2
+      },
+      "asan_lsan": {
+        "classic_processes": 2,
+        "widescreen_processes": 2,
+        "localization_processes": 2
+      },
+      "localization_voice_archive": "Verified local English CD archive; no download."
+    },
+    "original_death_callbacks": {
+      "status": "passed",
+      "cases": 8,
+      "report": ".cache/health5/death/validation.json"
+    },
+    "baseline_comparison": {
+      "prior_source_fingerprints_match_baseline_commit": true,
+      "comparisons": [
+        {
+          "baseline": "health45/classic",
+          "candidate": "health5/classic",
+          "identical_images": 664,
+          "identical_metadata_files": 44,
+          "identical_saves": 34,
+          "identical_chunks": 1052
+        },
+        {
+          "baseline": "health45/wide",
+          "candidate": "health5/wide",
+          "identical_images": 834,
+          "identical_metadata_files": 46,
+          "identical_saves": 44,
+          "identical_chunks": 1362
+        },
+        {
+          "baseline": "health45/localization",
+          "candidate": "health5/localization",
+          "identical_images": 1462,
+          "identical_metadata_files": 4,
+          "identical_saves": 12,
+          "identical_chunks": 380
+        }
+      ],
+      "report": ".cache/health5/baseline-comparison.json"
+    },
+    "release_sanitizer_comparison": {
+      "comparisons": [
+        {
+          "baseline": "health5/classic",
+          "candidate": "health5/asan-classic",
+          "identical_images": 664,
+          "identical_metadata_files": 44,
+          "identical_saves": 34,
+          "identical_chunks": 1052
+        },
+        {
+          "baseline": "health5/wide",
+          "candidate": "health5/asan-wide",
+          "identical_images": 834,
+          "identical_metadata_files": 46,
+          "identical_saves": 44,
+          "identical_chunks": 1362
+        },
+        {
+          "baseline": "health5/localization",
+          "candidate": "health5/asan-localization",
+          "identical_images": 1462,
+          "identical_metadata_files": 4,
+          "identical_saves": 12,
+          "identical_chunks": 380
+        }
+      ],
+      "report": ".cache/health5/asan-comparison.json"
+    },
+    "reference": {
+      "revision": "1a3e816afd5ddc41cc2a5c51a5da292e6d61758c",
+      "rebuilt": true,
+      "fresh_run": true,
+      "comparisons": {
+        "reference-parity": {
+          "screenshots": {
+            "initial.ppm": "821968ab5384f1f1189f2c083419242392f923f3315a4becbe1b774e943725bd",
+            "controlled.ppm": "49d7cdc419622a7ba43478ce89da3d881d8ff56ee30b5271e49f17a1420c4970"
+          },
+          "simulation": {
+            "initial": {
+              "frame": 1,
+              "actor": 32768,
+              "u": 13258,
+              "v": 12521,
+              "z": 8,
+              "rng": 888809617
+            },
+            "moved": {
+              "frame": 180,
+              "actor": 32768,
+              "u": 13258,
+              "v": 12513,
+              "z": 8,
+              "rng": 1260233905
+            },
+            "switched": {
+              "frame": 190,
+              "actor": 32769,
+              "u": 13249,
+              "v": 12497,
+              "z": 8,
+              "rng": 3004664737
+            },
+            "saved": {
+              "frame": 220,
+              "actor": 32769,
+              "u": 13249,
+              "v": 12497,
+              "z": 8,
+              "rng": 81644917
+            }
+          },
+          "save_chunks": {
+            "fta2.999": 30,
+            "fta2.001": 30
+          },
+          "intentional_about_icon_pixels": {
+            "initial.ppm": 113,
+            "controlled.ppm": 113
+          }
+        },
+        "reference-parity-restart": {
+          "screenshots": {
+            "initial.ppm": "821968ab5384f1f1189f2c083419242392f923f3315a4becbe1b774e943725bd",
+            "controlled.ppm": "49d7cdc419622a7ba43478ce89da3d881d8ff56ee30b5271e49f17a1420c4970"
+          },
+          "simulation": {
+            "initial": {
+              "frame": 1,
+              "actor": 32768,
+              "u": 13258,
+              "v": 12521,
+              "z": 8,
+              "rng": 888809617
+            },
+            "moved": {
+              "frame": 180,
+              "actor": 32768,
+              "u": 13258,
+              "v": 12513,
+              "z": 8,
+              "rng": 1260233905
+            },
+            "switched": {
+              "frame": 190,
+              "actor": 32769,
+              "u": 13249,
+              "v": 12497,
+              "z": 8,
+              "rng": 3004664737
+            },
+            "saved": {
+              "frame": 220,
+              "actor": 32769,
+              "u": 13249,
+              "v": 12497,
+              "z": 8,
+              "rng": 81644917
+            }
+          },
+          "save_chunks": {
+            "fta2.999": 30,
+            "fta2.001": 30
+          },
+          "intentional_about_icon_pixels": {
+            "initial.ppm": 113,
+            "controlled.ppm": 113
+          }
+        },
+        "asan-reference-parity": {
+          "screenshots": {
+            "initial.ppm": "821968ab5384f1f1189f2c083419242392f923f3315a4becbe1b774e943725bd",
+            "controlled.ppm": "49d7cdc419622a7ba43478ce89da3d881d8ff56ee30b5271e49f17a1420c4970"
+          },
+          "simulation": {
+            "initial": {
+              "frame": 1,
+              "actor": 32768,
+              "u": 13258,
+              "v": 12521,
+              "z": 8,
+              "rng": 888809617
+            },
+            "moved": {
+              "frame": 180,
+              "actor": 32768,
+              "u": 13258,
+              "v": 12513,
+              "z": 8,
+              "rng": 1260233905
+            },
+            "switched": {
+              "frame": 190,
+              "actor": 32769,
+              "u": 13249,
+              "v": 12497,
+              "z": 8,
+              "rng": 3004664737
+            },
+            "saved": {
+              "frame": 220,
+              "actor": 32769,
+              "u": 13249,
+              "v": 12497,
+              "z": 8,
+              "rng": 81644917
+            }
+          },
+          "save_chunks": {
+            "fta2.999": 30,
+            "fta2.001": 30
+          },
+          "intentional_about_icon_pixels": {
+            "initial.ppm": 113,
+            "controlled.ppm": 113
+          }
+        },
+        "asan-reference-parity-restart": {
+          "screenshots": {
+            "initial.ppm": "821968ab5384f1f1189f2c083419242392f923f3315a4becbe1b774e943725bd",
+            "controlled.ppm": "49d7cdc419622a7ba43478ce89da3d881d8ff56ee30b5271e49f17a1420c4970"
+          },
+          "simulation": {
+            "initial": {
+              "frame": 1,
+              "actor": 32768,
+              "u": 13258,
+              "v": 12521,
+              "z": 8,
+              "rng": 888809617
+            },
+            "moved": {
+              "frame": 180,
+              "actor": 32768,
+              "u": 13258,
+              "v": 12513,
+              "z": 8,
+              "rng": 1260233905
+            },
+            "switched": {
+              "frame": 190,
+              "actor": 32769,
+              "u": 13249,
+              "v": 12497,
+              "z": 8,
+              "rng": 3004664737
+            },
+            "saved": {
+              "frame": 220,
+              "actor": 32769,
+              "u": 13249,
+              "v": 12497,
+              "z": 8,
+              "rng": 81644917
+            }
+          },
+          "save_chunks": {
+            "fta2.999": 30,
+            "fta2.001": 30
+          },
+          "intentional_about_icon_pixels": {
+            "initial.ppm": 113,
+            "controlled.ppm": 113
+          }
+        }
+      },
+      "allowed_difference": "Existing 113-pixel About icon only."
+    },
+    "opl3_differential": {
+      "status": "passed",
+      "identical_four_channel_frames": 1200000,
+      "stereo_extension_modes": [
+        0,
+        1
+      ],
+      "sample_rates": [
+        22050,
+        48000,
+        49716
+      ],
+      "report": {
+        "0": {
+          "identical_four_channel_frames": 600000,
+          "sha256": "aaca8c5ea7129e2d115117358df609f7ca9018d03f0060a3e9ad13b684dff70d"
+        },
+        "1": {
+          "identical_four_channel_frames": 600000,
+          "sha256": "9e3652f1ca0a183ade17a4235584487396bf5776bf8af4884080406f5e13e583"
+        }
+      }
+    },
+    "midi_differential": {
+      "status": "passed",
+      "scenarios": 12,
+      "timer_steps": 6000,
+      "identical_emissions": 7158,
+      "digest": "2e7fba1a990150a2",
+      "report": ".cache/health5/differential/midi-result.json"
+    },
+    "original_files_verified_unchanged": 54,
+    "original_data_downloaded": false
+  },
+  "limitations": [
+    "Code Health is file-level: complex legacy methods and APIs remain.",
+    "Windows/MSVC, macOS and distribution packaging were not rerun for this pass; the previous Windows ZIP remains unchanged.",
+    "Automated dummy-SDL scenarios are not a full playthrough or manual hardware validation.",
+    "Development-alpha status is unchanged."
+  ]
+}

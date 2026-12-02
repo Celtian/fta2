@@ -542,8 +542,8 @@ void ContainerView::dispatchHeldObject(gPanelMessage &msg, GameObject *mouseObje
 		}
 
 		//  intangibles are used by dropping them
-		else if ((mouseSet & ProtoObj::kIsConcept) || (mouseSet & ProtoObj::kIsPsych) ||
-		         (mouseSet & ProtoObj::kIsSpell) || (mouseSet & ProtoObj::kIsSkill)) {
+		else if (mouseSet & (ProtoObj::kIsConcept | ProtoObj::kIsPsych | ProtoObj::kIsSpell |
+							 ProtoObj::kIsSkill)) {
 			useConcept(msg, mouseObject, slotObject);
 		} else {
 			// !!!! bad state, reset cursor
@@ -579,19 +579,19 @@ bool ContainerView::pointerHit(gPanelMessage &msg) {
 
 	if (msg._doubleClick && !g_vm->_cnm->_alreadyDone) {
 		dblClick(mouseObject, slotObject, msg);
-	} else { // single click
-		if (mouseObject != nullptr) {
-			g_vm->_cnm->_alreadyDone = true;    // if object then no doubleClick
+	} else if (mouseObject != nullptr) {
+		g_vm->_cnm->_alreadyDone = true; // if object then no doubleClick
 
-			dispatchHeldObject(msg, mouseObject, slotObject);
-		} else {
-			// default to doubleClick active
-			g_vm->_cnm->_alreadyDone = false;
-			// Preview a reorder without running the original take scripts. A plain
-			// click runs that action on release once it is known not to be a drag.
-			if (reorderCandidate) g_vm->_mouseInfo->copyObject(slotObject);
-			else clickOn(msg, mouseObject, slotObject);
-		}
+		dispatchHeldObject(msg, mouseObject, slotObject);
+	} else {
+		// default to doubleClick active
+		g_vm->_cnm->_alreadyDone = false;
+		// Preview a reorder without running the original take scripts. A plain
+		// click runs that action on release once it is known not to be a drag.
+		if (reorderCandidate)
+			g_vm->_mouseInfo->copyObject(slotObject);
+		else
+			clickOn(msg, mouseObject, slotObject);
 	}
 
 	// total the mass and bulk of all the objects in this container
@@ -1026,6 +1026,13 @@ void ReadyContainerView::timerTick(gPanelMessage &msg) {
 	}
 }
 
+void ReadyContainerView::drawSlotImage(gPort &port, const Point16 &pos, int16 index) {
+	if (isGhosted())
+		drawCompressedImageGhosted(port, pos, _backImages[index % _numIm]);
+	else
+		drawCompressedImage(port, pos, _backImages[index % _numIm]);
+}
+
 void ReadyContainerView::drawSlotBackgrounds(gPort &port, const Point16 &offset) {
 	int16 x, y, col, row;
 	int16 originX = _extent.x - offset.x + _iconOrigin.x;
@@ -1048,31 +1055,52 @@ void ReadyContainerView::drawSlotBackgrounds(gPort &port, const Point16 &offset)
 			        i++, col++, x += _iconSpacing.x + kIconWidth) {
 				Point16 pos(x, y);
 
-				if (isGhosted()) drawCompressedImageGhosted(port, pos, _backImages[i % _numIm]);
-				else drawCompressedImage(port, pos, _backImages[i % _numIm]);
+				drawSlotImage(port, pos, i);
 			}
 
 		}
-	} else {
-		for (y = originY, row = 0;
-		        row < _visibleRows;
-		        row++, y += _iconSpacing.y + kIconHeight) {
+		return;
+	}
+	for (y = originY, row = 0; row < _visibleRows; row++, y += _iconSpacing.y + kIconHeight) {
 
-			for (x = originX, col = 0;
-			        col < _visibleCols;
-			        col++, x += _iconSpacing.x + kIconWidth) {
-				//  REM: We need to come up with some way of
-				//  indicating how to render the pattern data which
-				//  is behind the object...
-				port.setColor(14);
-				port.fillRect(x, y, kIconWidth, kIconHeight);
-
-			}
-
+		for (x = originX, col = 0; col < _visibleCols; col++, x += _iconSpacing.x + kIconWidth) {
+			//  REM: We need to come up with some way of
+			//  indicating how to render the pattern data which
+			//  is behind the object...
+			port.setColor(14);
+			port.fillRect(x, y, kIconWidth, kIconHeight);
 		}
+	}
+}
 
+void ReadyContainerView::drawReadyItem(gPort &port, GameObject *item, const Point16 &slot,
+									   const Point16 &sprPos, Sprite *spr) {
+	int16 x = slot.x, y = slot.y;
+	ProtoObj *proto = item->proto();
+	ColorTable objColors;
+	//  Draw the "in use" indicator.
+	if (_backImages && proto->isObjectBeingUsed(item)) {
+		drawCompressedImage(port, Point16(x - 4, y - 4), _backImages[3]);
 	}
 
+	//  Build the color table.
+	item->getColorTranslation(objColors);
+
+	//  Draw the sprite into the port
+	DrawColorMappedSprite(port, sprPos, spr, objColors);
+
+	// check to see if selecting amount for this objec
+	if (g_vm->_cnm->_objToGet == item) {
+		Point16 selectorPos =
+			Point16(x + ((kIconWidth - kSelectorX) >> 1), y + ((kIconHeight - kSelectorY) >> 1));
+
+		// draw the selector thingy
+		drawSelector(port, selectorPos);
+
+		// set the position of the inc center
+		g_vm->_cnm->_amountIndY = y - (kSelectorY >> 1) + 28; // extent.y;
+	} else
+		drawQuantity(port, item, proto, x, y);
 }
 
 void ReadyContainerView::drawClipped(
@@ -1094,8 +1122,6 @@ void ReadyContainerView::drawClipped(
 	//  Iterator class for the container.
 	ContainerIterator   iter(_containerObject);
 
-	//  Color set to draw the object.
-	ColorTable      objColors;
 
 	//  If there's no overlap between extent and clip, then return.
 	if (!_extent.overlap(r)) return;
@@ -1137,29 +1163,7 @@ void ReadyContainerView::drawClipped(
 		if (isGhosted())
 			return;
 
-		//  Draw the "in use" indicator.
-		if (_backImages && proto->isObjectBeingUsed(item)) {
-			drawCompressedImage(port, Point16(x - 4, y - 4), _backImages[3]);
-		}
-
-		//  Build the color table.
-		item->getColorTranslation(objColors);
-
-		//  Draw the sprite into the port
-		DrawColorMappedSprite(port, sprPos, spr, objColors);
-
-		// check to see if selecting amount for this objec
-		if (g_vm->_cnm->_objToGet == item) {
-			Point16 selectorPos = Point16(x + ((kIconWidth - kSelectorX) >> 1),
-			                              y + ((kIconHeight - kSelectorY) >> 1));
-
-			// draw the selector thingy
-			drawSelector(port, selectorPos);
-
-			// set the position of the inc center
-			g_vm->_cnm->_amountIndY = y - (kSelectorY >> 1) + 28; // extent.y;
-		} else
-			drawQuantity(port, item, objProto, x, y);
+		drawReadyItem(port, item, Point16(x, y), sprPos, spr);
 	}
 }
 

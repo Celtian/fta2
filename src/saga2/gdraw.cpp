@@ -596,81 +596,64 @@ void gPort::line(int16 x1, int16 y1, int16 x2, int16 y2) {
 *
 **********************************************************************
 */
-void gPort::bltPixels(
-    const gPixelMap       &src,
-    int             src_x,
-    int             src_y,
-    int             dst_x,
-    int             dst_y,
-    int             width,
-    int             height) {
-	Rect16          r = Rect16(dst_x, dst_y, width, height),
-	                sect;
-	uint8           *src_line,
-	                *dst_line;
+static void blitMatteRow(uint8 *src_ptr, uint8 *dst_ptr, int width) {
+	for (int w = width; w > 0; w--) {
+		if (*src_ptr)
+			*dst_ptr++ = *src_ptr++;
+		else
+			dst_ptr++, src_ptr++;
+	}
+}
+
+void gPort::bltPixels(const gPixelMap &src, int src_x, int src_y, int dst_x, int dst_y, int width,
+					  int height) {
+	Rect16 r = Rect16(dst_x, dst_y, width, height), sect;
+	uint8 *src_line, *dst_line;
 
 	sect = intersect(_clip, r);
 
-	if (!sect.empty()) {                        // if result is non-empty
-		src_x += sect.x - r.x;
-		src_y += sect.y - r.y;
+	if (sect.empty())
+		return;
+	src_x += sect.x - r.x;
+	src_y += sect.y - r.y;
 
-		src_line = src._data + src_y   * src._size.x + src_x;
-		dst_line = _baseRow
-		           + (sect.y + _origin.y) * _rowMod
-		           + sect.x + _origin.x;
+	src_line = src._data + src_y * src._size.x + src_x;
+	dst_line = _baseRow + (sect.y + _origin.y) * _rowMod + sect.x + _origin.x;
 
-		if (_drawMode == kDrawModeMatte) {        // Matte drawing mode
-			for (int h = sect.height; h > 0; h--, src_line += src._size.x, dst_line += _rowMod) {
-				uint8   *src_ptr = src_line,
-				*dst_ptr = dst_line;
+	if (_drawMode == kDrawModeMatte) { // Matte drawing mode
+		for (int h = sect.height; h > 0; h--, src_line += src._size.x, dst_line += _rowMod) {
+			uint8 *src_ptr = src_line, *dst_ptr = dst_line;
 
-				for (int w = sect.width; w > 0; w--) {
-					if (*src_ptr)
-						*dst_ptr++ = *src_ptr++;
-					else
-						dst_ptr++, src_ptr++;
-				}
+			blitMatteRow(src_ptr, dst_ptr, sect.width);
+		}
+	} else if (_drawMode == kDrawModeColor) { // Color drawing mode
+		// Draws single color, except where
+		for (int h = sect.height; // src pixels are transparent
+			 h > 0; h--, src_line += src._size.x, dst_line += _rowMod) {
+			uint8 *src_ptr = src_line, *dst_ptr = dst_line;
+
+			for (int w = sect.width; w > 0; w--) {
+				if (*src_ptr++)
+					*dst_ptr++ = _fgPen;
+				else
+					dst_ptr++;
 			}
-		} else if (_drawMode == kDrawModeColor) { // Color drawing mode
-			// Draws single color, except where
-			for (int h = sect.height;           // src pixels are transparent
-			        h > 0;
-			        h--,
-			        src_line += src._size.x,
-			        dst_line += _rowMod) {
-				uint8   *src_ptr = src_line,
-				         *dst_ptr = dst_line;
+		}
+	} else if (_drawMode == kDrawModeReplace) { // Replacement drawing mode
+		for (int h = sect.height; h > 0; h--, src_line += src._size.x, dst_line += _rowMod) {
+			memcpy(dst_line, src_line, sect.width);
+		}
+	} else if (_drawMode == kDrawModeComplement) { // Complement drawing mode
+		// Inverts pixels, except where
+		for (int h = sect.height; // src is transparent
+			 h > 0; h--, src_line += src._size.x, dst_line += _rowMod) {
+			uint8 *src_ptr = src_line, *dst_ptr = dst_line;
 
-				for (int w = sect.width;
-				        w > 0;
-				        w--) {
-					if (*src_ptr++)
-						*dst_ptr++ = _fgPen;
-					else
-						dst_ptr++;
-				}
-			}
-		} else if (_drawMode == kDrawModeReplace) { // Replacement drawing mode
-            for (int h = sect.height; h > 0; h--, src_line += src._size.x, dst_line += _rowMod) {
-				memcpy(dst_line, src_line, sect.width);
-            }
-		} else if (_drawMode == kDrawModeComplement) { // Complement drawing mode
-			// Inverts pixels, except where
-			for (int h = sect.height;           // src is transparent
-			        h > 0;
-			        h--,
-			        src_line += src._size.x,
-			        dst_line += _rowMod) {
-				uint8   *src_ptr = src_line,
-				         *dst_ptr = dst_line;
-
-				for (int w = sect.width;
-				        w > 0;
-				        w--) {
-					if (*src_ptr++) *dst_ptr++ ^= _fgPen;
-					else dst_ptr++;
-				}
+			for (int w = sect.width; w > 0; w--) {
+				if (*src_ptr++)
+					*dst_ptr++ ^= _fgPen;
+				else
+					dst_ptr++;
 			}
 		}
 	}

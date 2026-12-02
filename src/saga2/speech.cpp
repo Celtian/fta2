@@ -296,10 +296,64 @@ bool Speech::activate() {
 //-----------------------------------------------------------------------
 //	Move speech to active list
 
+void Speech::drawTextBitmap() {
+	int16 x, y, buttonNum = 0, buttonChars;
+	y = outlineWidth; // Plus 2 for Outlines
+	buttonChars = speechButtonList[buttonNum].charWidth;
+
+	for (int i = 0; i < speechLineCount; i++) {
+		int16 lineChars = speechLineList[i].charWidth;
+		char *lineText = speechLineList[i].text;
+
+		x = (_bounds.width - speechLineList[i].pixelWidth) / 2 + outlineWidth;
+
+		_textPort.moveTo(x, y);
+
+		//  Draw each button on the line in turn.
+		while (lineChars > 0) {
+			int16 dChars;
+
+			//  If this is the end of a button
+			if (buttonChars <= 0) {
+				//  Incr to next button
+				buttonNum++;
+
+				//  If no more buttons, then go nae ferther...
+				//  Fer death awaits with nasty, pointy teeth...!
+				if (buttonNum > speechButtonCount)
+					break;
+
+				buttonChars = speechButtonList[buttonNum].charWidth;
+				_textPort.setColor(1 + 9);
+
+				//  Blit the little bullet symbol
+				lineChars--;
+				lineText++;
+				buttonChars--;
+
+				_textPort.bltPixels(BulletImage, 0, 0, _textPort._penPos.x, _textPort._penPos.y + 1,
+									BulletImage.size.x, BulletImage.size.y);
+
+				_textPort.move(bulletWidth, 0);
+			}
+
+			//  Compute how much of this button is on this line.
+			dChars = MIN(lineChars, buttonChars);
+
+			//  Draw however much of this button is on this line.
+			_textPort.drawText(lineText, dChars);
+
+			//  Move forward by dChars
+			lineChars -= dChars;
+			buttonChars -= dChars;
+			lineText += dChars;
+		}
+
+		y += _textPort._font->height + lineLeading;
+	}
+}
+
 bool Speech::setupActive() {
-	int16           x, y;
-	int16           buttonNum = 0,
-	                buttonChars;
 
 	_speechFlags |= kSpActive;
 
@@ -370,61 +424,7 @@ bool Speech::setupActive() {
 	_speechImage._data = new uint8[_speechImage.bytes()]();
 	_textPort.setMap(&_speechImage);
 
-	y = outlineWidth;                       // Plus 2 for Outlines
-	buttonChars = speechButtonList[buttonNum].charWidth;
-
-	for (int i = 0; i < speechLineCount; i++) {
-		int16       lineChars = speechLineList[i].charWidth;
-		char        *lineText = speechLineList[i].text;
-
-		x   = (_bounds.width - speechLineList[i].pixelWidth) / 2
-		      + outlineWidth;
-
-		_textPort.moveTo(x, y);
-
-		//  Draw each button on the line in turn.
-		while (lineChars > 0) {
-			int16   dChars;
-
-			//  If this is the end of a button
-			if (buttonChars <= 0) {
-				//  Incr to next button
-				buttonNum++;
-
-				//  If no more buttons, then go nae ferther...
-				//  Fer death awaits with nasty, pointy teeth...!
-				if (buttonNum > speechButtonCount) break;
-
-				buttonChars = speechButtonList[buttonNum].charWidth;
-				_textPort.setColor(1 + 9);
-
-				//  Blit the little bullet symbol
-				lineChars--;
-				lineText++;
-				buttonChars--;
-
-				_textPort.bltPixels(
-				    BulletImage, 0, 0,
-				    _textPort._penPos.x, _textPort._penPos.y + 1,
-				    BulletImage.size.x, BulletImage.size.y);
-
-				_textPort.move(bulletWidth, 0);
-			}
-
-			//  Compute how much of this button is on this line.
-			dChars = MIN(lineChars, buttonChars);
-
-			//  Draw however much of this button is on this line.
-			_textPort.drawText(lineText, dChars);
-
-			//  Move forward by dChars
-			lineChars -= dChars;
-			buttonChars -= dChars;
-			lineText += dChars;
-		}
-
-		y += _textPort._font->height + lineLeading;
-	}
+	drawTextBitmap();
 
 	if (speechButtonCount > 0) {
 		//  REM: Also set pointer to arrow shape.

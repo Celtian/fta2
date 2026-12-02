@@ -33,11 +33,26 @@ shared fixture state in its private header and implements map/exploration checks
 in `widescreen_map_probe.cpp`; Python validators enumerate independent matrix
 dimensions in the same order through `itertools.product`.
 
+UI event delivery separates wheel handling, hover-panel routing, button transitions
+and accelerator activation. Container rendering separates slot backgrounds and ready
+items. Follower sensing shares its ordered traversal, while inventory insertion
+keeps equipment-use discovery and trial-drop mutation checks explicit. Pathfinding
+separates neighbor terrain sweeps, stair direction checks and result backtracking;
+walking independently selects its stair animation. Script execution separates
+switch/random branch decoding and thread wake-up checks without changing the stack,
+program counter, timer or RNG sequence. Matte rows, text-outline bits, shadows,
+italics, dialogue bitmaps and native cursor composition retain their original
+pixel and integer-width rules.
+
 The MIDI parser shares tracker advancement between timed playback and seeking,
 while note expiration and emergency note-off emission retain their original order.
 Nuked OPL3 uses explicit operator-register dispatch and four-operator routing
 tables; envelope shift/increment helpers preserve integer conversions and sample
-update order. These are local adaptations of the pinned imported algorithms.
+update order. Timed event processing and SysEx delay handling are separate steps;
+OPL3 drum keys share one ordered update operation, and envelope timers advance
+independently of tremolo/vibrato. Miles timbre selection retains file-over-stream
+precedence and the original OPL3/AdLib fallback order. These are local adaptations
+of the pinned imported algorithms.
 
 | Component | Responsibility |
 |---|---|

@@ -227,6 +227,25 @@ bool ActorProto::damageAction(ObjectID dObj, ObjectID enactor, ObjectID target) 
 //-----------------------------------------------------------------------
 namespace {
 // Do not let a failed trial insertion escape to the container's parent or the ground.
+static bool dropIntoCarriedContainer(GameObject *container, GameObject *item, ObjectID enactor,
+									 int16 count, bool &attempted) {
+	TilePoint slot;
+	GameObject *merge = nullptr;
+	if (!container->canContain(item->thisID()) ||
+		!container->getAvailableSlot(item, &slot, true, &merge))
+		return false;
+	// Original merging truncates overflowing piles; automatic storage must not lose items.
+	if (merge && item->isMergeable() && int(merge->getExtra()) + count > 0x7fff) {
+		merge = nullptr;
+		slot = container->getFirstEmptySlot(item);
+	}
+	if (slot == Nowhere)
+		return false;
+	attempted = true;
+	return merge ? item->dropOn(enactor, merge->thisID(), count)
+				 : item->drop(enactor, Location(slot, container->thisID()), count);
+}
+
 bool storeInCarriedContainer(Actor *actor, ObjectID enactor, GameObject *item, int16 count) {
 	const auto original = item->_data;
 	const auto prototype = item->proto();
@@ -276,23 +295,10 @@ bool storeInCarriedContainer(Actor *actor, ObjectID enactor, GameObject *item, i
 		auto container = GameObject::objectAddress(candidates[index]);
 		if (!accessible(container))
 			continue;
-		TilePoint slot;
-		GameObject *merge = nullptr;
-		if (container->canContain(item->thisID()) &&
-		    container->getAvailableSlot(item, &slot, true, &merge)) {
-			// Original merging truncates overflowing piles; automatic storage must not lose items.
-			if (merge && item->isMergeable() && int(merge->getExtra()) + count > 0x7fff) {
-				merge = nullptr;
-				slot = container->getFirstEmptySlot(item);
-			}
-			if (slot != Nowhere) {
-				const bool accepted =
-				    merge ? item->dropOn(enactor, merge->thisID(), count)
-				          : item->drop(enactor, Location(slot, container->thisID()), count);
-				if (accepted || !unchanged())
-					return true;
-			}
-		}
+		bool attempted = false;
+		const bool accepted = dropIntoCarriedContainer(container, item, enactor, count, attempted);
+		if (attempted && (accepted || !unchanged()))
+			return true;
 		// Breadth-first traversal: all directly carried containers precede nested ones.
 		if (accessible(container))
 			appendChildren(container);
@@ -648,9 +654,38 @@ bool ActorProto::acceptStrikeAction(ObjectID dObj, ObjectID enactor, ObjectID st
 //-----------------------------------------------------------------------
 //	Insert another object into this object at the specified slot
 
+enum EquipmentUse { notInUse, heldInLeftHand, heldInRightHand, worn };
+
+static EquipmentUse equipmentUse(Actor *a, ObjectID item, const Location &oldLoc, int &wornWhere) {
+	EquipmentUse inUseType;
+	//  Determine if this object is simply being moved within this actor
+	if (oldLoc._context == a->thisID()) {
+		//  Determine if and where the object is in use by this actor
+		if (a->_leftHandObject == item)
+			inUseType = heldInLeftHand;
+		else if (a->_rightHandObject == item)
+			inUseType = heldInRightHand;
+		else {
+			int i;
+
+			inUseType = notInUse;
+
+			for (i = 0; i < ARMOR_COUNT; i++) {
+				if (a->_armorObjects[i] == item) {
+					inUseType = worn;
+					wornWhere = i;
+					break;
+				}
+			}
+		}
+	} else
+		inUseType = notInUse;
+
+	return inUseType;
+}
+
 bool ActorProto::acceptInsertionAtAction(ObjectID dObj, ObjectID, ObjectID item,
                                          const TilePoint &where, int16 num) {
-	enum { notInUse, heldInLeftHand, heldInRightHand, worn } inUseType;
 	int wornWhere = 0;
 
 	assert(isActor(dObj));
@@ -677,28 +712,7 @@ bool ActorProto::acceptInsertionAtAction(ObjectID dObj, ObjectID, ObjectID item,
 		extractedObj->move(oldLoc);
 	}
 
-	//  Determine if this object is simply being moved within this actor
-	if (oldLoc._context == dObj) {
-		//  Determine if and where the object is in use by this actor
-		if (a->_leftHandObject == item)
-			inUseType = heldInLeftHand;
-		else if (a->_rightHandObject == item)
-			inUseType = heldInRightHand;
-		else {
-			int i;
-
-			inUseType = notInUse;
-
-			for (i = 0; i < ARMOR_COUNT; i++) {
-				if (a->_armorObjects[i] == item) {
-					inUseType = worn;
-					wornWhere = i;
-					break;
-				}
-			}
-		}
-	} else
-		inUseType = notInUse;
+	const EquipmentUse inUseType = equipmentUse(a, item, oldLoc, wornWhere);
 
 	//  Do the deed
 	itemPtr->move(Location(0, 0, 0, ImportantLimbo));

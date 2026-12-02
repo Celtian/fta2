@@ -1271,6 +1271,43 @@ void MidiDriver_Miles_AdLib::setRegisterStereo(uint8 reg, uint8 valueLeft, uint8
 	_opl->write(0x223, valueRight);
 }
 
+static Native::SeekableReadStream *selectTimbreStream(bool preferOPL3,
+													  Native::SeekableReadStream *adlib,
+													  Native::SeekableReadStream *opl3) {
+	if (preferOPL3 && opl3)
+		return opl3;
+	return adlib ? adlib : opl3;
+}
+
+static Native::Path selectTimbreFile(bool preferOPL3, Native::File &file, const Native::Path &adlib,
+									 const Native::Path &opl3) {
+	const Native::Path &preferred = preferOPL3 ? opl3 : adlib;
+	const Native::Path &fallback = preferOPL3 ? adlib : opl3;
+	if (!preferred.empty() && file.exists(preferred))
+		return preferred;
+	if (!fallback.empty() && file.exists(fallback))
+		return fallback;
+	return Native::Path();
+}
+
+static uint16 countTimbreEntries(const byte *data, uint32 size) {
+	uint16 count = 0;
+	uint32 offset = 0;
+	while (1) {
+		if (size < 6)
+			error("MILES-ADLIB: unexpected EOF in instrument file");
+		const byte patch = data[offset++];
+		const byte bank = data[offset++];
+		if (bank == 0xFF && patch == 0xFF)
+			break;
+		offset += 4;
+		count++;
+	}
+	if (count == 0)
+		error("MILES-ADLIB: no instruments in instrument file");
+	return count;
+}
+
 MidiDriver_Multisource *MidiDriver_Miles_AdLib_create(const Native::Path &filenameAdLib, const Native::Path &filenameOPL3, Native::SeekableReadStream *streamAdLib, Native::SeekableReadStream *streamOPL3) {
 	// Load adlib instrument data from file SAMPLE.AD (OPL3: SAMPLE.OPL)
 	Native::Path                timbreFilename;
@@ -1313,75 +1350,19 @@ MidiDriver_Multisource *MidiDriver_Miles_AdLib_create(const Native::Path &filena
 		preferOPL3 = true;
 	}
 
-	// Check if streams were passed to us and select one of them
-	if ((streamAdLib) || (streamOPL3)) {
-		// At least one stream was passed by caller
-		if (preferOPL3) {
-			// Prefer OPL3 timbre stream in case OPL3 is available
-			timbreStream = streamOPL3;
-		}
-		if (!timbreStream) {
-			// Otherwise prefer AdLib timbre stream first
-			if (streamAdLib) {
-				timbreStream = streamAdLib;
-			} else {
-				// If not available, use OPL3 timbre stream
-				if (streamOPL3) {
-					timbreStream = streamOPL3;
-				}
-			}
-		}
-	}
-
-	// Now check if any filename was passed to us
-	if ((!filenameAdLib.empty()) || (!filenameOPL3.empty())) {
-		// If that's the case, check if one of those exists
-		if (preferOPL3) {
-			// OPL3 available
-			if (!filenameOPL3.empty()) {
-				if (fileStream->exists(filenameOPL3)) {
-					// If OPL3 available, prefer OPL3 timbre file in case file exists
-					timbreFilename = filenameOPL3;
-				}
-			}
-			if (timbreFilename.empty()) {
-				if (!filenameAdLib.empty()) {
-					if (fileStream->exists(filenameAdLib)) {
-						// otherwise use AdLib timbre file, if it exists
-						timbreFilename = filenameAdLib;
-					}
-				}
-			}
-		} else {
-			// OPL3 not available
-			// Prefer the AdLib one for now
-			if (!filenameAdLib.empty()) {
-				if (fileStream->exists(filenameAdLib)) {
-					// if AdLib file exists, use it
-					timbreFilename = filenameAdLib;
-				}
-			}
-			if (timbreFilename.empty()) {
-				if (!filenameOPL3.empty()) {
-					if (fileStream->exists(filenameOPL3)) {
-						// if OPL3 file exists, use it
-						timbreFilename = filenameOPL3;
-					}
-				}
-			}
-		}
-		if (timbreFilename.empty() && (!timbreStream)) {
-			// If none of them exists and also no stream was passed, we can't do anything about it
-			if (!filenameAdLib.empty()) {
-				if (!filenameOPL3.empty()) {
-					error("MILES-ADLIB: could not open timbre file (%s or %s)", filenameAdLib.toString('/').c_str(), filenameOPL3.toString('/').c_str());
-				} else {
-					error("MILES-ADLIB: could not open timbre file (%s)", filenameAdLib.toString('/').c_str());
-				}
-			} else {
-				error("MILES-ADLIB: could not open timbre file (%s)", filenameOPL3.toString('/').c_str());
-			}
-		}
+	timbreStream = selectTimbreStream(preferOPL3, streamAdLib, streamOPL3);
+	timbreFilename = selectTimbreFile(preferOPL3, *fileStream, filenameAdLib, filenameOPL3);
+	if ((!filenameAdLib.empty() || !filenameOPL3.empty()) && timbreFilename.empty() &&
+		!timbreStream) {
+		if (filenameAdLib.empty())
+			error("MILES-ADLIB: could not open timbre file (%s)",
+				  filenameOPL3.toString('/').c_str());
+		else if (filenameOPL3.empty())
+			error("MILES-ADLIB: could not open timbre file (%s)",
+				  filenameAdLib.toString('/').c_str());
+		else
+			error("MILES-ADLIB: could not open timbre file (%s or %s)",
+				  filenameAdLib.toString('/').c_str(), filenameOPL3.toString('/').c_str());
 	}
 
 	if (!timbreFilename.empty()) {
@@ -1420,25 +1401,7 @@ MidiDriver_Multisource *MidiDriver_Miles_AdLib_create(const Native::Path &filena
 	// ...
 	// until patch + bank are both 0xFF, which signals end of header
 
-	// First we check how many entries there are
-	fileDataOffset = 0;
-	fileDataLeft = streamSize;
-	while (1) {
-		if (fileDataLeft < 6)
-			error("MILES-ADLIB: unexpected EOF in instrument file");
-
-		curPatchId = streamDataPtr[fileDataOffset++];
-		curBankId  = streamDataPtr[fileDataOffset++];
-
-		if ((curBankId == 0xFF) && (curPatchId == 0xFF))
-			break;
-
-		fileDataOffset += 4; // skip over offset
-		instrumentTableCount++;
-	}
-
-	if (instrumentTableCount == 0)
-		error("MILES-ADLIB: no instruments in instrument file");
+	instrumentTableCount = countTimbreEntries(streamDataPtr, streamSize);
 
 	// Allocate space for instruments
 	instrumentTablePtr = new InstrumentEntry[instrumentTableCount];

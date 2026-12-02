@@ -466,6 +466,8 @@ protected:
 void     setMouseTextF(char *format, ...);
 void     LockUI(bool state);
 
+class ContainerView;
+
 class gToolBase {
 	friend class    gWindow;
 	friend class    gPanel;
@@ -507,6 +509,11 @@ public:
 	}
 
 private:
+	bool activateAccelerator(gWindow *window, uint16 key);
+	bool updateMousePanel();
+	void handleWheel(const Native::Event &event, ContainerView *wheelView);
+	void dispatchMouseButtons(const gMouseState &previous, int32 &lastClickTime,
+	                          Point16 &lastClickPos);
 	void setMsgQ(gPanelMessage &msg_, gPanel *panel) {
 		if (panel == &panel->_window)
 			msg_._pickPos = _pickPos;
