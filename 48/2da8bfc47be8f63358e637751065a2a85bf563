@@ -1,0 +1,88 @@
+src/saga2/tile_render.cpp
+  s_dfa0cbf0c8dc8d::t_e4db4cac19e9f2 185-196
+  s_dfa0cbf0c8dc8d::t_d1f08fe4a3de00 479-515,571
+CMakeLists.txt
+  s_dfa0cbf0c8dc8d::t_b8382216cb693b 34
+src/audio/nuked.cpp
+  s_dfa0cbf0c8dc8d::t_53bd62facd75ed 783-819,830,839-840,842-847
+  s_dfa0cbf0c8dc8d::t_d1f08fe4a3de00 1564-1579
+  s_dfa0cbf0c8dc8d::t_edb71141d40fee 259-260,300-307,338-393
+src/audio/midiparser.h
+  s_dfa0cbf0c8dc8d::t_d1f08fe4a3de00 357
+  s_dfa0cbf0c8dc8d::t_edb71141d40fee 356,358
+src/platform/widescreen_map_probe.cpp
+  s_dfa0cbf0c8dc8d::t_2629ee39186375 10,18-20,23-25,34-35,43-47,49-50,53-86,89-117,119-153,156-176,179-212,214-237,239-260,264-291,293-312
+  s_dfa0cbf0c8dc8d::t_b8382216cb693b 1-9,11-17,21-22,26-33,36-42,48,51-52,87-88,118,154-155,177-178,213,238,261-263,292,313-314
+src/saga2/interface_indicators.cpp
+  s_dfa0cbf0c8dc8d::t_ef89a16c306bd7 31,61-77,86-151
+  s_dfa0cbf0c8dc8d::t_92fc2667fac7d7 78-85,152
+docs/validation.md
+  s_dfa0cbf0c8dc8d::t_63ade103205aab 7-43
+src/saga2/contain.h
+  s_dfa0cbf0c8dc8d::t_d1f08fe4a3de00 66
+  s_dfa0cbf0c8dc8d::t_53bd62facd75ed 67
+src/saga2/intrface.cpp
+  s_dfa0cbf0c8dc8d::t_ef89a16c306bd7 31,840-841,1955-1973
+  s_dfa0cbf0c8dc8d::t_a47838c4e85faf 872-873
+research/code-health-4.5-validation.json
+  s_dfa0cbf0c8dc8d::t_63ade103205aab 1-281
+src/saga2/actor_behavior.cpp
+  s_dfa0cbf0c8dc8d::t_8c1596ebe03ea2 403-434,454
+  s_dfa0cbf0c8dc8d::t_edb71141d40fee 106-110,112-113,115,117-126,128-129,135
+  s_dfa0cbf0c8dc8d::t_ef89a16c306bd7 610-612,614-615,617-622,624-626,628,630-636,638-639,698-699,701,703-704,706-709,711-712,714-716,718-721
+src/saga2/tilemode.cpp
+  s_dfa0cbf0c8dc8d::t_2629ee39186375 98,944-952,987,1243-1246,1250,1256-1261,1273,1309-1310
+  s_dfa0cbf0c8dc8d::t_47cd9e2c7ccdb9 891-900,902
+  s_dfa0cbf0c8dc8d::t_56db68ad6f421b 471-487,490,492-506,704-715,978-982,992,995,998,1001,1004,1007,1010,1019,1022,1025,1037,1291-1304,1326
+  s_dfa0cbf0c8dc8d::t_7c1d521a78678f 942-943,1247-1249,1251-1255,1305-1308,1311
+src/platform/widescreen_probe_internal.h
+  s_dfa0cbf0c8dc8d::t_b8382216cb693b 63-93
+  s_dfa0cbf0c8dc8d::t_2629ee39186375 22,24,48-49
+src/saga2/container_view.cpp
+  s_dfa0cbf0c8dc8d::t_d1f08fe4a3de00 610-626,628-629,633
+  s_dfa0cbf0c8dc8d::t_53bd62facd75ed 781-782,790-793,803
+  s_dfa0cbf0c8dc8d::t_8c1596ebe03ea2 783-789
+  s_dfa0cbf0c8dc8d::t_d49bcde714a404 627
+third_party/README.md
+  s_dfa0cbf0c8dc8d::t_f047d3ab1983fe 14-26
+src/saga2/terrain.cpp
+  s_dfa0cbf0c8dc8d::t_e4db4cac19e9f2 627-666
+src/audio/midiparser.cpp
+  s_dfa0cbf0c8dc8d::t_d1f08fe4a3de00 217-231,303,691
+  s_dfa0cbf0c8dc8d::t_edb71141d40fee 197,215-216,232-247,585-595,626
+  s_dfa0cbf0c8dc8d::t_8c1596ebe03ea2 163-166,168-176
+src/saga2/panel.cpp
+  s_dfa0cbf0c8dc8d::t_edb71141d40fee 757-777,788
+src/saga2/interface_internal.h
+  s_dfa0cbf0c8dc8d::t_ef89a16c306bd7 1-8
+src/platform/widescreen_probe.cpp
+  s_dfa0cbf0c8dc8d::t_2629ee39186375 82-100,102-120,122-132,134-138,141-158,160-190,193-196,198,200,202-209,212-224,227-242,245-246,249-275,277-279,281-284,286-293,295,297-375,379-385,387,390-412,415-424,427-442,444-471,473-486,488-498,502-536,539-560,562-564
+  s_dfa0cbf0c8dc8d::t_b8382216cb693b 81,226,244,248,389,414,426,538,565
+src/saga2/dispnode.cpp
+  s_dfa0cbf0c8dc8d::t_a47838c4e85faf 406-475,481,484-502,512-513,676
+  s_dfa0cbf0c8dc8d::t_b8382216cb693b 476-480,482-483,503-511,575,621-622,648-649,723,729
+  s_dfa0cbf0c8dc8d::t_53bd62facd75ed 797-870
+  s_dfa0cbf0c8dc8d::t_edb71141d40fee 363-405,690-694
+docs/architecture.md
+  s_dfa0cbf0c8dc8d::t_f047d3ab1983fe 25-41
+tools/integration_widescreen.py
+  s_dfa0cbf0c8dc8d::t_e4db4cac19e9f2 4,25-42,56-60,71-74,85-88,99-102,113-119,132-154,166-171,185-192,197-211,223-239,306-324,326-328,387-391
+src/saga2/path.cpp
+  s_dfa0cbf0c8dc8d::t_e4db4cac19e9f2 858,860-879
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "482da8bfc47be8f63358e637751065a2a85bf563",
+  "prompts": {},
+  "sessions": {
+    "s_dfa0cbf0c8dc8d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a235d2-608d-7692-a834-5e3e638be195",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Celtian <dominik.hladik@seznam.cz>"
+    }
+  }
+}
