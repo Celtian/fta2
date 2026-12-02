@@ -116,6 +116,8 @@ private:
 
 	void write(Native::MemoryWriteStreamDynamic *out);
 
+	bool advanceSpeechButton(int16 &buttonNum, int16 &buttonChars, int16 &lineChars,
+							 char *&lineText);
 	void drawTextBitmap();
 	bool setupActive();                  // render speech into temp image
 	bool displayText();

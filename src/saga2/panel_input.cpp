@@ -122,6 +122,35 @@ void gToolBase::pressMousePanel() {
 	}
 }
 
+void gToolBase::recordMouseClick(int32 &lastClickTime, Point16 &lastClickPos) {
+	//  Check for mouse double-click. Check to see that
+	//  the elapsed time from the last click is less than
+	//  1/3 of a second, and that the mouse ptr hasn't moved
+	//  very much.
+
+	if (((uint32)(_msg._timeStamp - lastClickTime) < 333) || _curMouseState.left > 1 ||
+		_curMouseState.right > 1) {
+		Point16 diff = lastClickPos - _curMouseState.pos;
+
+		if (ABS(diff.x) + ABS(diff.y) < 6)
+			_msg._doubleClick = 1;
+	}
+
+	//  Record the last mouse time and position for
+	//  future double-click checks.
+
+	lastClickTime = _msg._timeStamp;
+	lastClickPos = _curMouseState.pos;
+}
+
+void gToolBase::releaseMousePanel() {
+	if (_activePanel && _mousePanel) { // if a control is active
+		setMsg(_msg, _mousePanel);	   // send it a release message
+		_mousePanel->pointerRelease(_msg);
+	}
+	_leftDrag = _rightDrag = false;
+}
+
 void gToolBase::dispatchMouseButtons(const gMouseState &prevState, int32 &lastClickTime,
 									 Point16 &lastClickPos) {
 	if (prevState.left == _curMouseState.left && prevState.right == _curMouseState.right)
@@ -132,34 +161,38 @@ void gToolBase::dispatchMouseButtons(const gMouseState &prevState, int32 &lastCl
 
 	if (prevState.left == 0 && prevState.right == 0) {
 
-		//  Check for mouse double-click. Check to see that
-		//  the elapsed time from the last click is less than
-		//  1/3 of a second, and that the mouse ptr hasn't moved
-		//  very much.
-
-		if (((uint32)(_msg._timeStamp - lastClickTime) < 333) || _curMouseState.left > 1 ||
-			_curMouseState.right > 1) {
-			Point16 diff = lastClickPos - _curMouseState.pos;
-
-			if (ABS(diff.x) + ABS(diff.y) < 6)
-				_msg._doubleClick = 1;
-		}
-
-		//  Record the last mouse time and position for
-		//  future double-click checks.
-
-		lastClickTime = _msg._timeStamp;
-		lastClickPos = _curMouseState.pos;
+		recordMouseClick(lastClickTime, lastClickPos);
 
 		pressMousePanel();
 	} else if ((_leftDrag && _curMouseState.left == false) // check for release
 			   || (_rightDrag && _curMouseState.right == false)) {
-		if (_activePanel && _mousePanel) { // if a control is active
-			setMsg(_msg, _mousePanel);	   // send it a release message
-			_mousePanel->pointerRelease(_msg);
-		}
-		_leftDrag = _rightDrag = false;
+		releaseMousePanel();
 	}
+}
+
+void gToolBase::notifyMouseLeave(gWindow *w, gPanel *pickPanel) {
+	if (!_mousePanel || _mousePanel == pickPanel)
+		return;
+	if (&_mousePanel->_window != w) {
+		//  Temporarily adjust _pickPos to be relative to the old panel's window
+		//  instead of the new panel's window.
+		_pickPos.x = _curMouseState.pos.x - _mousePanel->_window._extent.x;
+		_pickPos.y = _curMouseState.pos.y - _mousePanel->_window._extent.y;
+
+		setMsgQ(_msg, _mousePanel); // set up gPanelMessage
+
+		_pickPos.x = _curMouseState.pos.x - w->_extent.x;
+		_pickPos.y = _curMouseState.pos.y - w->_extent.y;
+	} else {
+		setMsgQ(_msg, _mousePanel); // set up gPanelMessage
+	}
+	//			_msg._pickPos.x  = _pickPos.x - _mousePanel->extent.x;
+	//			_msg._pickPos.y  = _pickPos.y - _mousePanel->extent.y;
+	_msg._inPanel = 0;
+	_msg._pointerEnter = 0;
+	_msg._pointerLeave = 1;
+
+	_mousePanel->pointerMove(_msg);
 }
 
 bool gToolBase::updateMousePanel() {
@@ -192,28 +225,7 @@ bool gToolBase::updateMousePanel() {
 
 	//  If the mouse is not over the control any more, tell it so.
 
-	if (_mousePanel && _mousePanel != pickPanel) {
-		if (&_mousePanel->_window != w) {
-			//  Temporarily adjust _pickPos to be relative to the old panel's window
-			//  instead of the new panel's window.
-			_pickPos.x = _curMouseState.pos.x - _mousePanel->_window._extent.x;
-			_pickPos.y = _curMouseState.pos.y - _mousePanel->_window._extent.y;
-
-			setMsgQ(_msg, _mousePanel); // set up gPanelMessage
-
-			_pickPos.x = _curMouseState.pos.x - w->_extent.x;
-			_pickPos.y = _curMouseState.pos.y - w->_extent.y;
-		} else {
-			setMsgQ(_msg, _mousePanel); // set up gPanelMessage
-		}
-		//			_msg._pickPos.x  = _pickPos.x - _mousePanel->extent.x;
-		//			_msg._pickPos.y  = _pickPos.y - _mousePanel->extent.y;
-		_msg._inPanel = 0;
-		_msg._pointerEnter = 0;
-		_msg._pointerLeave = 1;
-
-		_mousePanel->pointerMove(_msg);
-	}
+	notifyMouseLeave(w, pickPanel);
 
 	//  If the mouse is over a new control, make that the current
 	//  mouse control.
@@ -283,6 +295,30 @@ void gToolBase::deliverMouseMove(const gMouseState &prevState) {
 	}
 }
 
+void gToolBase::updateMouseState(const Native::Event &event) {
+	switch (event.type) {
+	case Native::EVENT_LBUTTONDOWN:
+		_curMouseState.left = true;
+		break;
+	case Native::EVENT_RBUTTONDOWN:
+		_curMouseState.right = true;
+		break;
+	case Native::EVENT_LBUTTONUP:
+		_curMouseState.left = false;
+		break;
+	case Native::EVENT_RBUTTONUP:
+		_curMouseState.right = false;
+		break;
+	case Native::EVENT_MOUSEMOVE:
+		_curMouseState.pos.x = event.mouse.x;
+		_curMouseState.pos.y = event.mouse.y;
+		g_vm->_pointer->move(Point16(_curMouseState.pos.x, _curMouseState.pos.y));
+		break;
+	default:
+		break;
+	}
+}
+
 void gToolBase::handleMouse(Native::Event &event, uint32 time) {
 	if (event.type == Native::EVENT_FOCUSLOST) {
 		leavePanel();
@@ -305,27 +341,7 @@ void gToolBase::handleMouse(Native::Event &event, uint32 time) {
 	static Point16 lastClickPos;
 
 	// Emulate mouse state for now
-	switch (event.type) {
-	case Native::EVENT_LBUTTONDOWN:
-		_curMouseState.left = true;
-		break;
-	case Native::EVENT_RBUTTONDOWN:
-		_curMouseState.right = true;
-		break;
-	case Native::EVENT_LBUTTONUP:
-		_curMouseState.left = false;
-		break;
-	case Native::EVENT_RBUTTONUP:
-		_curMouseState.right = false;
-		break;
-	case Native::EVENT_MOUSEMOVE:
-		_curMouseState.pos.x = event.mouse.x;
-		_curMouseState.pos.y = event.mouse.y;
-		g_vm->_pointer->move(Point16(_curMouseState.pos.x, _curMouseState.pos.y));
-		break;
-	default:
-		break;
-	}
+	updateMouseState(event);
 
 	//  Do nothing if UI locked.
 	if (lockUINest > 0)
@@ -392,96 +408,6 @@ void gToolBase::cancelSpellDrag() {
 	for (auto *window : _windowList)
 		if (auto *container = dynamic_cast<ContainerWindow *>(window))
 			container->getView().cancelSpellDrag();
-}
-
-bool gToolBase::activateAccelerator(gWindow *w, uint16 k) {
-	gPanel *ctl;
-	if (k != 0) {
-		// Special key codes are outside the unsigned-char range accepted by toupper.
-		if (k <= 255)
-			k = toupper(k);
-
-		if ((ctl = w->keyTest(k)) != nullptr) {
-			if (_activePanel == ctl)
-				return true;
-			if (_activePanel)
-				_activePanel->deactivate();
-			if (ctl->activate(kEventKeyDown)) {
-				_activePanel = ctl;
-				return true;
-			}
-		}
-	}
-	return false;
-}
-
-void gToolBase::handleKeyStroke(Native::Event &event) {
-	gWindow *w = _activeWindow;
-
-	uint16 key = event.kbd.ascii; // FIXME
-	uint16 qualifier = 0;
-
-	if (event.kbd.flags & Native::KBD_SHIFT)
-		qualifier |= kQualifierShift;
-
-	if (event.kbd.flags & Native::KBD_CTRL)
-		qualifier |= kQualifierControl;
-
-	if (event.kbd.flags & Native::KBD_ALT)
-		qualifier |= kQualifierAlt;
-
-	_msg._pickAbsPos = _pickPos;
-	_msg._pointerEnter = 0;
-	_msg._pointerLeave = 0;
-	_msg._key = key;
-	_msg._qualifier = qualifier;
-	_msg._timeStamp = g_platform->getMillis();
-
-	if (_activePanel) {				// send keystroke to active panel
-		setMsg(_msg, _activePanel); // set up gPanelMessage
-		if (_activePanel->keyStroke(_msg))
-			return;
-	}
-
-	//  Now, search the contents of the window for a control with
-	//  the correct accelerator key
-
-	if (!w)
-		return;
-
-	uint16 k = key;
-	// uint8 k = key & 0xff;
-
-	if (activateAccelerator(w, k))
-		return;
-
-	//  Try sending the message to the window
-
-	if (w->keyStroke(_msg))
-		return;
-
-	// else send the message to the app.
-
-	w->notify(kEventKeyDown, (qualifier << 16) | key);
-}
-
-void gToolBase::handleTimerTick(int32 tick) {
-	_msg._pickAbsPos = _pickPos;
-	_msg._pointerEnter = 0;
-	_msg._pointerLeave = 0;
-	_msg._timeStamp = tick;
-
-	if (_activePanel) {				// send keystroke to active panel
-		setMsg(_msg, _activePanel); // set up gPanelMessage
-		_activePanel->timerTick(_msg);
-	} else if (_mousePanel) {
-		if (_mousePanel->_wantMousePoll) {
-			setMsg(_msg, _mousePanel); // set up gPanelMessage
-			_mousePanel->pointerMove(_msg);
-		} else if (!_mouseHintSet && ((uint32)(tick - _lastMouseMoveTime) > 500)) {
-			_mousePanel->onMouseHintDelay();
-		}
-	}
 }
 
 } // namespace Saga2

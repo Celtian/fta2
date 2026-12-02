@@ -73,6 +73,8 @@ protected:
 	uint32 read4low(const byte *&data);
 
 	void parseNextEvent(EventInfo &info) override;
+	void finishLoop(EventInfo &info, const byte *&playPos);
+	void resolveBranches(int track, const uint32 *offsets, const byte *end);
 
 	void resetTracking() override {
 		MidiParser::resetTracking();
@@ -154,6 +156,28 @@ bool MidiParser_XMIDI::jumpToIndex(uint8 index, bool stopNotes) {
 
 static const byte TEMPO_500K[] = { 0x07, 0xA1, 0x20 };
 
+void MidiParser_XMIDI::finishLoop(EventInfo &info, const byte *&playPos) {
+	if (_loopCount >= 0) {
+		if (info.basic.param2 < 64) {
+			// End the current loop.
+			_loopCount--;
+		} else {
+			// Repeat 0 means "loop forever".
+			if (_loop[_loopCount].repeat) {
+				if (--_loop[_loopCount].repeat == 0) {
+					_loopCount--;
+				} else {
+					playPos = _loop[_loopCount].pos;
+					info.loop = true;
+				}
+			} else {
+				playPos = _loop[_loopCount].pos;
+				info.loop = true;
+			}
+		}
+	}
+}
+
 void MidiParser_XMIDI::parseNextEvent(EventInfo &info) {
 	const byte *playPos = _position._subtracks[0]._playPos;
 	info.start = playPos;
@@ -216,25 +240,7 @@ void MidiParser_XMIDI::parseNextEvent(EventInfo &info) {
 			}
 
 		case 0x75:	// XMIDI_CONTROLLER_NEXT_BREAK
-			if (_loopCount >= 0) {
-				if (info.basic.param2 < 64) {
-					// End the current loop.
-					_loopCount--;
-				} else {
-					// Repeat 0 means "loop forever".
-					if (_loop[_loopCount].repeat) {
-						if (--_loop[_loopCount].repeat == 0) {
-							_loopCount--;
-						} else {
-							playPos = _loop[_loopCount].pos;
-							info.loop = true;
-						}
-					} else {
-						playPos = _loop[_loopCount].pos;
-						info.loop = true;
-					}
-				}
-			}
+			finishLoop(info, playPos);
 			break;
 
 		case 0x77:	// XMIDI_CONTROLLER_CALLBACK_TRIG
@@ -327,6 +333,19 @@ void MidiParser_XMIDI::parseNextEvent(EventInfo &info) {
 void MidiParser_XMIDI::setMidiDriver(MidiDriver_BASE *driver) {
 	MidiParser::setMidiDriver(driver);
 	_newTimbreListDriver = dynamic_cast<Audio::MidiDriver_Miles_Xmidi_Timbres *>(driver);
+}
+
+void MidiParser_XMIDI::resolveBranches(int track, const uint32 *offsets, const byte *end) {
+	for (int j = 0; j < MAXIMUM_TRACK_BRANCHES; ++j) {
+		if (offsets[j] != 0) {
+			const byte *branchPos = _tracks[track][0] + offsets[j];
+			if (branchPos >= end) {
+				warning("Invalid sequence branch position (after track end)");
+				branchPos = _tracks[track][0];
+			}
+			_trackBranches[track][j] = branchPos;
+		}
+	}
 }
 
 bool MidiParser_XMIDI::loadMusic(const byte *data, uint32 size) {
@@ -463,16 +482,7 @@ bool MidiParser_XMIDI::loadMusic(const byte *data, uint32 size) {
 				len = read4high(pos);
 				pos += (len + 1) & ~1;
 				// Calculate branch index positions using the track position we just found
-				for (int j = 0; j < MAXIMUM_TRACK_BRANCHES; ++j) {
-					if (branchOffsets[j] != 0) {
-						const byte *branchPos = _tracks[tracksRead][0] + branchOffsets[j];
-						if (branchPos >= pos) {
-							warning("Invalid sequence branch position (after track end)");
-							branchPos = _tracks[tracksRead][0];
-						}
-						_trackBranches[tracksRead][j] = branchPos;
-					}
-				}
+				resolveBranches(tracksRead, branchOffsets, pos);
 				// Clear the branch offsets for the next track
 				memset(branchOffsets, 0, sizeof(branchOffsets));
 				++tracksRead;

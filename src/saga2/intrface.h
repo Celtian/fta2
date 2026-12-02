@@ -58,8 +58,8 @@ bool isIndivMode();
 uint16 getPlayerActorWeightRatio(PlayerActor *player, uint16 &maxRatio, bool bReturnMaxRatio);
 uint16 getPlayerActorBulkRatio(PlayerActor *player, uint16 &maxRatio, bool bReturnMaxRatio);
 template< class T > inline T GetRatio(T curUnits, T maxUnits, T ratio);
-uint16 getBulkRatio(GameObject *obj, uint16 &maxRatio, bool bReturnMaxRatio);
-uint16 getWeightRatio(GameObject *obj, uint16 &maxRatio, bool bReturnMaxRatio);
+uint16 getBulkRatio(GameObject *obj, uint16 &maxRatio, bool bReturnMaxRatio = true);
+uint16 getWeightRatio(GameObject *obj, uint16 &maxRatio, bool bReturnMaxRatio = true);
 void GetTotalMassBulk(GameObject *obj, uint16 &totalMass, uint16 &totalBulk);
 
 // appfunc helpers

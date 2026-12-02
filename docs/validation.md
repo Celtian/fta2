@@ -4,6 +4,50 @@ The result is a standalone C++20 engine using SDL 3.4.18. It was built and run o
 
 The reference is a separate SAGA2 build at revision `1a3e816afd5ddc41cc2a5c51a5da292e6d61758c`, modified only by the supplied reference patches. Successful startup with DOS resources was verified before separating the engine. The missing `FTA2WIN.EXE` dependency was resolved by extracting the actual DOS resources.
 
+## Code Health minimum 6.5 (2026-12-02)
+
+Completed checks are recorded in
+[`research/code-health-6.5-validation.json`](../research/code-health-6.5-validation.json).
+A fresh file-level CodeScene scan covers all 344 C++, header and Python files
+under `src/`, `tests/` and `tools/`: 284 have numeric scores and 60 headers are
+unscored. The minimum is **6.51**. All 29 files previously below 6.5 meet the target,
+including every new implementation unit. Nine new C++ units and three private
+headers are included; two of those headers have inline code and numeric scores.
+No scoring rules, suppressions, thresholds or dependency pins changed.
+
+The refactoring separates object-native script bridges, opcode execution, weapon
+prototypes, specific spell effects, HUD callbacks, keyboard routing, placards,
+localized font construction and inventory/Options probe cases. Shared helpers
+retain original integer widths, opcode/stack semantics, callback order, sprite
+composition, page/image token mutation, path queue and RNG behavior. Original
+licence notices are retained and provenance is updated.
+
+Linux Release, Linux ASan/LSan and Zig Windows builds pass, with 12/12 public tests
+in each suite; Windows C++ tests execute on the native Windows host. Release passes
+classic, widescreen and English/Czech localization with verified optional voices.
+Against fresh runs of the preserved pre-change binary, all 2,960 image/raw outputs,
+94 metadata files and 2,794 chunks in 90 saves are exact. Both classic processes in
+Release and ASan/LSan match the rebuilt pinned ScummVM reference in two images,
+four simulation checkpoints and every original save chunk, allowing only the
+existing 113-pixel About-icon difference. All eight villager-death cases pass.
+
+ASan/LSan passes classic, widescreen and separate English/Czech localization
+scenario checks without memory errors. Classic, widescreen and English localization
+also have exact save parity. The independent Czech startup used different display
+settings: its images and scenario checks match, but ACTR/OBJS save chunks differ.
+Attempts to repeat that case using the English process's saved configuration were
+interrupted, so matching-configuration Czech save parity under ASan/LSan remains
+incomplete. Full Release save parity is verified for both initial languages.
+
+Focused before/after checks also match 24,000 line cases, 204,800 Miles stereo
+frames and 12 XMIDI scenarios with 6,000 timer steps, including loops, branch
+resolution and callback events. Localization exports match all 19,023 entries;
+six generated catalogs and three review audits are identical. All 54 original
+installation files remain unchanged. Hosted MSVC/GNU 11 and native macOS builds,
+manual hardware validation and a full playthrough remain unverified. Distribution
+packaging was not repeated, and previous Windows ZIPs are unchanged.
+Development-alpha status is retained.
+
 ## Code Health minimum 6.0 (2026-12-02)
 
 Completed checks are recorded in

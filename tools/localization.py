@@ -54,22 +54,7 @@ def read_resources(path: Path) -> list[tuple[str, bytes]]:
             if not entry["external"]]
 
 
-def export(data_dir: Path) -> dict:
-    for name, expected in INPUT_HASHES.items():
-        if fingerprint((data_dir / name).read_bytes()) != expected:
-            raise DataError(f"Unsupported DOS input profile: {name}")
-    result = {}
-
-    def add(key: str, raw: bytes, context: dict) -> None:
-        if any(c < 32 and c not in (9, 10, 13) for c in raw):
-            return
-        result[key] = {"source_sha256": fingerprint(raw), "context": context,
-                       "source": raw.decode("cp1252"), "tokens": TOKENS.findall(raw.decode("cp1252"))}
-
-    resources = read_resources(data_dir / "FTA.HRS")
-    names = next(data for tag, data in resources if tag == "NAME")
-    for index, raw in enumerate(strings_at(names, allow_final_sentinel=True)):
-        add(f"name:{index}", raw, {"archive": "FTA.HRS", "resource": "NAME", "index": index})
+def export_script_strings(data_dir: Path, add) -> None:
     segments = read_resources(data_dir / "SCRIPTS.HRS")
     visited = set()
     for tag, code in segments:
@@ -87,6 +72,25 @@ def export(data_dir: Path) -> dict:
             add(f"script:{segment}:{offset}:{index}", raw,
                 {"archive": "SCRIPTS.HRS", "resource": segments[segment][0],
                  "segment": segment, "table_offset": offset, "index": index})
+
+
+def export(data_dir: Path) -> dict:
+    for name, expected in INPUT_HASHES.items():
+        if fingerprint((data_dir / name).read_bytes()) != expected:
+            raise DataError(f"Unsupported DOS input profile: {name}")
+    result = {}
+
+    def add(key: str, raw: bytes, context: dict) -> None:
+        if any(c < 32 and c not in (9, 10, 13) for c in raw):
+            return
+        result[key] = {"source_sha256": fingerprint(raw), "context": context,
+                       "source": raw.decode("cp1252"), "tokens": TOKENS.findall(raw.decode("cp1252"))}
+
+    resources = read_resources(data_dir / "FTA.HRS")
+    names = next(data for tag, data in resources if tag == "NAME")
+    for index, raw in enumerate(strings_at(names, allow_final_sentinel=True)):
+        add(f"name:{index}", raw, {"archive": "FTA.HRS", "resource": "NAME", "index": index})
+    export_script_strings(data_dir, add)
     return {"schema_version": 1, "profile": "english-dos-a7413ddf",
             "input_sha256": {name: fingerprint((data_dir / name).read_bytes())
                              for name in ("FTA2.EXE", "FTA.HRS", "SCRIPTS.HRS")},
@@ -102,6 +106,27 @@ def unique_object(pairs: list[tuple[str, object]]) -> dict:
     return result
 
 
+def validate_entry_identity(key: str, value: dict) -> None:
+    if not re.fullmatch(r"(?:ui:[A-Za-z0-9_.]+|name:\d+|script:\d+:\d+:\d+)", key):
+        raise DataError(f"Invalid catalog key: {key}")
+    if not re.fullmatch(r"[0-9a-f]{64}", value["source_sha256"]):
+        raise DataError(f"Invalid source fingerprint: {key}")
+    if value.get("status") not in ("reviewed", "draft", "preserve"):
+        raise DataError(f"Invalid translation status: {key}")
+
+
+def validate_entry_translation(key: str, value: dict, encoding: str) -> None:
+    if value["status"] == "preserve" and value["text"]:
+        raise DataError(f"Preserved originals must not be embedded in the catalog: {key}")
+    if "\0" in value["text"]:
+        raise DataError(f"Embedded NUL: {key}")
+    value["text"].encode(encoding)
+    if "source" in value and TOKENS.findall(value["source"]) != TOKENS.findall(value["text"]):
+        raise DataError(f"Changed formatting markers: {key}")
+    if not key.startswith("ui:") and "source" in value:
+        raise DataError(f"Original game text must stay outside source catalogs: {key}")
+
+
 def read_catalog(path: Path) -> dict:
     obj = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_object)
     if obj.get("schema_version") != 1 or obj.get("language") not in ENCODINGS:
@@ -110,21 +135,8 @@ def read_catalog(path: Path) -> dict:
     if not isinstance(entries, dict):
         raise DataError("Catalog entries must be an object")
     for key, value in entries.items():
-        if not re.fullmatch(r"(?:ui:[A-Za-z0-9_.]+|name:\d+|script:\d+:\d+:\d+)", key):
-            raise DataError(f"Invalid catalog key: {key}")
-        if not re.fullmatch(r"[0-9a-f]{64}", value["source_sha256"]):
-            raise DataError(f"Invalid source fingerprint: {key}")
-        if value.get("status") not in ("reviewed", "draft", "preserve"):
-            raise DataError(f"Invalid translation status: {key}")
-        if value["status"] == "preserve" and value["text"]:
-            raise DataError(f"Preserved originals must not be embedded in the catalog: {key}")
-        if "\0" in value["text"]:
-            raise DataError(f"Embedded NUL: {key}")
-        value["text"].encode(ENCODINGS[obj["language"]])
-        if "source" in value and TOKENS.findall(value["source"]) != TOKENS.findall(value["text"]):
-            raise DataError(f"Changed formatting markers: {key}")
-        if not key.startswith("ui:") and "source" in value:
-            raise DataError(f"Original game text must stay outside source catalogs: {key}")
+        validate_entry_identity(key, value)
+        validate_entry_translation(key, value, ENCODINGS[obj["language"]])
     return entries
 
 
@@ -151,6 +163,15 @@ def compile_catalog(paths: list[Path], output: Path) -> None:
     output.write_text("\n".join(lines), encoding="ascii")
 
 
+def review_hashes_match(value: dict, decision: dict) -> bool:
+    return (decision.get("source_sha256") == value["source_sha256"] and
+            decision.get("translation_sha256") == fingerprint(value["text"].encode("utf-8")))
+
+
+def review_reason_valid(decision: dict) -> bool:
+    return isinstance(decision.get("reason"), str) and bool(decision["reason"].strip())
+
+
 def audit_review(translations: dict, journal: dict) -> dict:
     """Bind review decisions to the precise source and translation that were read."""
     if journal.get("schema_version") != 1 or not journal.get("reviewer"):
@@ -163,12 +184,11 @@ def audit_review(translations: dict, journal: dict) -> dict:
         decision = decisions.get(key)
         if decision is None:
             missing.append(key)
-        elif (decision.get("source_sha256") != value["source_sha256"] or
-              decision.get("translation_sha256") != fingerprint(value["text"].encode("utf-8")) or
+        elif (not review_hashes_match(value, decision) or
               decision.get("status") != value["status"] or
               decision.get("status") not in ("reviewed", "preserve") or
               set(decision) != {"source_sha256", "translation_sha256", "status", "reason"} or
-              not isinstance(decision.get("reason"), str) or not decision["reason"].strip()):
+              not review_reason_valid(decision)):
             invalid.append(key)
     invalid.extend(key for key in decisions if key not in translations)
     return {"review_missing": missing, "review_invalid": invalid}

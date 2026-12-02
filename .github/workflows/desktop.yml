@@ -33,7 +33,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - name: 🗜️ Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.checkout-ref }}
       - name: 🔎 Verify version
@@ -64,7 +64,7 @@ jobs:
       - name: 🔎 Assemble and audit public player package
         run: python3 tools/release.py bundle --packages .cache/packages --output artifacts
       - name: 📤 Upload player ZIP
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: fta2-ce-${{ matrix.name }}
           path: artifacts/fta2-ce-*.zip

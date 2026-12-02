@@ -235,6 +235,19 @@ static void reserveRipTables(MetaTile **mtTable, int16 mtTableSize, uint8 *table
 	}
 }
 
+static void releaseRipTable(uint j) {
+	if (ripTableList[j].metaID != NoMetaTile) {
+		MetaTileID ripID = ripTableList[j].metaID;
+		MetaTile *ripMt = MetaTile::metaTileAddress(ripID);
+
+		RipTableID &rt = ripMt->ripTableID(ripID.map);
+
+		//  Assign -1 to the meta tile's rip table ID
+		if (RipTable::ripTableAddress(rt) == &ripTableList[j])
+			rt = -1;
+	}
+}
+
 void buildRipTables() {
 	const int16 _regionRadius = kTileUVSize * kPlatformWidth * 2;
 
@@ -296,16 +309,7 @@ void buildRipTables() {
 
 		//  If rip table has a valid metatile, remove that meta tile's
 		//  reference to its rip table
-		if (ripTableList[j].metaID != NoMetaTile) {
-			MetaTileID ripID = ripTableList[j].metaID;
-			MetaTile *ripMt = MetaTile::metaTileAddress(ripID);
-
-			RipTableID &rt = ripMt->ripTableID(ripID.map);
-
-			//  Assign -1 to the meta tile's rip table ID
-			if (RipTable::ripTableAddress(rt) == &ripTableList[j])
-				rt = -1;
-		}
+		releaseRipTable(j);
 		//  Build meta tile's object ripping table
 		buildRipTable(rippedRoofID, &ripTableList[j], mt);
 	}
@@ -415,6 +419,13 @@ const int thresh1 = 0, thresh2 = kTileUVSize / 4, thresh3 = kTileUVSize - 1;
 //  l is the relative position of the character with repect
 //  to the tile in U,V coords.
 
+static bool belowMaskSlope(const TilePoint &l, int16 slopeHeight) {
+	if (l.u <= 0 || l.v <= 0)
+		return false;
+	const int clearance = l.u > thresh3 || l.v > thresh3 ? 8 : 56;
+	return l.z < slopeHeight - clearance;
+}
+
 inline bool maskRule(TilePoint &l, TileInfo &ti) {
 	int16 slopeHeight = ptHeight(l, ti.attrs.cornerHeight);
 
@@ -431,15 +442,8 @@ inline bool maskRule(TilePoint &l, TileInfo &ti) {
 	if ((l.z >= ti.attrs.terrainHeight && l.z >= slopeHeight) || l.u < -3 || l.v < -3)
 		return false;
 
-	if (l.u > 0 && l.v > 0) {
-		if (l.u > thresh3 || l.v > thresh3) {
-			if (l.z < slopeHeight - 8)
-				return true;
-		} else {
-			if (l.z < slopeHeight - 56)
-				return true;
-		}
-	}
+	if (belowMaskSlope(l, slopeHeight))
+		return true;
 
 	//	if (ti.attrs.height > tileDX * 2)
 	//	{
@@ -528,22 +532,59 @@ static void maskPlatformTile(gPixelMap &sMap, Platform **pList, PlatformMaskTile
 	}
 }
 
-void maskPlatform(gPixelMap &sMap,
-                  Platform **pList,  // platforms to draw
-                  Point16 screenPos, // screen position
-                  TilePoint relLoc,  // relative location
-                  int16 uOrg,        // for TAG search
-                  int16 vOrg) {      // for TAG search
-	int16 u, v;
+struct PlatformMaskRow {
+	Point16 screen;
+	TilePoint coords, relative, origin;
+	int16 x2, length;
+};
+static void maskPlatformRow(gPixelMap &sMap, Platform **pList, PlatformMaskRow row) {
+	const auto &origin = row.origin;
+	const auto &relLoc = row.relative;
+	const int16 x2 = row.x2, length = row.length, right = sMap._size.x;
+	int16 col = 0;
+	TilePoint pCoords = row.coords;
 
-	int16 right = sMap._size.x, bottom = sMap._size.y;
+	Point16 tilePos = row.screen;
+	TilePoint rLoc = row.relative;
+
+	if (length > x2) {
+		int16 offset = (length - x2) >> 1;
+
+		pCoords.u += offset;
+		pCoords.v -= offset;
+		rLoc.u -= offset * kTileUVSize;
+		rLoc.v += offset * kTileUVSize;
+		offset <<= 1;
+		col += offset;
+		tilePos.x += kTileDX * offset;
+	}
+
+	for (; col < length && tilePos.x <= right; col += 2, pCoords.u++, pCoords.v--,
+											   rLoc.u -= kTileUVSize, rLoc.v += kTileUVSize,
+											   tilePos.x += kTileWidth) {
+
+		if (tilePos.x < 0)
+			continue;
+		if (rLoc.u <= -kTileUVSize || rLoc.v <= -kTileUVSize)
+			continue;
+
+		maskPlatformTile(sMap, pList, {tilePos, pCoords, origin, rLoc, relLoc.z});
+	}
+}
+
+void maskPlatform(gPixelMap &sMap,
+				  Platform **pList,	 // platforms to draw
+				  Point16 screenPos, // screen position
+				  TilePoint relLoc,	 // relative location
+				  int16 uOrg,		 // for TAG search
+				  int16 vOrg) {		 // for TAG search
+	int16 u, v;
 
 	Point16 tilePos;
 
 	int16 x = screenPos.x, x2 = x / kTileDX;
 	int16 length = 1;
 
-	TilePoint rLoc;
 	TilePoint origin(uOrg, vOrg, 0);
 
 	tilePos.y = screenPos.y - (kPlatformWidth - 1) * kTileHeight;
@@ -556,35 +597,9 @@ void maskPlatform(gPixelMap &sMap,
 
 	for (int row = 0; row < 15; row++) {
 		if (tilePos.y > 0) {
-			int16 col = 0;
-			TilePoint pCoords(u, v, 0);
-
-			tilePos.x = x;
-			rLoc = relLoc;
-
-			if (length > x2) {
-				int16 offset = (length - x2) >> 1;
-
-				pCoords.u += offset;
-				pCoords.v -= offset;
-				rLoc.u -= offset * kTileUVSize;
-				rLoc.v += offset * kTileUVSize;
-				offset <<= 1;
-				col += offset;
-				tilePos.x += kTileDX * offset;
-			}
-
-			for (; col < length && tilePos.x <= right; col += 2, pCoords.u++, pCoords.v--,
-			                                           rLoc.u -= kTileUVSize, rLoc.v += kTileUVSize,
-			                                           tilePos.x += kTileWidth) {
-
-				if (tilePos.x < 0)
-					continue;
-				if (rLoc.u <= -kTileUVSize || rLoc.v <= -kTileUVSize)
-					continue;
-
-				maskPlatformTile(sMap, pList, {tilePos, pCoords, origin, rLoc, relLoc.z});
-			}
+			maskPlatformRow(
+				sMap, pList,
+				{Point16(x, tilePos.y), TilePoint(u, v, 0), relLoc, origin, x2, length});
 		}
 
 		if (row < 7) {

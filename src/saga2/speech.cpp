@@ -66,6 +66,11 @@ const int           bulletWidth = 13;       // width of bullet symbol
 //-----------------------------------------------------------------------
 //	prototypes
 
+static void checkSpeechChoiceCapacity(int16 buttonCount) {
+	if (buttonCount >= 63)
+		error("Dialogue exceeds the 63-choice layout capacity");
+}
+
 static void findSpeechButtons(TextSpan *lineList, int16 lineCount, TextSpan *buttonList,
 							  int16 &buttonCount, char *text, gPort &textPort) {
 	int16 i, buttonPixels, buttonChars, charPixels;
@@ -84,8 +89,7 @@ static void findSpeechButtons(TextSpan *lineList, int16 lineCount, TextSpan *but
 			// c = TranslationTable[c];
 
 			if (c == '@') { // button indicator...
-				if (buttonCount >= 63)
-					error("Dialogue exceeds the 63-choice layout capacity");
+				checkSpeechChoiceCapacity(buttonCount);
 				//  A new button
 				buttonList->charWidth = buttonChars;
 				buttonList->pixelWidth = buttonPixels;
@@ -344,6 +348,31 @@ bool Speech::activate() {
 //-----------------------------------------------------------------------
 //	Move speech to active list
 
+bool Speech::advanceSpeechButton(int16 &buttonNum, int16 &buttonChars, int16 &lineChars,
+								 char *&lineText) {
+	//  Incr to next button
+	buttonNum++;
+
+	//  If no more buttons, then go nae ferther...
+	//  Fer death awaits with nasty, pointy teeth...!
+	if (buttonNum > speechButtonCount)
+		return false;
+
+	buttonChars = speechButtonList[buttonNum].charWidth;
+	_textPort.setColor(1 + 9);
+
+	//  Blit the little bullet symbol
+	lineChars--;
+	lineText++;
+	buttonChars--;
+
+	_textPort.bltPixels(BulletImage, 0, 0, _textPort._penPos.x, _textPort._penPos.y + 1,
+						BulletImage.size.x, BulletImage.size.y);
+
+	_textPort.move(bulletWidth, 0);
+	return true;
+}
+
 void Speech::drawTextBitmap() {
 	int16 x, y, buttonNum = 0, buttonChars;
 	y = outlineWidth; // Plus 2 for Outlines
@@ -362,28 +391,9 @@ void Speech::drawTextBitmap() {
 			int16 dChars;
 
 			//  If this is the end of a button
-			if (buttonChars <= 0) {
-				//  Incr to next button
-				buttonNum++;
-
-				//  If no more buttons, then go nae ferther...
-				//  Fer death awaits with nasty, pointy teeth...!
-				if (buttonNum > speechButtonCount)
-					break;
-
-				buttonChars = speechButtonList[buttonNum].charWidth;
-				_textPort.setColor(1 + 9);
-
-				//  Blit the little bullet symbol
-				lineChars--;
-				lineText++;
-				buttonChars--;
-
-				_textPort.bltPixels(BulletImage, 0, 0, _textPort._penPos.x, _textPort._penPos.y + 1,
-									BulletImage.size.x, BulletImage.size.y);
-
-				_textPort.move(bulletWidth, 0);
-			}
+			if (buttonChars <= 0 &&
+				!advanceSpeechButton(buttonNum, buttonChars, lineChars, lineText))
+				break;
 
 			//  Compute how much of this button is on this line.
 			dChars = MIN(lineChars, buttonChars);

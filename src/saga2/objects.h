@@ -264,6 +264,7 @@ public:
 	void move(const Location &loc);          // move to new location in world
 	void move(const Location &loc, int16 num);       // move to new location in world
 	void move(const TilePoint &tp);          // move to new location in world
+	void updateWorldImage();
 	void updateImage(ObjectID);              // move to new location in world,
 	// (assumes setLocation has been called)
 
@@ -1238,6 +1239,7 @@ class ActiveRegionObjectIterator : public ObjectIterator {
 	bool firstActiveRegion();
 	bool nextActiveRegion();
 	bool firstSector();
+	bool advanceSectorCoords();
 	bool nextSector();
 
 public:

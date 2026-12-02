@@ -348,6 +348,7 @@ private:
 	void twoHandedParryAction();
 	void oneHandedParryAction();
 	void shieldParryAction();
+	void advanceCombatAnimation(int16 decrementLimit);
 	void dodgeAction();
 
 	//  Other combat actions

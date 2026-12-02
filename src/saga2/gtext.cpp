@@ -169,6 +169,30 @@ void gPort::drawStringChars(const char *str, // string to draw
 //  Note that if several clipping rectangles were to be used,
 //  we would probably do this differently...
 
+static void slantTextRow(gPixelMap &tempMap, int k, int shift) {
+	if (shift < 0) {
+		uint8 *dest = tempMap._data + k * tempMap._size.x, *src = dest - shift;
+		int j;
+
+		for (j = 0; j < tempMap._size.x + shift; j++) {
+			*dest++ = *src++;
+		}
+		for (; j < tempMap._size.x; j++) {
+			*dest++ = 0;
+		}
+	} else if (shift > 0) {
+		uint8 *dest = tempMap._data + (k + 1) * tempMap._size.x, *src = dest - shift;
+		int j;
+
+		for (j = 0; j < tempMap._size.x - shift; j++) {
+			*--dest = *--src;
+		}
+		for (; j < tempMap._size.x; j++) {
+			*--dest = 0;
+		}
+	}
+}
+
 static void slantTextBitmap(gPixelMap &tempMap, const gFont *font, uint16 style) {
 	if (!(style & kTextStyleItalics))
 		return;
@@ -180,27 +204,7 @@ static void slantTextBitmap(gPixelMap &tempMap, const gFont *font, uint16 style)
 	shift = -shift;
 
 	for (int k = font->height - 1; k >= 0; k--) {
-		if (shift < 0) {
-			uint8 *dest = tempMap._data + k * tempMap._size.x, *src = dest - shift;
-			int j;
-
-			for (j = 0; j < tempMap._size.x + shift; j++) {
-				*dest++ = *src++;
-			}
-			for (; j < tempMap._size.x; j++) {
-				*dest++ = 0;
-			}
-		} else if (shift > 0) {
-			uint8 *dest = tempMap._data + (k + 1) * tempMap._size.x, *src = dest - shift;
-			int j;
-
-			for (j = 0; j < tempMap._size.x - shift; j++) {
-				*--dest = *--src;
-			}
-			for (; j < tempMap._size.x; j++) {
-				*--dest = 0;
-			}
-		}
+		slantTextRow(tempMap, k, shift);
 
 		flag ^= 1;
 		if (flag)
@@ -685,10 +689,9 @@ int32 GTextWrap(gFont *font, char *mark, uint16 &count, uint16 width, int16 styl
 				return count + 1;
 			}
 
+			if (!s.contains(' ') && atext == text)
+				break;
 			if (!s.contains(' ')) {
-				if (atext == text)
-					break;
-
 				count = aTextIndex - 1;
 				return count + 1;
 			}

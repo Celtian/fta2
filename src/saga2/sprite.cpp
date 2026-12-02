@@ -167,6 +167,46 @@ static CompositeBounds compositeBounds(SpriteComponent *scList, int16 numParts,
 	return result;
 }
 
+static void compositeSpriteParts(gPixelMap &compMap, SpriteComponent *scList, int16 numParts,
+								 const Point16 &org) {
+	SpriteComponent *sc = scList;
+	gPixelMap sprMap;
+	for (int i = 0; i < numParts; i++, sc++) {
+		Sprite *sp = sc->sp;
+
+		//  Create a temp map for the sprite to unpack in
+
+		sprMap._size = sp->size;
+		if (sprMap._size.x <= 0 || sprMap._size.y <= 0)
+			continue;
+		sprMap._data = (uint8 *)getQuickMem(compMap.bytes());
+
+		//  Unpack the sprite into the temp map
+
+		unpackSprite(&sprMap, sp->data, sp->dataSize);
+
+		//  Blit the temp map onto the composite map
+
+		if (sc->flipped) {
+			compositePixelsRvs(&compMap, &sprMap, org.x + sc->offset.x - sp->offset.x,
+							   org.y + sc->offset.y + sp->offset.y, sc->colorTable);
+		} else {
+			compositePixels(&compMap, &sprMap, org.x + sc->offset.x + sp->offset.x,
+							org.y + sc->offset.y + sp->offset.y, sc->colorTable);
+		}
+		freeQuickMem(sprMap._data);
+	}
+}
+
+static bool spriteMostlyObscured(gPixelMap &map) {
+	int32 visible = 0;
+	for (int i = 0; i < map.bytes(); ++i) {
+		if (map._data[i] != 0 && ++visible > 10)
+			return false;
+	}
+	return true;
+}
+
 void DrawCompositeMaskedSprite(gPort &port,				 // destination gPort
 							   SpriteComponent *scList,	 // list of components
 							   int16 numParts,			 // number of components
@@ -174,12 +214,10 @@ void DrawCompositeMaskedSprite(gPort &port,				 // destination gPort
 							   const TilePoint &loc,	 // location on map
 							   int16 effects,			 // effects flags
 							   bool *obscured) {		 // set if object obscured by terrain
-	SpriteComponent *sc;								 // sprite component
 	int16 xMax = 0,										 // extent of composite
 		xMin = 0, yMax = 0, yMin = 0;
 	Rect16 clip;	   // clip rect of port
-	gPixelMap compMap, // pixel map for composite
-		sprMap;		   // sprite map
+	gPixelMap compMap; // pixel map for composite
 	Point16 org;
 	int x, y;
 
@@ -221,39 +259,7 @@ void DrawCompositeMaskedSprite(gPort &port,				 // destination gPort
 
 	//  First, determine the enclosing rectangle which
 	//  surrounds all of the sprites.
-	sc = scList;
-	for (int i = 0; i < numParts; i++, sc++) {
-		Sprite      *sp = sc->sp;
-
-		//  Create a temp map for the sprite to unpack in
-
-		sprMap._size = sp->size;
-		if (sprMap._size.x <= 0 || sprMap._size.y <= 0) continue;
-		sprMap._data = (uint8 *)getQuickMem(compMap.bytes());
-
-		//  Unpack the sprite into the temp map
-
-		unpackSprite(&sprMap, sp->data, sp->dataSize);
-
-		//  Blit the temp map onto the composite map
-
-		if (sc->flipped) {
-			compositePixelsRvs(
-			    &compMap,
-			    &sprMap,
-			    org.x + sc->offset.x - sp->offset.x,
-			    org.y + sc->offset.y + sp->offset.y,
-			    sc->colorTable);
-		} else {
-			compositePixels(
-			    &compMap,
-			    &sprMap,
-			    org.x + sc->offset.x + sp->offset.x,
-			    org.y + sc->offset.y + sp->offset.y,
-			    sc->colorTable);
-		}
-		freeQuickMem(sprMap._data);
-	}
+	compositeSpriteParts(compMap, scList, numParts, org);
 
 	//  do terrain masking
 	if (effects & kSprFXTerrainMask) {
@@ -264,8 +270,7 @@ void DrawCompositeMaskedSprite(gPort &port,				 // destination gPort
 			    loc);
 		} else {
 			gPixelMap       tempMap;
-			int32           compMapBytes = compMap.bytes(),
-			                visiblePixels;
+			int32 compMapBytes = compMap.bytes();
 			bool            isObscured;
 
 			tempMap._size = compMap._size;
@@ -278,15 +283,7 @@ void DrawCompositeMaskedSprite(gPort &port,				 // destination gPort
 			    compMap,
 			    loc);
 
-			visiblePixels = 0;
-			for (int i = 0; i < compMapBytes; i++) {
-				if (compMap._data[i] != 0) {
-					visiblePixels++;
-					if (visiblePixels > 10) break;
-				}
-			}
-
-			isObscured = visiblePixels <= 10;
+			isObscured = spriteMostlyObscured(compMap);
 			if (isObscured) {
 				memcpy(compMap._data, tempMap._data, compMapBytes);
 				effects |= kSprFXGhosted;

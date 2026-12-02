@@ -431,70 +431,90 @@ bool CDocument::checkForImage(char      *string,
 
 
 	// image detected marker
-	if (strIndex[1] == dImage[0] &&
-	        strIndex[2] == dImage[1]) {
-		int16   numEat = 0;         // number of characters to eat
-		char    *argv = &strIndex[2 + 1];  // array to first element
+	if (strIndex[1] != dImage[0] || strIndex[2] != dImage[1])
+		return false;
+	int16 numEat = 0;			   // number of characters to eat
+	char *argv = &strIndex[2 + 1]; // array to first element
 
-		// delete context
-		if (_illustrationCon) resFile->disposeContext(_illustrationCon);
+	// delete context
+	if (_illustrationCon)
+		resFile->disposeContext(_illustrationCon);
 
-		// resource handle
-		_illustrationCon = resFile->newContext(MKTAG(argv[0], argv[1], argv[2], argv[3]),
-		                                      "book internal resources");
-		// set image for next page
-		if (offPageIndex < kMaxPages) {
-			// if the last entry is defined as a number
-			if (argv[7] == ':') {
-				// convert the text into a number
-				char    numSt[2]  = { argv[8], 0 };
-				uint8   num         = atoi(numSt);
+	// resource handle
+	_illustrationCon =
+		resFile->newContext(MKTAG(argv[0], argv[1], argv[2], argv[3]), "book internal resources");
+	// set image for next page
+	if (offPageIndex < kMaxPages) {
+		// if the last entry is defined as a number
+		if (argv[7] == ':') {
+			// convert the text into a number
+			char numSt[2] = {argv[8], 0};
+			uint8 num = atoi(numSt);
 
-
-				if (!_images[offPageIndex]) {
-					// get the image
-					_images[offPageIndex] = LoadResource(_illustrationCon,
-					                                      MKTAG(argv[4], argv[5], argv[6], num),
-					                                      "book internal image");
-				}
-
-				// number of chars to eat
-				numEat = 9;
-			} else {
-				_images[offPageIndex] = LoadResource(_illustrationCon,
-				                                      MKTAG(argv[4], argv[5], argv[6], argv[7]),
-				                                      "book internal image");
-				numEat = 8;
+			if (!_images[offPageIndex]) {
+				// get the image
+				_images[offPageIndex] = LoadResource(
+					_illustrationCon, MKTAG(argv[4], argv[5], argv[6], num), "book internal image");
 			}
 
-			// get the size of the image
-			_imageSizes[offPageIndex] = ((ImageHeader *)_images[offPageIndex])->size;
-
-			// tie off the end
-			strIndex[0] = 0;
-
-			// and string them together
-			// strIndex is inside text buffer
-			Native::strcat_s(&strIndex[0], _textSize + 1 - (&strIndex[0] - text), &strIndex[2 + 1 + numEat]);
-
-			// set new line length
-			offset = index;
-
-			// set the line offset
-			_lineOffset[offPageIndex] =
-				_imageSizes[offPageIndex].y / (_textHeight + 1) +
-				kTextPictureOffset;
+			// number of chars to eat
+			numEat = 9;
 		} else {
-			warning("CDocument: Document overflow");
+			_images[offPageIndex] = LoadResource(
+				_illustrationCon, MKTAG(argv[4], argv[5], argv[6], argv[7]), "book internal image");
+			numEat = 8;
 		}
 
-		// set the new page flag
-		return true;
+		// get the size of the image
+		_imageSizes[offPageIndex] = ((ImageHeader *)_images[offPageIndex])->size;
+
+		// tie off the end
+		strIndex[0] = 0;
+
+		// and string them together
+		// strIndex is inside text buffer
+		Native::strcat_s(&strIndex[0], _textSize + 1 - (&strIndex[0] - text),
+						 &strIndex[2 + 1 + numEat]);
+
+		// set new line length
+		offset = index;
+
+		// set the line offset
+		_lineOffset[offPageIndex] =
+			_imageSizes[offPageIndex].y / (_textHeight + 1) + kTextPictureOffset;
+	} else {
+		warning("CDocument: Document overflow");
 	}
 
-	return false;
+	// set the new page flag
+	return true;
 }
 
+void CDocument::recordPageBreak(bool &newPage) {
+	if (!_pageBreakSet) {
+		newPage = true;
+		_pageBreakSet = true;
+	} else {
+		_pageBreakSet = false;
+	}
+}
+
+bool CDocument::scanPageTokens(char *str, int32 &offset, uint16 pageIndex, uint16 &lineIndex) {
+	bool newPage = false;
+	uint16 i;
+	for (i = 0; i <= offset; ++i) {
+		if (str[i] == deliminator) {
+			if (checkForPageBreak(str, i, offset))
+				recordPageBreak(newPage);
+			if (checkForImage(str, i, pageIndex, offset)) {
+				recordPageBreak(newPage);
+				lineIndex = _lineOffset[pageIndex];
+			}
+		}
+		_pageBreakSet = false;
+	}
+	return newPage;
+}
 
 void CDocument::makePages() {
 	// copy the original text back to the working buffer
@@ -507,7 +527,6 @@ void CDocument::makePages() {
 	uint16  pageIndex       = 0;
 	uint16  linesPerPage    = _pageHeight / (_textHeight + 1);
 	uint16  dummy;
-	uint16  i;
 	bool    newPage         = false;
 
 
@@ -518,41 +537,7 @@ void CDocument::makePages() {
 			offset = GTextWrap(_textFont, str, dummy, _lineWidth, 0);
 
 			// check for page breaks and images
-			for (i = 0; i <= offset; i++) {
-				// we hit a diliminator
-				if (str[i] == deliminator) {
-					// page break check
-					if (checkForPageBreak(str, i, offset)) {
-						// if a break did not just occur
-						if (!_pageBreakSet) {
-							newPage         = true;
-							_pageBreakSet    = true;
-						} else {
-							// eat the newPage and
-							// reset the flag for a just set break
-							_pageBreakSet = false;
-						}
-					}
-
-					// image check
-					if (checkForImage(str, i, pageIndex, offset)) {
-						// if a break did not just occur
-						if (!_pageBreakSet) {
-							newPage         = true;
-							_pageBreakSet    = true;
-						} else {
-							// eat the newPage and
-							// reset the flag for a just set break
-							_pageBreakSet = false;
-						}
-
-						lineIndex   = _lineOffset[pageIndex];
-					}
-				}
-
-				// we got token that was not a page break so reset the flag
-				_pageBreakSet = false;
-			}
+			newPage = scanPageTokens(str, offset, pageIndex, lineIndex);
 
 			// set the length of this line
 			if (lineIndex >= kMaxLines) error("Document exceeds its per-page line capacity");

@@ -251,9 +251,8 @@ struct SmokeProbe {
         std::filesystem::remove(backup);
         record("options-regressions-checked");
     }
-    void verifyDocumentsAndSubtitles() {
+    void verifyDocumentCursors(Saga2::gWindow* parent) {
         auto vm = Saga2::g_vm;
-        auto parent = vm->_toolBase->topWindow();
         for (bool pregame : {false, true}) {
             for (int kind = 0; kind < 3; ++kind) {
                 cursor = std::make_unique<DocumentCursorProbe>();
@@ -272,6 +271,9 @@ struct SmokeProbe {
         }
         record("document-cursors-checked");
         record("document-wheel-checked");
+    }
+    void verifySpeechToggles(Saga2::gWindow* parent) {
+        auto vm = Saga2::g_vm;
         for (bool pregame : {false, true}) {
             int repetitions = pregame && ConfMan.getBool("subtitles") ? 5 : 4;
             for (int repeat = 0; repeat < repetitions; ++repeat) {
@@ -290,6 +292,11 @@ struct SmokeProbe {
         if (vm->_speechText || ConfMan.getBool("subtitles"))
             throw std::runtime_error("Mouse toggles did not leave Speech Text unchecked");
         HotKeysProbe::key(SDLK_M);
+    }
+    void verifyDocumentsAndSubtitles() {
+        auto parent = Saga2::g_vm->_toolBase->topWindow();
+        verifyDocumentCursors(parent);
+        verifySpeechToggles(parent);
     }
     void verifyMutedSubtitles() {
         auto vm = Saga2::g_vm;
@@ -314,14 +321,16 @@ struct SmokeProbe {
         speech = std::make_unique<SpeechFallbackProbe>();
         speech->controls.output = output;
     }
-    void advanceScenarios() {
-        if (speech && !speechChecked) {
-            speech->tick();
-            if (speech->done) {
-                speechChecked = true;
-                record("speech-text-checked");
-            }
-        }
+    void advanceSpeech() {
+        if (!speech || speechChecked)
+            return;
+        speech->tick();
+        if (!speech->done)
+            return;
+        speechChecked = true;
+        record("speech-text-checked");
+    }
+    void advanceContainer() {
         if (speechChecked && !container) {
             container = std::make_unique<ContainerEscapeProbe>();
             container->controls.output = output;
@@ -331,6 +340,8 @@ struct SmokeProbe {
             if (container->done)
                 record("container-escape-checked");
         }
+    }
+    void advanceMap() {
         if (container && container->done && !map) {
             map = std::make_unique<MapShortcutProbe>();
             map->controls.output = output;
@@ -340,6 +351,11 @@ struct SmokeProbe {
             if (map->done)
                 record("map-shortcut-checked");
         }
+    }
+    void advanceScenarios() {
+        advanceSpeech();
+        advanceContainer();
+        advanceMap();
     }
     void moveMouse() {
         Event ev;
@@ -387,6 +403,16 @@ struct SmokeProbe {
             if (frame == check.frame)
                 (this->*check.run)();
     }
+    void tickActiveDialog() {
+        if (ui)
+            ui->tick();
+        if (options)
+            options->tick();
+        if (toggle)
+            toggle->tick();
+        if (cursor)
+            cursor->tick();
+    }
     void tick() {
 
         if (map && !map->done && Saga2::ModalWindow::_current) {
@@ -398,14 +424,7 @@ struct SmokeProbe {
             return;
         }
         if (active) {
-            if (ui)
-                ui->tick();
-            if (options)
-                options->tick();
-            if (toggle)
-                toggle->tick();
-            if (cursor)
-                cursor->tick();
+            tickActiveDialog();
             return;
         }
         active = true;

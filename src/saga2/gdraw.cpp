@@ -481,6 +481,15 @@ void drawRasterLine(RasterLine line, const LineClip &clip, bool complement, uint
 }
 } // namespace
 
+static bool clipLineAxis(int16 from, int16 to, Point16 clip, bool &clipNeeded) {
+	const int16 low = MIN(from, to), high = MAX(from, to);
+	if (high < clip.x || low >= clip.y)
+		return false;
+	if (low < clip.x || high >= clip.y)
+		clipNeeded = true;
+	return true;
+}
+
 void gPort::line(int16 x1, int16 y1, int16 x2, int16 y2) {
 	bool            clipNeeded = false;
 
@@ -496,35 +505,14 @@ void gPort::line(int16 x1, int16 y1, int16 x2, int16 y2) {
 
 	uint8           *addr;
 
-	if (x1 > x2) {                      // drawing left
-		if (x1 < _clip.x || x2 >= clipRight) return;
-		if (x2 < _clip.x || x1 >= clipRight) clipNeeded = true;
-
-		xDir = xMove = -1;              // amount to adjust address
-		xAbs = x1 - x2;                 // length of line
-	} else {                            // drawing right
-		if (x2 < _clip.x || x1 >= clipRight) return;
-		if (x1 < _clip.x || x2 >= clipRight) clipNeeded = true;
-
-		xDir = xMove = 1;               // amount to adjust address
-		xAbs = x2 - x1;                 // length of line
-	}
-
-	if (y1 > y2) {                      // drawing up
-		if (y1 < _clip.y || y2 >= clipBottom) return;
-		if (y2 < _clip.y || y1 >= clipBottom) clipNeeded = true;
-
-		yDir = -1;
-		yAbs = y1 - y2;
-		yMove = -_rowMod;
-	} else {                                    // drawing down
-		if (y2 < _clip.y || y1 >= clipBottom) return;
-		if (y1 < _clip.y || y2 >= clipBottom) clipNeeded = true;
-
-		yDir = 1;
-		yAbs = y2 - y1;
-		yMove = _rowMod;
-	}
+	if (!clipLineAxis(x1, x2, Point16(_clip.x, clipRight), clipNeeded) ||
+		!clipLineAxis(y1, y2, Point16(_clip.y, clipBottom), clipNeeded))
+		return;
+	xDir = xMove = x1 > x2 ? -1 : 1;
+	xAbs = x1 > x2 ? x1 - x2 : x2 - x1;
+	yDir = y1 > y2 ? -1 : 1;
+	yAbs = y1 > y2 ? y1 - y2 : y2 - y1;
+	yMove = y1 > y2 ? -_rowMod : _rowMod;
 
 	addr = _baseRow + (y1 + _origin.y) * _rowMod + x1 + _origin.x;
 

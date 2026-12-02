@@ -1239,34 +1239,26 @@ void GameObject::deactivate() {
 }
 
 //  Determine if an object is contained in this object
-bool GameObject::isContaining(GameObject *item) {
-	ContainerIterator   iter(this);
-	GameObject          *containedObj = nullptr;
-
+template <class Matches>
+static bool containerContains(GameObject *container, const Matches &matches) {
+	ContainerIterator iter(container);
+	GameObject *containedObj = nullptr;
 	while (iter.next(&containedObj) != Nothing) {
-		if (containedObj == item) return true;
-
-		if (containedObj->_data.childID != Nothing)
-			if (containedObj->isContaining(item)) return true;
+		if (matches(containedObj))
+			return true;
+		if (containedObj->_data.childID != Nothing && containerContains(containedObj, matches))
+			return true;
 	}
-
 	return false;
 }
 
-//  Determine if an instance of the specified target is contained in this
-//  object
+bool GameObject::isContaining(GameObject *item) {
+	return containerContains(this, [item](GameObject *object) { return object == item; });
+}
+
 bool GameObject::isContaining(ObjectTarget *objTarget) {
-	ContainerIterator   iter(this);
-	GameObject          *containedObj;
-
-	while (iter.next(&containedObj) != Nothing) {
-		if (objTarget->isTarget(containedObj)) return true;
-
-		if (containedObj->_data.childID != Nothing)
-			if (containedObj->isContaining(objTarget)) return true;
-	}
-
-	return false;
+	return containerContains(
+		this, [objTarget](GameObject *object) { return objTarget->isTarget(object); });
 }
 
 } // end of namespace Saga2

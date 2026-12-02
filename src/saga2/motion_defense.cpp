@@ -116,6 +116,23 @@ void MotionTask::shieldParryAction() {
 //-----------------------------------------------------------------------
 //	Handle dodging motions
 
+void MotionTask::advanceCombatAnimation(int16 decrementLimit) {
+	Actor *a = (Actor *)_object;
+	if (_flags & kMfNextAnim) {
+		if (a->nextAnimationFrame()) {
+			remove();
+			return;
+		}
+		if (actionCounter >= decrementLimit)
+			actionCounter--;
+		return;
+	}
+	if (actionCounter > 0)
+		actionCounter--;
+	else
+		remove();
+}
+
 void MotionTask::dodgeAction() {
 	Actor *a = (Actor *)_object;
 	MotionTask *attackerMotion = _d.attacker->_moveTask;
@@ -146,19 +163,7 @@ void MotionTask::dodgeAction() {
 		if ((_flags & kMfNextAnim) && a->_appearance == nullptr)
 			_flags &= ~kMfNextAnim;
 
-		if (_flags & kMfNextAnim) {
-			//  Run through the animation frames
-			if (!a->nextAnimationFrame()) {
-				if (actionCounter > 0)
-					actionCounter--;
-			} else
-				remove();
-		} else {
-			if (actionCounter > 0)
-				actionCounter--;
-			else
-				remove();
-		}
+		advanceCombatAnimation(1);
 	}
 }
 
@@ -278,19 +283,7 @@ void MotionTask::offensiveMeleeAction() {
 				weapon->strike(a->thisID(), _targetObj->thisID());
 		}
 
-		if (_flags & kMfNextAnim) {
-			//  Run through the animation frames
-			if (!a->nextAnimationFrame()) {
-				if (actionCounter >= 0)
-					actionCounter--;
-			} else
-				remove();
-		} else {
-			if (actionCounter > 0)
-				actionCounter--;
-			else
-				remove();
-		}
+		advanceCombatAnimation(0);
 	}
 }
 
@@ -331,19 +324,7 @@ void MotionTask::useMagicWeaponAction() {
 			}
 		}
 
-		if (_flags & kMfNextAnim) {
-			//  Run through the animation frames
-			if (!a->nextAnimationFrame()) {
-				if (actionCounter >= 0)
-					actionCounter--;
-			} else
-				remove();
-		} else {
-			if (actionCounter > 0)
-				actionCounter--;
-			else
-				remove();
-		}
+		advanceCombatAnimation(0);
 	}
 }
 

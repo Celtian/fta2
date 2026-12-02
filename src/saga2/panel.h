@@ -513,8 +513,12 @@ void prepareMouseMessage(gWindow *window, uint32 time);
 void deliverMouseMove(const gMouseState &previous);
 void pressMousePanel();
 bool activateAccelerator(gWindow *window, uint16 key);
+void notifyMouseLeave(gWindow *window, gPanel *pickPanel);
 bool updateMousePanel();
 void handleWheel(const Native::Event &event, ContainerView *wheelView);
+void updateMouseState(const Native::Event &event);
+void releaseMousePanel();
+void recordMouseClick(int32 &lastClickTime, Point16 &lastClickPos);
 void dispatchMouseButtons(const gMouseState &previous, int32 &lastClickTime, Point16 &lastClickPos);
 void setMsgQ(gPanelMessage &msg_, gPanel *panel) {
 	if (panel == &panel->_window)

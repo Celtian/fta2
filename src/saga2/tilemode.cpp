@@ -499,6 +499,17 @@ static void evaluateHoverMouse(GameObject *obj, Actor *a, bool interruptable) {
 	}
 }
 
+static void updateDraggedWalkTarget(Actor *a) {
+	MotionTask *mt = a->_moveTask;
+
+	if (mt == nullptr || !mt->isWalk()) {
+		navigateDirect(walkToPos, runFlag);
+	} else if (updateAlarm.check()) {
+		mt->changeDirectTarget(walkToPos, runFlag);
+		updateAlarm.set(kTicksPerSecond / 2);
+	}
+}
+
 static void updateMapDragMotion() {
 	Actor *a = getCenterActor();
 
@@ -506,18 +517,8 @@ static void updateMapDragMotion() {
 	//  the effects of the mouse drag
 
 	if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntWalkTo) {
-		if (g_vm->_mouseInfo->getDoable()
-		        &&  !navigationDelayed) {
-			MotionTask  *mt = a->_moveTask;
-
-			if (mt == nullptr || !mt->isWalk()) {
-				navigateDirect(walkToPos, runFlag);
-			} else if (updateAlarm.check()) {
-				mt->changeDirectTarget(
-				    walkToPos,
-				    runFlag);
-				updateAlarm.set(kTicksPerSecond / 2);
-			}
+		if (g_vm->_mouseInfo->getDoable() && !navigationDelayed) {
+			updateDraggedWalkTarget(a);
 		}
 	} else if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntAttack) {
 		if (g_vm->_mouseInfo->getDoable())
@@ -727,26 +728,26 @@ static void updateMapHoverText(GameObject *item) {
 			dispObjNameAlarm.set(kTicksPerSecond / 2);
 	}
 
-	if (pickedObject != Nothing) {
-		//  Determine if it is time to display the name of the
-		//  object at which the mouse is pointing
-		if (dispObjNameAlarm.check()) {
-			const   int bufSize = 40;
-			char    cursorText[bufSize];
+	if (pickedObject == Nothing)
+		return;
+	//  Determine if it is time to display the name of the
+	//  object at which the mouse is pointing
+	if (!dispObjNameAlarm.check())
+		return;
 
-			// get the object text into the buffer
-			item->objCursorText(cursorText, bufSize);
+	const int bufSize = 40;
+	char cursorText[bufSize];
 
-			g_vm->_mouseInfo->setText(cursorText);
-			if (isActor(pickedObject)) {
-				Actor *a = (Actor *)GameObject::objectAddress(pickedObject);
-				g_vm->_mouseInfo->setGauge(a->getStats()->vitality, a->getBaseStats()->vitality);
-			} else {
-				g_vm->_mouseInfo->clearGauge();
-			}
-		}
+	// get the object text into the buffer
+	item->objCursorText(cursorText, bufSize);
+
+	g_vm->_mouseInfo->setText(cursorText);
+	if (isActor(pickedObject)) {
+		Actor *a = (Actor *)GameObject::objectAddress(pickedObject);
+		g_vm->_mouseInfo->setGauge(a->getStats()->vitality, a->getBaseStats()->vitality);
+	} else {
+		g_vm->_mouseInfo->clearGauge();
 	}
-
 }
 
 static void updateMapMouse() {
@@ -1153,19 +1154,23 @@ static void doubleClickMap(bool &dblClick) {
 	}
 }
 
+static void teleportMapSelection() {
+	if (g_vm->getEventManager()->getModifierState() & Native::KBD_SHIFT) {
+		for (ObjectID pid = ActorBaseID; pid < ActorBaseID + kPlayerActors; ++pid) {
+			Actor *p = (Actor *)GameObject::objectAddress(pid);
+			p->setLocation(walkToPos);
+		}
+	} else {
+		getCenterActor()->setLocation(walkToPos);
+	}
+}
+
 static void rightClickMap() {
 #if CHEATMOVE
 	selectedObject = pickedObject;
 #endif
 	if (g_vm->_teleportOnClick) {
-		if (g_vm->getEventManager()->getModifierState() & Native::KBD_SHIFT) {
-			for (ObjectID pid = ActorBaseID; pid < ActorBaseID + kPlayerActors; ++pid) {
-				Actor *p = (Actor *)GameObject::objectAddress(pid);
-				p->setLocation(walkToPos);
-			}
-		} else {
-			getCenterActor()->setLocation(walkToPos);
-		}
+		teleportMapSelection();
 	} else if (isActor(pickedObject)) {
 		PlayerActorID playerID;
 

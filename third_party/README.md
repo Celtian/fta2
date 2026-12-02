@@ -11,6 +11,19 @@ The product is GPL-3.0-or-later. Original game data is neither relicensed nor in
 
 ## Changes to imported code
 
+The 2026-12-02 minimum-6.5 pass separates object-native script bridges, opcode
+execution, weapon prototypes, specific spell effects, HUD callbacks, keyboard
+routing and placards into derived implementation units. Shared script interfaces
+retain the original `STRING` friend access and stack-frame size. Text slanting,
+line clipping, sprite compositing, tile-mask rows, path mask sweeps, terrain
+support, combat animation counters and recursive containment use explicit helpers
+with the same integer widths, mutation order and callback timing. Disabled
+iterator/invisibility experiments are removed without changing active branches.
+XMIDI loop completion and branch resolution, Miles voice arbitration and channel
+updates, and Shorten PCM/history handling are factored without importing new
+upstream code or changing dependency pins. Imported notices remain in derived
+files. See `research/code-health-6.5-validation.json` for completed checks.
+
 The 2026-12-02 minimum-6.0 pass separates script thread persistence/scheduling,
 actor script bridges and goals, carried storage, object actions and simulation,
 inventory input, HUD effects, glyph drawing, sprite preparation, terrain rays,

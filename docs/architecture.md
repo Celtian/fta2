@@ -81,6 +81,15 @@ their existing shared state and serialization order. MIDI seek state, Miles
 timbre loading and Nuked OPL3 envelopes have explicit private boundaries; imported
 versions and licences remain pinned.
 
+Opcode execution lives in `script_opcodes.cpp`, while `interp.cpp` retains
+addressing, script resources and thread entry points. Object-native bridges and
+their call tables live in `script_objects.cpp`; weapon prototypes and specific
+spell effects have separate units. HUD callbacks, keyboard accelerators and
+placards are separate from control setup and dialog management. Font construction
+is isolated in `localization_font.cpp`. The inventory probe shares an explicit
+fixture across physical-window checks and live Options scenarios, retaining its
+case order, snapshots, counters and captures.
+
 | Component | Responsibility |
 |---|---|
 | `src/main.cpp` | CLI, user paths, data validation and direct game startup |

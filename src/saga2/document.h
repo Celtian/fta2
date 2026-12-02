@@ -142,6 +142,8 @@ protected:
 	void draw();                             // redraw the window
 
 	void    renderText();
+	bool scanPageTokens(char *text, int32 &offset, uint16 pageIndex, uint16 &lineIndex);
+	void recordPageBreak(bool &newPage);
 	void    makePages();
 	bool    checkForPageBreak(char *string,
 	                          uint16 index,

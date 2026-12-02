@@ -88,6 +88,14 @@ struct CursorText {
 			checkSize(length);
 	}
 };
+const char *cursorChargeFormat(uint16 charges) {
+	if (charges == 1 || (Native::language() == Native::Language::French && charges == 0))
+		return SINGLE_CHARGE;
+	if (Native::language() == Native::Language::Czech && Native::czechPlural(charges) == 1)
+		return Native::ui("%s, %d charges");
+	return MULTI_CHARGE;
+}
+
 void tangibleCursorText(GameObject &object, int16 count, const CursorText &text) {
 
 	// display charges if item is a chargeable item
@@ -95,15 +103,7 @@ void tangibleCursorText(GameObject &object, int16 count, const CursorText &text)
 		object._data.bParam != Permanent) {
 		uint16 charges = object._data.bParam;
 
-		if (charges == 1 || (Native::language() == Native::Language::French && charges == 0)) {
-			text.format(SINGLE_CHARGE, object.objName(), charges);
-		} else {
-			text.format(Native::language() == Native::Language::Czech &&
-								Native::czechPlural(charges) == 1
-							? Native::ui("%s, %d charges")
-							: MULTI_CHARGE,
-						object.objName(), charges);
-		}
+		text.format(cursorChargeFormat(charges), object.objName(), charges);
 	}
 
 	if (object.proto()->flags & ResourceObjectPrototype::kObjPropMergeable) {
@@ -235,6 +235,27 @@ static void clearRemovedEquipment(Actor *a, ObjectID id) {
 	}
 }
 
+void GameObject::updateWorldImage() {
+	GameWorld *w = world();
+	Sector *sect;
+
+	if (!isMoving()) {
+		if (objObscured(this)) {
+			_data.objectFlags |= kObjectObscured;
+		} else {
+			_data.objectFlags &= ~kObjectObscured;
+		}
+	}
+	int u = _data.location.u >> kSectorShift;
+	int v = _data.location.v >> kSectorShift;
+
+	sect = w->getSector(u, v);
+	if (!sect)
+		warning("GameObject::updateImage: Invalid Sector (%d, %d))", u, v);
+	else if (sect->isActivated())
+		activate();
+}
+
 void GameObject::updateImage(ObjectID oldParentID) {
 	GameObject *parent, *oldParent;
 
@@ -242,7 +263,7 @@ void GameObject::updateImage(ObjectID oldParentID) {
 	oldParent = objectAddress(oldParentID);
 
 	if ((isActor(oldParentID) && isPlayerActor((Actor *)oldParent)) ||
-	    (isObject(oldParentID) && oldParent->isOpen())) {
+		(isObject(oldParentID) && oldParent->isOpen())) {
 		g_vm->_cnm->setUpdate(oldParentID);
 	}
 
@@ -250,25 +271,7 @@ void GameObject::updateImage(ObjectID oldParentID) {
 		clearRemovedEquipment((Actor *)oldParent, thisID());
 
 	if (isWorld(_data.parentID)) {
-		GameWorld *w = world();
-		Sector *sect;
-
-		if (!isMoving()) {
-			if (objObscured(this)) {
-				_data.objectFlags |= kObjectObscured;
-			} else {
-				_data.objectFlags &= ~kObjectObscured;
-			}
-		}
-		int u = _data.location.u >> kSectorShift;
-		int v = _data.location.v >> kSectorShift;
-
-		sect = w->getSector(u, v);
-		if (sect) {
-			if (sect->isActivated())
-				activate();
-		} else
-			warning("GameObject::updateImage: Invalid Sector (%d, %d))", u, v);
+		updateWorldImage();
 	} else {
 		_data.objectFlags &= ~kObjectObscured;
 
@@ -300,6 +303,31 @@ int16 openMindType;
 
 #ifdef hasReadyContainers
 
+static void openMindInventory(GameObject *container, int16 part, bool individual) {
+	ContainerIterator iter(container);
+	GameObject *item;
+	openMindType = part;
+	// Selection schedules hidden windows to reopen after this input handler returns.
+	// Supply the requested category before that deferred show constructs the window.
+	if (!individual) {
+		auto node = g_vm->_cnm->find(container->thisID(), ContainerNode::kMentalType);
+		if (node && !node->getWindow())
+			node->_mindType = part;
+	}
+
+	assert(!individual || container == indivCviewBot->_containerObject);
+
+	//  Get the actor's mind container
+	while (iter.next(&item) != Nothing) {
+		ProtoObj *proto = item->proto();
+
+		if (proto->classType == protoClassIdeaContainer) {
+			item->use(item->IDParent());
+			break;
+		}
+	}
+}
+
 APPFUNC(cmdBrain) {
 	int16 part = clamp(0, ev.mouse.x * 3 / ev.panel->getExtent().width, 2);
 
@@ -318,30 +346,9 @@ APPFUNC(cmdBrain) {
 				return; // Dead brothers cannot be selected.
 		}
 		GameObject *container =
-		    individual ? indivCviewTop->_containerObject : g_vm->_playerList[brother]->getActor();
-		ContainerIterator iter(container);
-		GameObject *item;
+			individual ? indivCviewTop->_containerObject : g_vm->_playerList[brother]->getActor();
 
-		openMindType = part;
-		// Selection schedules hidden windows to reopen after this input handler returns.
-		// Supply the requested category before that deferred show constructs the window.
-		if (!individual) {
-			auto node = g_vm->_cnm->find(container->thisID(), ContainerNode::kMentalType);
-			if (node && !node->getWindow())
-				node->_mindType = part;
-		}
-
-		assert(!individual || container == indivCviewBot->_containerObject);
-
-		//  Get the actor's mind container
-		while (iter.next(&item) != Nothing) {
-			ProtoObj *proto = item->proto();
-
-			if (proto->classType == protoClassIdeaContainer) {
-				item->use(item->IDParent());
-				break;
-			}
-		}
+		openMindInventory(container, part, individual);
 	} else if (ev.eventType == kEventMouseMove) {
 		if (ev.value == GfxCompImage::kLeave) {
 			g_vm->_mouseInfo->setText(nullptr);

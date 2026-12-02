@@ -142,6 +142,18 @@ static bool nearbySiteVisible(const TilePoint &_centerPt, bool offScreenOnly) {
 	return true;
 }
 
+static bool nearbyStepTraversable(TilePoint fromSubPt, int16 mapNum, int16 dir) {
+	for (int16 i = 0; i < kTileSubSize; ++i) {
+		TilePoint toSubPt = fromSubPt + tDirTable[dir];
+		toSubPt.z = tileSlopeHeight(toSubPt, mapNum, 68);
+		int16 deltaZ = toSubPt.z - fromSubPt.z;
+		if (deltaZ > kMaxStepHeight || deltaZ < -(kMaxStepHeight * 2))
+			return false;
+		fromSubPt = toSubPt;
+	}
+	return true;
+}
+
 TilePoint selectNearbySite(ObjectID worldID, const TilePoint &startingCoords, int32 minDist,
                            int32 maxDist,
                            bool offScreenOnly) { // true if we want it off-screen
@@ -236,9 +248,6 @@ TilePoint selectNearbySite(ObjectID worldID, const TilePoint &startingCoords, in
 			uint8 *cell;
 			TilePoint testPt;
 			StandingTileInfo sti;
-			TilePoint fromSubPt, toSubPt;
-			bool traversable = true;
-			int16 i;
 
 			uint16 *moveMask = &sTerrainMasks[dir - 1];
 
@@ -268,26 +277,7 @@ TilePoint selectNearbySite(ObjectID worldID, const TilePoint &startingCoords, in
 
 			//  If it's too high to step, then don't continue
 			//			if (testPt.z - qi.z > kMaxStepHeight) continue;
-			fromSubPt = _centerPt;
-			for (i = 0; i < kTileSubSize; i++) {
-				int16 deltaZ;
-
-				//  Next sub tile
-				toSubPt = fromSubPt + tDirTable[dir];
-				toSubPt.z = tileSlopeHeight(toSubPt, _mapNum, 68);
-
-				deltaZ = toSubPt.z - fromSubPt.z;
-
-				//  If it's too high to step, then don't continue
-				if (deltaZ > kMaxStepHeight || deltaZ < -(kMaxStepHeight * 2)) {
-					traversable = false;
-					break;
-				}
-
-				fromSubPt = toSubPt;
-			}
-
-			if (!traversable)
+			if (!nearbyStepTraversable(_centerPt, _mapNum, dir))
 				continue;
 
 			//  Get info about terrain at new point

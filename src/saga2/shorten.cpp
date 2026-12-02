@@ -83,6 +83,15 @@ struct PredictorBlock {
 	int64 center;
 };
 
+void readLpcCoefficients(RiceReader &reader, std::array<int32, kMaxHistory> &coefficients,
+						 unsigned order) {
+	for (unsigned i = 0; i < order; ++i) {
+		coefficients[i] = reader.signedRice(5);
+		if (coefficients[i] < -65535 || coefficients[i] > 65535)
+			throw std::runtime_error("Invalid Shorten LPC coefficient");
+	}
+}
+
 void decodePredictor(RiceReader &reader, std::vector<int32> &data, const PredictorBlock &block) {
 	const auto [command, version, maxLpc, wrap, blockSize, energy, center] = block;
 	unsigned order = command <= 3 ? command : 0;
@@ -91,11 +100,7 @@ void decodePredictor(RiceReader &reader, std::vector<int32> &data, const Predict
 		order = reader.rice(2);
 		if (order > maxLpc)
 			throw std::runtime_error("Shorten LPC order exceeds history");
-		for (unsigned i = 0; i < order; ++i) {
-			coefficients[i] = reader.signedRice(5);
-			if (coefficients[i] < -65535 || coefficients[i] > 65535)
-				throw std::runtime_error("Invalid Shorten LPC coefficient");
-		}
+		readLpcCoefficients(reader, coefficients, order);
 		for (unsigned i = wrap - order; i < wrap; ++i)
 			data[i] = checkedSample(int64(data[i]) - center);
 	} else if (order) {
@@ -142,6 +147,44 @@ void retainPredictorHistory(std::vector<int32> &data, std::vector<int32> &offset
 			shift == 32 ? 0 : checkedSample(int64(data[wrap + i]) * (int64(1) << shift));
 }
 
+void appendDecodedByte(std::vector<byte> &output, byte value) {
+	if (output.size() == kMaxDecodedBytes)
+		throw std::runtime_error("Shorten output exceeds voice limit");
+	output.push_back(value);
+}
+
+int64 predictorCenter(const std::vector<int32> &offset, const HistoryBlock &block) {
+	if (!block.meanCount)
+		return offset[0];
+	int64 center = block.version < 2 ? 0 : block.meanCount / 2;
+	for (auto value : offset)
+		center += value;
+	center /= block.meanCount;
+	if (block.version >= 2)
+		center >>= block.shift;
+	return center;
+}
+
+struct PcmBlock {
+	unsigned channels, wrap, blockSize;
+	bool wide, unsignedPcm;
+};
+
+void appendPcmBlock(std::vector<byte> &output, const std::array<std::vector<int32>, 2> &buffer,
+					const PcmBlock &block) {
+	const auto [channels, wrap, blockSize, wide, unsignedPcm] = block;
+	const int low = unsignedPcm ? 0 : (wide ? -32768 : -128);
+	const int high = unsignedPcm ? (wide ? 65535 : 255) : (wide ? 32767 : 127);
+	for (unsigned i = 0; i < blockSize; ++i) {
+		for (unsigned c = 0; c < channels; ++c) {
+			const uint16 value = uint16(std::clamp(buffer[c][wrap + i], low, high));
+			appendDecodedByte(output, byte(value));
+			if (wide)
+				appendDecodedByte(output, byte(value >> 8));
+		}
+	}
+}
+
 std::vector<byte> decode(Native::ReadStream& stream, byte& flags) {
     byte header[5];
     if (stream.read(header, sizeof(header)) != sizeof(header) || memcmp(header, "ajkg", 4) != 0 ||
@@ -163,11 +206,6 @@ std::vector<byte> decode(Native::ReadStream& stream, byte& flags) {
         flags |= Audio::FLAG_STEREO;
     unsigned blockSize = 256, maxLpc = 0, meanCount = 0;
     std::vector<byte> output;
-    auto append = [&](byte value) {
-        if (output.size() == kMaxDecodedBytes)
-            throw std::runtime_error("Shorten output exceeds voice limit");
-        output.push_back(value);
-    };
     if (version) {
         blockSize = reader.integer(8, version);
         maxLpc = reader.integer(2, version);
@@ -177,9 +215,9 @@ std::vector<byte> decode(Native::ReadStream& stream, byte& flags) {
             meanCount > kMaxHistory || skip > 1024 * 1024)
             throw std::runtime_error("Invalid Shorten buffer dimensions");
         for (unsigned i = 0; i < skip; ++i)
-            append(byte(reader.integer(7, version)));
-    }
-    const unsigned wrap = std::max(3u, maxLpc);
+			appendDecodedByte(output, byte(reader.integer(7, version)));
+	}
+	const unsigned wrap = std::max(3u, maxLpc);
     const int32 initialOffset = unsignedPcm ? (wide ? 32768 : 128) : 0;
     std::array<std::vector<int32>, 2> buffer, offsets;
     for (unsigned channel = 0; channel < channels; ++channel) {
@@ -214,9 +252,9 @@ std::vector<byte> decode(Native::ReadStream& stream, byte& flags) {
             if (count > kMaxDecodedBytes - output.size())
                 throw std::runtime_error("Invalid Shorten verbatim length");
             while (count--)
-                append(byte(reader.rice(8)));
-            continue;
-        }
+				appendDecodedByte(output, byte(reader.rice(8)));
+			continue;
+		}
         if (command > 8)
             throw std::runtime_error("Unknown Shorten command");
         const uint32 residual = command == 8 ? 0 : reader.rice(3);
@@ -227,29 +265,12 @@ std::vector<byte> decode(Native::ReadStream& stream, byte& flags) {
             throw std::runtime_error("Invalid Shorten residual size");
         auto& data = buffer[channel];
         auto& offset = offsets[channel];
-        int64 center = offset[0];
-        if (meanCount) {
-            center = version < 2 ? 0 : meanCount / 2;
-            for (auto value : offset)
-                center += value;
-            center /= meanCount;
-            if (version >= 2)
-                center >>= shift;
-        }
+		const int64 center = predictorCenter(offset, {meanCount, version, blockSize, wrap, shift});
 		decodePredictor(reader, data, {command, version, maxLpc, wrap, blockSize, energy, center});
 		retainPredictorHistory(data, offset, {meanCount, version, blockSize, wrap, shift});
 		if (++channel == channels) {
-			const int low = unsignedPcm ? 0 : (wide ? -32768 : -128);
-            const int high = unsignedPcm ? (wide ? 65535 : 255) : (wide ? 32767 : 127);
-            for (unsigned i = 0; i < blockSize; ++i) {
-                for (unsigned c = 0; c < channels; ++c) {
-                    const uint16 value = uint16(std::clamp(buffer[c][wrap + i], low, high));
-                    append(byte(value));
-                    if (wide)
-                        append(byte(value >> 8));
-                }
-            }
-            channel = 0;
+			appendPcmBlock(output, buffer, {channels, wrap, blockSize, wide, unsignedPcm});
+			channel = 0;
 		}
 	}
 }

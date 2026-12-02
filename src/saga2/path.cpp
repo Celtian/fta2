@@ -391,6 +391,8 @@ public:
 		uint8 platform;
 		uint32 terrain = 0;
 	};
+	bool sweepMaskCells(const PointMask &mask, const TileRegion &region, const TileRegion &volume,
+						NeighborScan &scan);
 	bool sweepNeighbor(int32 dir, const TilePoint &centerTileCoords, NeighborScan &scan);
 	void visitNeighbor(const QueueItem &qi, int32 dir, const TilePoint &centerTileCoords);
 	bool blockedByObject(const TileRegion &actorVolume, int u, int v);
@@ -984,14 +986,33 @@ static bool stairDirection(const PathTileInfo &pti, int32 dir, uint8 &stairDir,
 	return true;
 }
 
+bool PathRequest::sweepMaskCells(const PointMask &ptMask, const TileRegion &maskReg,
+								 const TileRegion &actorVolume, NeighborScan &scan) {
+	int u, v;
+	uint8 maskU, maskV;
+	int16 aph = _actor->proto()->height;
+	for (u = maskReg.min.u, maskU = 0; u < maskReg.max.u; u++, maskU++) {
+		PathTilePosInfo *arrRow =
+			&_tileArray->_array[(u - _tileArray->_origin.u) * _tileArray->_area.v];
+
+		for (v = maskReg.min.v, maskV = 0; v < maskReg.max.v; v++, maskV++) {
+			if (blockedByObject(actorVolume, u, v))
+				return false;
+
+			scan.terrain |=
+				tileTerrain(&arrRow[v - _tileArray->_origin.v], ptMask.mask[(maskU << 2) | maskV],
+							scan.point.z, scan.point.z + aph);
+		}
+	}
+	return true;
+}
+
 bool PathRequest::sweepNeighbor(int32 dir, const TilePoint &centerTileCoords, NeighborScan &scan) {
 	ProtoObj *proto = _actor->proto();
 	const uint8 pCross = proto->crossSection;
 	DirMask &dMask = (*_dirMasks)[dir];
 	int16 prevZ = _centerPt.z;
 	for (int d = 0; d < 4; d++) {
-		int u, v;
-		uint8 maskU, maskV;
 		PointMask &ptMask = dMask[d];
 		TileRegion maskReg, actorVolume;
 
@@ -1018,21 +1039,9 @@ bool PathRequest::sweepNeighbor(int32 dir, const TilePoint &centerTileCoords, Ne
 		actorVolume.max.v = actorVolume.min.v + pCross * 2;
 		actorVolume.min.z = scan.point.z;
 		actorVolume.max.z = scan.point.z + proto->height;
-		int16 aph = _actor->proto()->height;
 
-		for (u = maskReg.min.u, maskU = 0; u < maskReg.max.u; u++, maskU++) {
-			PathTilePosInfo *arrRow =
-			    &_tileArray->_array[(u - _tileArray->_origin.u) * _tileArray->_area.v];
-
-			for (v = maskReg.min.v, maskV = 0; v < maskReg.max.v; v++, maskV++) {
-				if (blockedByObject(actorVolume, u, v))
-					return false;
-
-				scan.terrain |= tileTerrain(&arrRow[v - _tileArray->_origin.v],
-											ptMask.mask[(maskU << 2) | maskV], scan.point.z,
-											scan.point.z + aph);
-			}
-		}
+		if (!sweepMaskCells(ptMask, maskReg, actorVolume, scan))
+			return false;
 	}
 
 	return true;
@@ -1463,29 +1472,26 @@ void runPathFinder() {
 }
 
 void addPathRequestToQueue(PathRequest *pr) {
-	Actor           *a = pr->_actor;
-	Actor           *centerActor = getCenterActor();
-
-	if (a == centerActor)
+	Actor *a = pr->_actor;
+	Actor *centerActor = getCenterActor();
+	if (a == centerActor) {
 		g_vm->_pathQueue.push_front(pr);
-	else {
-		if (isPlayerActor(a)) {
-			Native::List<PathRequest *>::iterator it;
-
-			for (it = g_vm->_pathQueue.begin(); it != g_vm->_pathQueue.end(); ++it) {
-				Actor       *prActor = (*it)->_actor;
-
-				if (prActor != centerActor || !isPlayerActor(prActor))
-					break;
-			}
-
-			if (it != g_vm->_pathQueue.end())
-				g_vm->_pathQueue.insert(it, pr);
-			else
-				g_vm->_pathQueue.push_back(pr);
-		} else
-			g_vm->_pathQueue.push_back(pr);
+		return;
 	}
+	if (!isPlayerActor(a)) {
+		g_vm->_pathQueue.push_back(pr);
+		return;
+	}
+	auto it = g_vm->_pathQueue.begin();
+	for (; it != g_vm->_pathQueue.end(); ++it) {
+		Actor *prActor = (*it)->_actor;
+		if (prActor != centerActor || !isPlayerActor(prActor))
+			break;
+	}
+	if (it != g_vm->_pathQueue.end())
+		g_vm->_pathQueue.insert(it, pr);
+	else
+		g_vm->_pathQueue.push_back(pr);
 }
 
 void RequestPath(MotionTask *mTask, int16 _smartness) {

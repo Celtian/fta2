@@ -291,6 +291,63 @@ void PathTileRegion::fetchSubMeta(const TilePoint &subMeta) {
 
 inline uint32 makeMask16(int minBit, int maxBit) { return (1 << maxBit) - (1 << minBit); }
 
+static void computePointMask(PointMask *ptMask, const TileRegion &baseMaskArea, int dir,
+							 int ptNum) {
+	int u, v;
+	TileRegion ptMaskArea;
+	uint16 tempMask[16];
+
+	//  Compute the point mask area
+	ptMaskArea.min = baseMaskArea.min + tDirTable2[dir] * (ptNum + 1);
+	ptMaskArea.max = baseMaskArea.max + tDirTable2[dir] * (ptNum + 1);
+
+	ptMask->offset.u = ptMaskArea.min.u >> kTileSubShift;
+	ptMask->offset.v = ptMaskArea.min.v >> kTileSubShift;
+
+	ptMaskArea.max.u -= ptMaskArea.min.u & ~kSubTileMask;
+	ptMaskArea.min.u &= kSubTileMask;
+	ptMaskArea.max.v -= ptMaskArea.min.v & ~kSubTileMask;
+	ptMaskArea.min.v &= kSubTileMask;
+
+	ptMask->size.u = (ptMaskArea.max.u + kTileSubMask) >> kTileSubShift;
+	ptMask->size.v = (ptMaskArea.max.v + kTileSubMask) >> kTileSubShift;
+
+	memset(tempMask, 0, sizeof(tempMask));
+
+	uint16 vMask = makeMask16(ptMaskArea.min.v, ptMaskArea.max.v);
+	for (u = ptMaskArea.min.u; u < ptMaskArea.max.u; u++)
+		tempMask[u] = vMask;
+
+	for (u = 0; u < ptMask->size.u; u++) {
+		uint16 *srcMask = &tempMask[u << 2];
+		uint16 *destMask = &ptMask->mask[u << 2];
+
+		for (v = 0; v < ptMask->size.v; v++) {
+			switch (v) {
+			case 0:
+				destMask[0] = (srcMask[0] & 0x000f) | (srcMask[1] & 0x000f) << 4 |
+							  (srcMask[2] & 0x000f) << 8 | (srcMask[3] & 0x000f) << 12;
+				break;
+
+			case 1:
+				destMask[1] = (srcMask[0] & 0x00f0) >> 4 | (srcMask[1] & 0x00f0) |
+							  (srcMask[2] & 0x00f0) << 4 | (srcMask[3] & 0x00f0) << 8;
+				break;
+
+			case 2:
+
+				destMask[2] = (srcMask[0] & 0x0f00) >> 8 | (srcMask[1] & 0x0f00) >> 4 |
+							  (srcMask[2] & 0x0f00) | (srcMask[3] & 0x0f00) << 4;
+				break;
+
+			case 3:
+				destMask[3] = (srcMask[0] & 0xf000) >> 12 | (srcMask[1] & 0xf000) >> 8 |
+							  (srcMask[2] & 0xf000) >> 4 | (srcMask[3] & 0xf000);
+			}
+		}
+	}
+}
+
 void DirMaskGroup::computeMask(uint8 objSection) {
 	bool diagExpand;
 	int dir;
@@ -341,60 +398,7 @@ void DirMaskGroup::computeMask(uint8 objSection) {
 		}
 
 		for (ptNum = 0; ptNum < 4; ptNum++) {
-			int u, v;
-			TileRegion ptMaskArea;
-			uint16 tempMask[16];
-			PointMask *ptMask = &_dMask[dir]._pathPt[ptNum];
-
-			//  Compute the point mask area
-			ptMaskArea.min = baseMaskArea.min + tDirTable2[dir] * (ptNum + 1);
-			ptMaskArea.max = baseMaskArea.max + tDirTable2[dir] * (ptNum + 1);
-
-			ptMask->offset.u = ptMaskArea.min.u >> kTileSubShift;
-			ptMask->offset.v = ptMaskArea.min.v >> kTileSubShift;
-
-			ptMaskArea.max.u -= ptMaskArea.min.u & ~kSubTileMask;
-			ptMaskArea.min.u &= kSubTileMask;
-			ptMaskArea.max.v -= ptMaskArea.min.v & ~kSubTileMask;
-			ptMaskArea.min.v &= kSubTileMask;
-
-			ptMask->size.u = (ptMaskArea.max.u + kTileSubMask) >> kTileSubShift;
-			ptMask->size.v = (ptMaskArea.max.v + kTileSubMask) >> kTileSubShift;
-
-			memset(tempMask, 0, sizeof(tempMask));
-
-			uint16 vMask = makeMask16(ptMaskArea.min.v, ptMaskArea.max.v);
-			for (u = ptMaskArea.min.u; u < ptMaskArea.max.u; u++)
-				tempMask[u] = vMask;
-
-			for (u = 0; u < ptMask->size.u; u++) {
-				uint16 *srcMask = &tempMask[u << 2];
-				uint16 *destMask = &ptMask->mask[u << 2];
-
-				for (v = 0; v < ptMask->size.v; v++) {
-					switch (v) {
-					case 0:
-						destMask[0] = (srcMask[0] & 0x000f) | (srcMask[1] & 0x000f) << 4 |
-						              (srcMask[2] & 0x000f) << 8 | (srcMask[3] & 0x000f) << 12;
-						break;
-
-					case 1:
-						destMask[1] = (srcMask[0] & 0x00f0) >> 4 | (srcMask[1] & 0x00f0) |
-						              (srcMask[2] & 0x00f0) << 4 | (srcMask[3] & 0x00f0) << 8;
-						break;
-
-					case 2:
-
-						destMask[2] = (srcMask[0] & 0x0f00) >> 8 | (srcMask[1] & 0x0f00) >> 4 |
-						              (srcMask[2] & 0x0f00) | (srcMask[3] & 0x0f00) << 4;
-						break;
-
-					case 3:
-						destMask[3] = (srcMask[0] & 0xf000) >> 12 | (srcMask[1] & 0xf000) >> 8 |
-						              (srcMask[2] & 0xf000) >> 4 | (srcMask[3] & 0xf000);
-					}
-				}
-			}
+			computePointMask(&_dMask[dir]._pathPt[ptNum], baseMaskArea, dir, ptNum);
 		}
 	}
 }

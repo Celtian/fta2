@@ -255,7 +255,17 @@ private:
 	void noteOn(byte midiChannel, byte note, byte velocity);
 	void noteOff(byte midiChannel, byte note);
 
+	struct VoicePriorityPair {
+		uint16 unvoicedPriority;
+		byte unvoicedVoice;
+		uint16 voicedPriority;
+		byte voicedVoice;
+	};
+	VoicePriorityPair findPriorityPair(const uint16 *priorities);
 	void prioritySort();
+	uint16 calculateVoicePriority(byte virtualFmVoice);
+	void allChannelNotesOff(byte midiChannel);
+	void updateChannelVoices(byte midiChannel, uint16 flags);
 
 	void releaseFmVoice(byte virtualFmVoice);
 
@@ -635,63 +645,79 @@ void MidiDriver_Miles_AdLib::noteOff(byte midiChannel, byte note) {
 	}
 }
 
+uint16 MidiDriver_Miles_AdLib::calculateVoicePriority(byte virtualFmVoice) {
+	byte midiChannel;
+	uint16 virtualPriority;
+	midiChannel = _virtualFmVoices[virtualFmVoice].actualMidiChannel;
+	if (_midiChannels[midiChannel].currentVoiceProtection >= 64) {
+		// Voice protection enabled
+		virtualPriority = 0xFFFF;
+	} else {
+		virtualPriority = _virtualFmVoices[virtualFmVoice].currentPriority;
+	}
+	byte currentActiveVoicesCount = _midiChannels[midiChannel].currentActiveVoicesCount;
+	if (virtualPriority >= currentActiveVoicesCount) {
+		virtualPriority -= _midiChannels[midiChannel].currentActiveVoicesCount;
+	} else {
+		virtualPriority = 0; // overflow, should never happen
+	}
+	return virtualPriority;
+}
+
+MidiDriver_Miles_AdLib::VoicePriorityPair
+MidiDriver_Miles_AdLib::findPriorityPair(const uint16 *virtualPriorities) {
+	uint16 unvoicedHighestPriority = 0;
+	byte unvoicedHighestFmVoice = 0;
+	uint16 voicedLowestPriority = 65535;
+	byte voicedLowestFmVoice = 0;
+	byte virtualFmVoice;
+	uint16 virtualPriority;
+	for (virtualFmVoice = 0; virtualFmVoice < _modeVirtualFmVoicesCount; virtualFmVoice++) {
+		if (!_virtualFmVoices[virtualFmVoice].inUse)
+			continue;
+		virtualPriority = virtualPriorities[virtualFmVoice];
+		if (!_virtualFmVoices[virtualFmVoice].isPhysical) {
+			// Equal priorities select the last unvoiced candidate, as in Miles.
+			if (virtualPriority >= unvoicedHighestPriority) {
+				unvoicedHighestPriority = virtualPriority;
+				unvoicedHighestFmVoice = virtualFmVoice;
+			}
+			continue;
+		}
+		if (virtualPriority <= voicedLowestPriority) {
+			voicedLowestPriority = virtualPriority;
+			voicedLowestFmVoice = virtualFmVoice;
+		}
+	}
+	return {unvoicedHighestPriority, unvoicedHighestFmVoice, voicedLowestPriority,
+			voicedLowestFmVoice};
+}
+
 void MidiDriver_Miles_AdLib::prioritySort() {
-	byte   virtualFmVoice = 0;
+	byte virtualFmVoice = 0;
 	uint16 virtualPriority = 0;
 	uint16 virtualPriorities[MILES_ADLIB_VIRTUAL_FMVOICES_COUNT_MAX];
 	uint16 virtualFmVoicesCount = 0;
-	byte   midiChannel = 0;
+	byte midiChannel = 0;
 
 	ARRAYCLEAR(virtualPriorities);
 
-	//warning("prioritysort");
+	// warning("prioritysort");
 
 	// First calculate priorities for all virtual FM voices, that are in use
 	for (virtualFmVoice = 0; virtualFmVoice < _modeVirtualFmVoicesCount; virtualFmVoice++) {
 		if (_virtualFmVoices[virtualFmVoice].inUse) {
 			virtualFmVoicesCount++;
 
-			midiChannel = _virtualFmVoices[virtualFmVoice].actualMidiChannel;
-			if (_midiChannels[midiChannel].currentVoiceProtection >= 64) {
-				// Voice protection enabled
-				virtualPriority = 0xFFFF;
-			} else {
-				virtualPriority = _virtualFmVoices[virtualFmVoice].currentPriority;
-			}
-			byte currentActiveVoicesCount = _midiChannels[midiChannel].currentActiveVoicesCount;
-			if (virtualPriority >= currentActiveVoicesCount) {
-				virtualPriority -= _midiChannels[midiChannel].currentActiveVoicesCount;
-			} else {
-				virtualPriority = 0; // overflow, should never happen
-			}
+			virtualPriority = calculateVoicePriority(virtualFmVoice);
 			virtualPriorities[virtualFmVoice] = virtualPriority;
 		}
 	}
 
 	//
 	while (virtualFmVoicesCount) {
-		uint16 unvoicedHighestPriority = 0;
-		byte   unvoicedHighestFmVoice = 0;
-		uint16 voicedLowestPriority = 65535;
-		byte   voicedLowestFmVoice = 0;
-
-		for (virtualFmVoice = 0; virtualFmVoice < _modeVirtualFmVoicesCount; virtualFmVoice++) {
-			if (!_virtualFmVoices[virtualFmVoice].inUse)
-				continue;
-			virtualPriority = virtualPriorities[virtualFmVoice];
-			if (!_virtualFmVoices[virtualFmVoice].isPhysical) {
-				// Equal priorities select the last unvoiced candidate, as in Miles.
-				if (virtualPriority >= unvoicedHighestPriority) {
-					unvoicedHighestPriority = virtualPriority;
-					unvoicedHighestFmVoice = virtualFmVoice;
-				}
-				continue;
-			}
-			if (virtualPriority <= voicedLowestPriority) {
-				voicedLowestPriority = virtualPriority;
-				voicedLowestFmVoice = virtualFmVoice;
-			}
-		}
+		const auto [unvoicedHighestPriority, unvoicedHighestFmVoice, voicedLowestPriority,
+					voicedLowestFmVoice] = findPriorityPair(virtualPriorities);
 
 		if (unvoicedHighestPriority < voicedLowestPriority)
 			break; // We are done
@@ -1059,6 +1085,27 @@ void MidiDriver_Miles_AdLib::updatePhysicalFmVoice(byte virtualFmVoice, bool key
 	//warning("end of update voice");
 }
 
+void MidiDriver_Miles_AdLib::allChannelNotesOff(byte midiChannel) {
+	for (byte virtualFmVoice = 0; virtualFmVoice < _modeVirtualFmVoicesCount; virtualFmVoice++) {
+		if (!_virtualFmVoices[virtualFmVoice].inUse)
+			continue;
+		if (_virtualFmVoices[virtualFmVoice].actualMidiChannel == midiChannel)
+			noteOff(midiChannel, _virtualFmVoices[virtualFmVoice].currentNote);
+	}
+}
+
+void MidiDriver_Miles_AdLib::updateChannelVoices(byte midiChannel, uint16 registerUpdateFlags) {
+	if (registerUpdateFlags) {
+		for (byte virtualFmVoice = 0; virtualFmVoice < _modeVirtualFmVoicesCount;
+			 virtualFmVoice++) {
+			if (!_virtualFmVoices[virtualFmVoice].inUse)
+				continue;
+			if (_virtualFmVoices[virtualFmVoice].actualMidiChannel == midiChannel)
+				updatePhysicalFmVoice(virtualFmVoice, true, registerUpdateFlags);
+		}
+	}
+}
+
 void MidiDriver_Miles_AdLib::controlChange(byte midiChannel, byte controllerNumber, byte controllerValue) {
 	uint16 registerUpdateFlags = kMilesAdLibUpdateFlags_None;
 
@@ -1128,12 +1175,7 @@ void MidiDriver_Miles_AdLib::controlChange(byte midiChannel, byte controllerNumb
 		break;
 
 	case MIDI_CONTROLLER_ALL_NOTES_OFF:
-		for (byte virtualFmVoice = 0; virtualFmVoice < _modeVirtualFmVoicesCount; virtualFmVoice++) {
-			if (!_virtualFmVoices[virtualFmVoice].inUse)
-				continue;
-			if (_virtualFmVoices[virtualFmVoice].actualMidiChannel == midiChannel)
-				noteOff(midiChannel, _virtualFmVoices[virtualFmVoice].currentNote);
-		}
+		allChannelNotesOff(midiChannel);
 		break;
 
 	default:
@@ -1141,14 +1183,7 @@ void MidiDriver_Miles_AdLib::controlChange(byte midiChannel, byte controllerNumb
 		break;
 	}
 
-	if (registerUpdateFlags) {
-		for (byte virtualFmVoice = 0; virtualFmVoice < _modeVirtualFmVoicesCount; virtualFmVoice++) {
-			if (!_virtualFmVoices[virtualFmVoice].inUse)
-				continue;
-			if (_virtualFmVoices[virtualFmVoice].actualMidiChannel == midiChannel)
-				updatePhysicalFmVoice(virtualFmVoice, true, registerUpdateFlags);
-		}
-	}
+	updateChannelVoices(midiChannel, registerUpdateFlags);
 }
 
 void MidiDriver_Miles_AdLib::programChange(byte midiChannel, byte patchId) {

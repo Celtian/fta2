@@ -498,24 +498,30 @@ bool ActiveRegionObjectIterator::firstSector() {
 
 //------------------------------------------------------------------------
 
+bool ActiveRegionObjectIterator::advanceSectorCoords() {
+	_sectorCoords.v++;
+
+	if (_sectorCoords.v >= _baseSectorCoords.v + _size.v) {
+		_sectorCoords.v = _baseSectorCoords.v;
+		_sectorCoords.u++;
+
+		if (_sectorCoords.u >= _baseSectorCoords.u + _size.u) {
+			if (!nextActiveRegion())
+				return false;
+
+			_sectorCoords.u = _baseSectorCoords.u;
+			_sectorCoords.v = _baseSectorCoords.v;
+		}
+	}
+	return true;
+}
+
 bool ActiveRegionObjectIterator::nextSector() {
 	int16 u, v;
 
 	do {
-		_sectorCoords.v++;
-
-		if (_sectorCoords.v >= _baseSectorCoords.v + _size.v) {
-			_sectorCoords.v = _baseSectorCoords.v;
-			_sectorCoords.u++;
-
-			if (_sectorCoords.u >= _baseSectorCoords.u + _size.u) {
-				if (!nextActiveRegion())
-					return false;
-
-				_sectorCoords.u = _baseSectorCoords.u;
-				_sectorCoords.v = _baseSectorCoords.v;
-			}
-		}
+		if (!advanceSectorCoords())
+			return false;
 
 		u = _sectorCoords.u - _baseSectorCoords.u;
 		v = _sectorCoords.v - _baseSectorCoords.v;
@@ -621,60 +627,6 @@ ObjectID ContainerIterator::next(GameObject **obj) {
 	return id;
 }
 
-#if 0
-/* ======================================================================= *
-   RecursiveContainerIterator member functions
- * ======================================================================= */
-
-//  This class iterates through every object within a container
-
-RecursiveContainerIterator::~RecursiveContainerIterator() {
-	if (subIter != nullptr) delete subIter;
-}
-
-ObjectID RecursiveContainerIterator::first(GameObject **obj) {
-	if (subIter != nullptr) delete subIter;
-
-	id(container->IDChild()),
-
-
-	if (obj != nullptr)
-		*obj = id != Nothing ? GameObject::objectAddress(id) : nullptr;
-
-	return id;
-}
-
-ObjectID RecursiveContainerIterator::next(GameObject **obj) {
-	GameObject  *currentObj;
-
-	if (subIter) {
-		ObjectID    currentID = subIter->next(&currentObj);
-
-		if (currentID != Nothing) {
-			if (obj) *obj = currentObj;
-			return currentID;
-		}
-
-		delete subIter;
-		subIter = nullptr;
-		currentObj = GameObject::objectAddress(id);
-	} else {
-		currentObj = GameObject::objectAddress(id);
-
-		if (currentObj->IDChild()) {
-			subIter = NEW_ITER RecursiveContainerIterator(currentObj);
-			assert(subIter);
-			return subIter->first(obj);
-		}
-	}
-	id = currentObj->IDNext();
-
-	if (obj != nullptr)
-		*obj = id != Nothing ? GameObject::objectAddress(id) : nullptr;
-	return id;
-}
-#endif
-
 /* ======================================================================= *
    RecursiveContainerIterator member functions
  * ======================================================================= */
@@ -692,29 +644,35 @@ ObjectID RecursiveContainerIterator::first(GameObject **obj) {
 	return _id;
 }
 
+static bool nextContainerSibling(GameObject *currentObj, ObjectID root, ObjectID &id) {
+	//  If this object has a sibling, then the next object (id) is the sibling.
+	//  If it has no sibling, then check for parent.
+	while ((id = currentObj->IDNext()) == 0) {
+		//  If this object has a parent, then the get the parent.
+		if ((id = currentObj->IDParent()) != 0) {
+			//  If the parent is the root, then we're done.
+			if (id == Nothing || id == root)
+				return false;
+
+			//  Set the current object to the parent, and then
+			//  Go around the loop once again and get the sibling of the parent.
+
+			//  The loop will keep going up until we either find an object that
+			//  has a sibling, or we hit the original root object.
+			currentObj = GameObject::objectAddress(id);
+		}
+	}
+	return true;
+}
+
 ObjectID RecursiveContainerIterator::next(GameObject **obj) {
 	GameObject *currentObj = GameObject::objectAddress(_id);
 
 	//  If this object has a child, then the next object (id) is the child.
 	//  If it has no child, then check for sibling.
 	if ((_id = currentObj->IDChild()) == 0) {
-		//  If this object has a sibling, then the next object (id) is the sibling.
-		//  If it has no sibling, then check for parent.
-		while ((_id = currentObj->IDNext()) == 0) {
-			//  If this object has a parent, then the get the parent.
-			if ((_id = currentObj->IDParent()) != 0) {
-				//  If the parent is the root, then we're done.
-				if (_id == Nothing || _id == _root)
-					return 0;
-
-				//  Set the current object to the parent, and then
-				//  Go around the loop once again and get the sibling of the parent.
-
-				//  The loop will keep going up until we either find an object that
-				//  has a sibling, or we hit the original root object.
-				currentObj = GameObject::objectAddress(_id);
-			}
-		}
+		if (!nextContainerSibling(currentObj, _root, _id))
+			return 0;
 	}
 
 	if (obj != nullptr)
@@ -779,20 +737,6 @@ bool lineOfSight(GameObject *obj1, GameObject *obj2, uint32 terrainMask) {
 	//  of sight
 	if ((world = obj1->world()) != obj2->world())
 		return false;
-#if 0
-	if (isActor(obj1)) {
-		Actor *a1 = (Actor *) obj1;
-		if (!a1->hasEffect(kActorSeeInvis)) {
-			if (!isActor(obj2) && obj2->isInvisible())
-				return false;
-			else if (isActor(obj2)) {
-				Actor *a2 = (Actor *) obj2;
-				if (a2->hasEffect(kActorInvisible))
-					return false;
-			}
-		}
-	}
-#endif
 
 	uint32 opaqueTerrain = ~terrainMask;
 

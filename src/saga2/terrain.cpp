@@ -337,6 +337,39 @@ uint32 volumeTerrain(
 //  This routine now also returns a bunch of information about the
 //  tile which forms the surface.
 
+static int16 clearStandingSurface(StandingTileInfo *tile, uint8 *platform) {
+	if (tile) {
+		tile->surfaceTile = nullptr;
+		tile->surfaceTAG = nullptr;
+		tile->surfaceHeight = 0;
+	}
+	if (platform)
+		*platform = 0;
+	return 0;
+}
+
+struct SurfaceSample {
+	TilePoint point;
+	int32 terrain;
+	int16 baseHeight;
+};
+static int16 surfaceSupportHeight(TileInfo &ti, SurfaceSample sample, int16 &tileBase) {
+	const auto &[pt, subTileTerrain, baseHeight] = sample;
+	int16 supportHeight;
+	if (subTileTerrain & kTerrainSupportingRaised)
+		// calculate height of raised surface
+		supportHeight = baseHeight + ti.attrs.terrainHeight;
+	else if (subTileTerrain & kTerrainWater) {
+		// calculate depth of water
+		supportHeight = baseHeight - ti.attrs.terrainHeight;
+		tileBase = supportHeight;
+	} else
+		// calculate height of unraised surface
+		supportHeight = baseHeight + ptHeight(TilePoint(pt.u & kTileUVMask, pt.v & kTileUVMask, 0),
+											  ti.attrs.cornerHeight);
+	return supportHeight;
+}
+
 int16 tileSlopeHeight(
     const TilePoint     &pt,
     int16               mapNum,
@@ -368,16 +401,8 @@ int16 tileSlopeHeight(
 	prevMapNum = mapNum;
 	prevCoords.set(metaCoords.u, metaCoords.v, metaCoords.z);
 
-	if (metaPtr == nullptr) {
-		if (stiResult) {
-			stiResult->surfaceTile = nullptr;
-			stiResult->surfaceTAG = nullptr;
-			stiResult->surfaceHeight = 0;
-		}
-		if (platformResult)
-			*platformResult = 0;
-		return 0;
-	}
+	if (metaPtr == nullptr)
+		return clearStandingSurface(stiResult, platformResult);
 	highestTile.surfaceTile = lowestTile.surfaceTile = nullptr;
 	highestSupportHeight = -100;
 	lowestSupportHeight = 0x7FFF;
@@ -407,18 +432,8 @@ int16 tileSlopeHeight(
 		int32 subTileTerrain = ti->attrs.testTerrain(calcSubTileMask(subTile.u, subTile.v));
 		if (subTileTerrain & kTerrainInsubstantial)
 			continue;
-		else if (subTileTerrain & kTerrainSupportingRaised)
-			// calculate height of raised surface
-			supportHeight = sti.surfaceHeight + ti->attrs.terrainHeight;
-		else if (subTileTerrain & kTerrainWater) {
-			// calculate depth of water
-			supportHeight = sti.surfaceHeight - ti->attrs.terrainHeight;
-			tileBase = supportHeight;
-		} else
-			// calculate height of unraised surface
-			supportHeight =
-				sti.surfaceHeight + ptHeight(TilePoint(pt.u & kTileUVMask, pt.v & kTileUVMask, 0),
-											 ti->attrs.cornerHeight);
+		supportHeight =
+			surfaceSupportHeight(*ti, {pt, subTileTerrain, sti.surfaceHeight}, tileBase);
 
 		//  See if the tile is a potential supporting surface
 		if (tileBase < pt.z + objectHeight && supportHeight >= highestSupportHeight &&
@@ -449,13 +464,7 @@ int16 tileSlopeHeight(
 		return lowestSupportHeight;
 	}
 
-	if (stiResult) {
-		stiResult->surfaceTile = nullptr;
-		stiResult->surfaceTAG = nullptr;
-		stiResult->surfaceHeight = 0;
-	}
-	if (platformResult) *platformResult = 0;
-	return 0;
+	return clearStandingSurface(stiResult, platformResult);
 }
 
 //  Old-style version of tileSlopeHeight()
