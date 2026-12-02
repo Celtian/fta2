@@ -1,0 +1,182 @@
+src/saga2/gtext.cpp
+  s_dfa0cbf0c8dc8d::t_472c26950e1463 172-195,207,692-693
+src/saga2/objects.h
+  s_dfa0cbf0c8dc8d::t_49ce6139f6cfd8 267
+  s_dfa0cbf0c8dc8d::t_560c16dc376bd9 1242
+src/saga2/panel.h
+  s_dfa0cbf0c8dc8d::t_49ce6139f6cfd8 520
+  s_dfa0cbf0c8dc8d::t_b0d4b9196f05a1 516,519
+  s_dfa0cbf0c8dc8d::t_53af46c9fcd4f7 521
+src/saga2/speech.h
+  s_dfa0cbf0c8dc8d::t_9f8a9c25007804 119-120
+src/saga2/object_view.cpp
+  s_dfa0cbf0c8dc8d::t_b0d4b9196f05a1 91-98,106
+  s_dfa0cbf0c8dc8d::t_49ce6139f6cfd8 238,257-258,266,274
+  s_dfa0cbf0c8dc8d::t_560c16dc376bd9 253-256
+  s_dfa0cbf0c8dc8d::t_c43ad11b30e06c 306-330,349,351
+  s_dfa0cbf0c8dc8d::t_ab08573932bebb 239-252
+src/saga2/interp.cpp
+  s_dfa0cbf0c8dc8d::t_697b14207db399 599,671-672
+  s_dfa0cbf0c8dc8d::t_b46a8cf20db20c 600
+  s_dfa0cbf0c8dc8d::t_1ac5b873c39afa 621
+  s_dfa0cbf0c8dc8d::t_ace1783a98af40 31,525,585
+src/saga2/gdraw.cpp
+  s_dfa0cbf0c8dc8d::t_49ce6139f6cfd8 484-492,508-515
+src/saga2/path_nearby.cpp
+  s_dfa0cbf0c8dc8d::t_53af46c9fcd4f7 145-156,280
+src/saga2/script_opcodes.cpp
+  s_dfa0cbf0c8dc8d::t_9e3921afc3fa81 1-39,41-42,44-46,49,52,55,60-463,465,469,471-557
+  s_dfa0cbf0c8dc8d::t_d52fa40dfaa3f3 40,43,47-48,50-51,53-54,56-59,464,466-468,470
+src/platform/probe_inventory.cpp
+  s_dfa0cbf0c8dc8d::t_b46a8cf20db20c 33-34,70-177,212,216,236-237,243,253,256,262,269
+  s_dfa0cbf0c8dc8d::t_fb787474e4ec27 2,5,19,35-36,178,217
+  s_dfa0cbf0c8dc8d::t_ae58a205b622b9 20-32,37-69,179-211,213-215,306-307
+src/platform/localization.cpp
+  s_dfa0cbf0c8dc8d::t_006016207d274b 103-110,132
+  s_dfa0cbf0c8dc8d::t_01097a960d5684 183-189,194-197
+src/saga2/motion.h
+  s_dfa0cbf0c8dc8d::t_697b14207db399 351
+src/saga2/intrface.cpp
+  s_dfa0cbf0c8dc8d::t_cf9ead42bfa5a1 929,952
+src/platform/probe_inventory_options.cpp
+  s_dfa0cbf0c8dc8d::t_5eb1e5d4b6daf3 117
+  s_dfa0cbf0c8dc8d::t_fb787474e4ec27 1-61,65-73,75-88,95-116,118-123,125-131,133-136,138
+  s_dfa0cbf0c8dc8d::t_7e460133ae5265 62-64,74,89-94,124,132,137
+src/saga2/weapon_proto.cpp
+  s_dfa0cbf0c8dc8d::t_cf9ead42bfa5a1 1-879
+src/saga2/document.cpp
+  s_dfa0cbf0c8dc8d::t_1ac5b873c39afa 434-457,460-466,468-469,471-472,474-477,479-480,482-486,489-490
+  s_dfa0cbf0c8dc8d::t_697b14207db399 493-499,505-515
+  s_dfa0cbf0c8dc8d::t_f8551d782cb91e 491,502-504,516-517,540
+  s_dfa0cbf0c8dc8d::t_b01329103f4905 492
+src/saga2/effects.cpp
+  s_dfa0cbf0c8dc8d::t_cf9ead42bfa5a1 317
+src/saga2/intrface.h
+  s_dfa0cbf0c8dc8d::t_cf9ead42bfa5a1 61-62
+src/saga2/objects.cpp
+  s_dfa0cbf0c8dc8d::t_b46a8cf20db20c 1242-1245,1247-1250,1255-1257,1259-1261
+src/saga2/path_terrain.cpp
+  s_dfa0cbf0c8dc8d::t_560c16dc376bd9 294-350,401
+tools/localization.py
+  s_dfa0cbf0c8dc8d::t_49ce6139f6cfd8 57,75-93
+  s_dfa0cbf0c8dc8d::t_006016207d274b 109-129,138-139
+  s_dfa0cbf0c8dc8d::t_01097a960d5684 166-174,187,191
+src/saga2/interface_input.cpp
+  s_dfa0cbf0c8dc8d::t_cf9ead42bfa5a1 1-487
+src/saga2/panel_input.cpp
+  s_dfa0cbf0c8dc8d::t_49ce6139f6cfd8 146-153,169
+  s_dfa0cbf0c8dc8d::t_53af46c9fcd4f7 125-145,164
+  s_dfa0cbf0c8dc8d::t_b0d4b9196f05a1 173,176,179-197,228,298-321,344
+  s_dfa0cbf0c8dc8d::t_560c16dc376bd9 174-175
+  s_dfa0cbf0c8dc8d::t_f243fd0224d4e1 177-178
+src/platform/probe.cpp
+  s_dfa0cbf0c8dc8d::t_697b14207db399 300,359,406-415,427
+  s_dfa0cbf0c8dc8d::t_9f8a9c25007804 254,274-276,296-299
+  s_dfa0cbf0c8dc8d::t_f8551d782cb91e 324,332-333,343-344,355-358
+  s_dfa0cbf0c8dc8d::t_1ac5b873c39afa 325-331
+src/saga2/motion_defense.cpp
+  s_dfa0cbf0c8dc8d::t_697b14207db399 119-135,166,286,327
+src/saga2/path.cpp
+  s_dfa0cbf0c8dc8d::t_00f404d7a23ede 1475-1477,1479-1489,1491-1494
+  s_dfa0cbf0c8dc8d::t_9f8a9c25007804 394-395,989-1003,1005-1009,1043-1044
+  s_dfa0cbf0c8dc8d::t_bf759d61176df2 1004
+docs/validation.md
+  s_dfa0cbf0c8dc8d::t_5155d509bc4694 7-50
+src/saga2/speech.cpp
+  s_dfa0cbf0c8dc8d::t_fb787474e4ec27 394-396
+  s_dfa0cbf0c8dc8d::t_9f8a9c25007804 69-73,92,351-374
+  s_dfa0cbf0c8dc8d::t_403e8880282308 375
+src/saga2/sprite.cpp
+  s_dfa0cbf0c8dc8d::t_f366c09a24d45b 201
+  s_dfa0cbf0c8dc8d::t_c43ad11b30e06c 170-200,202-209,220,262,273,286
+src/saga2/shorten.cpp
+  s_dfa0cbf0c8dc8d::t_53af46c9fcd4f7 92-93,150-187,218-220,255-257,268,272
+  s_dfa0cbf0c8dc8d::t_540b84b29fcc4b 86-91,94,103,273
+third_party/README.md
+  s_dfa0cbf0c8dc8d::t_47ed45c53296f7 14-26
+src/saga2/placard.cpp
+  s_dfa0cbf0c8dc8d::t_f8551d782cb91e 1-350
+src/saga2/object_iterators.cpp
+  s_dfa0cbf0c8dc8d::t_560c16dc376bd9 501-502,504-506,508-512,514-517,519-520,522-524
+  s_dfa0cbf0c8dc8d::t_b0d4b9196f05a1 647-655,657-658,660-662,665,674-675
+  s_dfa0cbf0c8dc8d::t_ef1ea7c91c55bd 637,639,642,644
+src/audio/midiparser_xmidi.cpp
+  s_dfa0cbf0c8dc8d::t_01097a960d5684 76-77,159-170,172-176,179-180,243,338-350,485
+  s_dfa0cbf0c8dc8d::t_d47e20a8d09fe2 171,177-178
+src/platform/localization_font.cpp
+  s_dfa0cbf0c8dc8d::t_f366c09a24d45b 1-105,109,112,116,120-139,141,144,155-158,160,162-164,203-210,212-236
+  s_dfa0cbf0c8dc8d::t_40cd18759a7c94 106-108,110-111,113-115,117-119,140,142-143,145-154,159,161,165-202,211
+src/saga2/terrain.cpp
+  s_dfa0cbf0c8dc8d::t_1ac5b873c39afa 340-355,357-372,404-405,435-436,467
+  s_dfa0cbf0c8dc8d::t_9d813cd6c74be5 356
+src/saga2/sagafunc.cpp
+  s_dfa0cbf0c8dc8d::t_cf9ead42bfa5a1 31
+  s_dfa0cbf0c8dc8d::t_3b46065b2161d4 79
+src/audio/miles_adlib.cpp
+  s_dfa0cbf0c8dc8d::t_f8551d782cb91e 258-264,667-689,692-695,719-720
+  s_dfa0cbf0c8dc8d::t_f366c09a24d45b 266-268,648-666,691,712,1088-1108,1178,1186
+  s_dfa0cbf0c8dc8d::t_7344f7025f6c53 690,697,701,705
+src/saga2/tile_render.cpp
+  s_dfa0cbf0c8dc8d::t_560c16dc376bd9 238-250,312
+  s_dfa0cbf0c8dc8d::t_49ce6139f6cfd8 422,427-428,445-446
+  s_dfa0cbf0c8dc8d::t_9f8a9c25007804 423-426,535-574,576-580,600-602
+src/saga2/panel_keyboard.cpp
+  s_dfa0cbf0c8dc8d::t_f8551d782cb91e 1-128
+src/saga2/tilemode.cpp
+  s_dfa0cbf0c8dc8d::t_fb787474e4ec27 502-512,520-521,731-736,738-750,1157-1167,1173
+docs/architecture.md
+  s_dfa0cbf0c8dc8d::t_47ed45c53296f7 84-92
+.github/workflows/release.yml
+  s_b2a60e0dfbede8::t_ad66ef32cc0310 30,56
+research/code-health-6.5-validation.json
+  s_dfa0cbf0c8dc8d::t_5155d509bc4694 782-784
+  s_dfa0cbf0c8dc8d::t_544a1a4cc943ef 1-781,785-791
+src/saga2/script_objects.cpp
+  s_dfa0cbf0c8dc8d::t_cf9ead42bfa5a1 1-54,58,63-431,436-459,461-1159
+  s_dfa0cbf0c8dc8d::t_15b5af83f7eb8c 55-57,59-62,432-435,460
+src/saga2/script_objects.h
+  s_dfa0cbf0c8dc8d::t_cf9ead42bfa5a1 26-96
+  s_dfa0cbf0c8dc8d::t_73fb7f348d6c23 1-25
+.github/workflows/desktop.yml
+  s_b2a60e0dfbede8::t_ad66ef32cc0310 36,67
+src/saga2/document.h
+  s_dfa0cbf0c8dc8d::t_697b14207db399 145-146
+src/saga2/script.h
+  s_dfa0cbf0c8dc8d::t_697b14207db399 266-267
+  s_dfa0cbf0c8dc8d::t_b46a8cf20db20c 265
+  s_dfa0cbf0c8dc8d::t_1ac5b873c39afa 264
+CMakeLists.txt
+  s_dfa0cbf0c8dc8d::t_fb787474e4ec27 37
+  s_dfa0cbf0c8dc8d::t_f366c09a24d45b 34
+src/saga2/spell_effects.cpp
+  s_dfa0cbf0c8dc8d::t_cf9ead42bfa5a1 1-134,136-243
+  s_dfa0cbf0c8dc8d::t_e792e2d3a00231 135
+src/platform/inventory_probe_internal.h
+  s_dfa0cbf0c8dc8d::t_fb787474e4ec27 1-37
+src/saga2/script_internal.h
+  s_dfa0cbf0c8dc8d::t_cfb0b035833cc3 1-41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7f50ce11f5d7fd33a8450dd88e2231a233e0cdbe",
+  "prompts": {},
+  "sessions": {
+    "s_b2a60e0dfbede8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a236eb-54df-7091-b679-bfbca8169f8a",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Celtian <dominik.hladik@seznam.cz>"
+    },
+    "s_dfa0cbf0c8dc8d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a235d2-608d-7692-a834-5e3e638be195",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Celtian <dominik.hladik@seznam.cz>"
+    }
+  }
+}
