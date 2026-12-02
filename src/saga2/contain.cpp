@@ -310,6 +310,41 @@ ObjectID ContainerView::getObject(int16 slotNum) {
 
 //  REM: We need to handle the case of a NULL container here...
 //  Draw the contents of the container.
+void ContainerView::drawEmptySlots(gPort &port, Point16 origin) {
+	const int16 originX = origin.x, originY = origin.y;
+	if (!supportsGridScrolling())
+		return;
+	// Use a clean stamp so quantity text styles cannot leak into placeholders.
+	byte pixels[kIconWidth * kIconHeight]{};
+	gPixelMap stamp;
+	stamp._size = Point16(kIconWidth, kIconHeight);
+	stamp._data = pixels;
+	gPort stampPort;
+	stampPort.setMap(&stamp);
+	stampPort.setFont(&ThinFix8Font);
+	stampPort.setColor(37);
+	stampPort.setOutlineColor(24);
+	stampPort.setStyle(kTextStyleOutline);
+	SAVE_GPORT_STATE(port);
+	port.setMode(kDrawModeMatte);
+	for (int row = _scrollPosition; row < MIN(_totalRows, _scrollPosition + _visibleRows); ++row) {
+		for (int column = 0; column < _visibleCols; ++column) {
+			if (getObject(TilePoint(row, column, 1)))
+				continue;
+			memset(pixels, 0, sizeof(pixels));
+			char number[12];
+			Native::sprintf_s(number, "%d", InventoryUI::slotNumber(row, column, _visibleCols));
+			stampPort.moveTo(
+			    (kIconWidth - TextWidth(&ThinFix8Font, number, -1, kTextStyleOutline)) / 2,
+			    (kIconHeight - ThinFix8Font.height) / 2);
+			stampPort.drawText(number);
+			port.bltPixels(stamp, 0, 0, originX + column * (_iconSpacing.x + kIconWidth),
+			               originY + (row - _scrollPosition) * (_iconSpacing.y + kIconHeight),
+			               kIconWidth, kIconHeight);
+		}
+	}
+}
+
 void ContainerView::drawClipped(
     gPort           &port,
     const Point16   &offset,
@@ -334,35 +369,7 @@ void ContainerView::drawClipped(
 	//  If there's no overlap between extent and clip, then return.
 	if (!_extent.overlap(r)) return;
 
-	if (supportsGridScrolling()) {
-		// Use a clean stamp so quantity text styles cannot leak into placeholders.
-		byte pixels[kIconWidth * kIconHeight]{};
-		gPixelMap stamp;
-		stamp._size = Point16(kIconWidth, kIconHeight);
-		stamp._data = pixels;
-		gPort stampPort;
-		stampPort.setMap(&stamp);
-		stampPort.setFont(&ThinFix8Font);
-		stampPort.setColor(37);
-		stampPort.setOutlineColor(24);
-		stampPort.setStyle(kTextStyleOutline);
-		SAVE_GPORT_STATE(port);
-		port.setMode(kDrawModeMatte);
-		for (int row = _scrollPosition; row < MIN(_totalRows, _scrollPosition + _visibleRows); ++row) {
-			for (int column = 0; column < _visibleCols; ++column) {
-				if (getObject(TilePoint(row, column, 1))) continue;
-				memset(pixels, 0, sizeof(pixels));
-				char number[12];
-				Native::sprintf_s(number, "%d", InventoryUI::slotNumber(row, column, _visibleCols));
-				stampPort.moveTo((kIconWidth - TextWidth(&ThinFix8Font, number, -1, kTextStyleOutline)) / 2,
-				                 (kIconHeight - ThinFix8Font.height) / 2);
-				stampPort.drawText(number);
-				port.bltPixels(stamp, 0, 0, originX + column * (_iconSpacing.x + kIconWidth),
-				               originY + (row - _scrollPosition) * (_iconSpacing.y + kIconHeight),
-				               kIconWidth, kIconHeight);
-			}
-		}
-	}
+	drawEmptySlots(port, Point16(originX, originY));
 
 	//  Iterate through each item within the container.
 	while ((objID = iter.next(&item)) != Nothing) {
@@ -374,51 +381,41 @@ void ContainerView::drawClipped(
 		if (objLoc.z == 0) continue;
 
 		//  Draw object only if visible and in a visible row & col.
-		if (objLoc.u >= _scrollPosition
-		        &&  objLoc.u < _scrollPosition + _visibleRows
-		        &&  objLoc.v < _visibleCols
-		        &&  isVisible(item)) {
-			Sprite      *spr;
-			ProtoObj    *proto = item->proto();
-			Point16     sprPos;
+		if (objLoc.u < _scrollPosition || objLoc.u >= _scrollPosition + _visibleRows)
+			continue;
+		if (objLoc.v >= _visibleCols || !isVisible(item))
+			continue;
+		Sprite *spr;
+		ProtoObj *proto = item->proto();
+		Point16 sprPos;
 
-			y =     originY
-			        + (objLoc.u - _scrollPosition)
-			        * (_iconSpacing.y + kIconHeight);
-			x =     originX
-			        +       objLoc.v
-			        * (_iconSpacing.x + kIconWidth);
+		y = originY + (objLoc.u - _scrollPosition) * (_iconSpacing.y + kIconHeight);
+		x = originX + objLoc.v * (_iconSpacing.x + kIconWidth);
 
-			//  Get the address of the sprite.
-			spr = proto->getSprite(item, ProtoObj::kObjInContainerView).sp;
+		//  Get the address of the sprite.
+		spr = proto->getSprite(item, ProtoObj::kObjInContainerView).sp;
 
-			sprPos.x = x + ((kIconWidth - spr->size.x) >> 1)
-			           - spr->offset.x;
-			sprPos.y = y + ((kIconHeight - spr->size.y) >> 1)
-			           - spr->offset.y;
+		sprPos.x = x + ((kIconWidth - spr->size.x) >> 1) - spr->offset.x;
+		sprPos.y = y + ((kIconHeight - spr->size.y) >> 1) - spr->offset.y;
 
-			//  Build the color table.
-			item->getColorTranslation(objColors);
-			//  Draw the sprite into the port
+		//  Build the color table.
+		item->getColorTranslation(objColors);
+		//  Draw the sprite into the port
 
-			DrawColorMappedSprite(
-			    port,
-			    sprPos,
-			    spr,
-			    objColors);
+		DrawColorMappedSprite(port, sprPos, spr, objColors);
 
-			// check to see if selecting amount for this objec
-			if (g_vm->_cnm->_objToGet == item) {
-				Point16 selectorPos = Point16(x + ((kIconWidth - kSelectorX) >> 1),
-				                              y + ((kIconHeight - kSelectorY) >> 1));
+		// check to see if selecting amount for this objec
+		if (g_vm->_cnm->_objToGet == item) {
+			Point16 selectorPos = Point16(x + ((kIconWidth - kSelectorX) >> 1),
+			                              y + ((kIconHeight - kSelectorY) >> 1));
 
-				// draw the selector thingy
-				drawSelector(port, selectorPos);
+			// draw the selector thingy
+			drawSelector(port, selectorPos);
 
-				// set the position of the inc center
-				g_vm->_cnm->_amountIndY = y - (kSelectorY >> 1) - 12;
-			} else drawQuantity(port, item, objProto, x, y);
-		}
+			// set the position of the inc center
+			g_vm->_cnm->_amountIndY = y - (kSelectorY >> 1) - 12;
+		} else
+			drawQuantity(port, item, objProto, x, y);
 	}
 }
 
@@ -679,14 +676,42 @@ void ContainerView::pointerMove(gPanelMessage &msg) {
 	}
 }
 
+void ContainerView::dispatchHeldObject(gPanelMessage &msg, GameObject *mouseObject,
+                                       GameObject *slotObject) {
+	const auto mouseSet = mouseObject->containmentSet();
+	if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntDrop) {
+		if (mouseSet & ProtoObj::kIsTangible) {
+			dropPhysical(msg, mouseObject, slotObject, g_vm->_mouseInfo->getMoveCount());
+		}
+
+		//  intangibles are used by dropping them
+		else if ((mouseSet & ProtoObj::kIsConcept) || (mouseSet & ProtoObj::kIsPsych) ||
+		         (mouseSet & ProtoObj::kIsSpell) || (mouseSet & ProtoObj::kIsSkill)) {
+			useConcept(msg, mouseObject, slotObject);
+		} else {
+			// !!!! bad state, reset cursor
+			g_vm->_mouseInfo->replaceObject();
+		}
+	} else if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntUse) {
+		if (mouseSet & ProtoObj::kIsTangible) {
+			usePhysical(msg, mouseObject, slotObject);
+		} else if ((mouseSet & ProtoObj::kIsSpell) || (mouseSet & ProtoObj::kIsSkill)) {
+			g_vm->_mouseInfo->replaceObject();
+		} else {
+			useConcept(msg, mouseObject, slotObject);
+		}
+	} else {
+		// !!!! bad state, reset cursor
+		g_vm->_mouseInfo->replaceObject();
+	}
+}
+
 bool ContainerView::pointerHit(gPanelMessage &msg) {
 	GameObject  *mouseObject;
 	GameObject  *slotObject;
-	uint16       mouseSet;
 
 	slotObject  = pickObject(msg._pickPos);
 	mouseObject = g_vm->_mouseInfo->getObject();
-	mouseSet    = mouseObject ? mouseObject->containmentSet() : 0;
 
 	if (!g_vm->_mouseInfo->getDoable()) return false;
 	const bool reorderCandidate = _node.getType() == ContainerNode::kMentalType &&
@@ -701,34 +726,7 @@ bool ContainerView::pointerHit(gPanelMessage &msg) {
 		if (mouseObject != nullptr) {
 			g_vm->_cnm->_alreadyDone = true;    // if object then no doubleClick
 
-			if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntDrop) {
-				if (mouseSet & ProtoObj::kIsTangible) {
-					dropPhysical(msg, mouseObject, slotObject, g_vm->_mouseInfo->getMoveCount());
-				}
-
-				//  intangibles are used by dropping them
-				else if ((mouseSet & ProtoObj::kIsConcept) ||
-				         (mouseSet & ProtoObj::kIsPsych) ||
-				         (mouseSet & ProtoObj::kIsSpell) ||
-				         (mouseSet & ProtoObj::kIsSkill)) {
-					useConcept(msg, mouseObject, slotObject);
-				} else {
-					// !!!! bad state, reset cursor
-					g_vm->_mouseInfo->replaceObject();
-				}
-			} else if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntUse) {
-				if (mouseSet & ProtoObj::kIsTangible) {
-					usePhysical(msg, mouseObject, slotObject);
-				} else if ((mouseSet & ProtoObj::kIsSpell) ||
-				           (mouseSet & ProtoObj::kIsSkill)) {
-					g_vm->_mouseInfo->replaceObject();
-				} else {
-					useConcept(msg, mouseObject, slotObject);
-				}
-			} else {
-				// !!!! bad state, reset cursor
-				g_vm->_mouseInfo->replaceObject();
-			}
+			dispatchHeldObject(msg, mouseObject, slotObject);
 		} else {
 			// default to doubleClick active
 			g_vm->_cnm->_alreadyDone = false;
@@ -879,6 +877,44 @@ void ContainerView::dblClickOn(
 	}
 }
 
+// Validate the picked quantity independently from slot geometry.
+static bool isWholeSwapSource(GameObject *source, int16 count) {
+	return source->isMergeable() ? count == source->getExtra() : count == 1;
+}
+
+static bool isSwapTarget(GameObject *source, GameObject *target) {
+	if (target->containmentSet() & ProtoObj::kIsContainer)
+		return false;
+	return GameObject::canStackOrMerge(source, target) == kCannotStackOrMerge;
+}
+
+struct PhysicalSwap {
+	GameObject *source, *target;
+	TilePoint from, to;
+};
+
+// Collect the complete destination stack before changing either slot.
+static bool collectSwapStack(GameObject *container, const PhysicalSwap &swap,
+                             Native::Array<GameObject *> &destination) {
+	ContainerIterator children(container);
+	GameObject *item;
+	while (children.next(&item) != Nothing) {
+		if (item == swap.source || (item->containmentSet() & ProtoObj::kIsEnchantment))
+			continue;
+		const auto slot = item->getLocation();
+		if (slot.u == swap.from.u && slot.v == swap.from.v)
+			return false;
+		if (slot.u != swap.to.u || slot.v != swap.to.v)
+			continue;
+		if (item->proto() != swap.target->proto())
+			return false;
+		if (item != swap.target && slot.z != 0)
+			return false;
+		destination.push_back(item);
+	}
+	return !destination.empty() && swap.target->getLocation().z == int(destination.size());
+}
+
 // Reordering is local to one physical container; normal drop actions retain priority.
 bool ContainerView::trySwapPhysical(Point16 position, GameObject *source, GameObject *target, int16 count) {
 	if (_node.getType() != ContainerNode::kPhysicalType ||
@@ -889,27 +925,15 @@ bool ContainerView::trySwapPhysical(Point16 position, GameObject *source, GameOb
 	if (from.u < 0 || from.u >= _totalRows || from.v < 0 || from.v >= _visibleCols)
 		return false;
 	if (from.u == to.u && from.v == to.v) return true;
-	if (!target || target == source || target->parent() != _containerObject ||
-	    source->isMoving() || target->isMoving() ||
-	    getObject(to) != target ||
-	    (target->containmentSet() & ProtoObj::kIsContainer) ||
-	    GameObject::canStackOrMerge(source, target) != kCannotStackOrMerge ||
-	    (source->isMergeable() ? count != source->getExtra() : count != 1)) return false;
+	if (!target || target == source || target->parent() != _containerObject || source->isMoving() ||
+	    target->isMoving() || getObject(to) != target || !isSwapTarget(source, target) ||
+	    !isWholeSwapSource(source, count))
+		return false;
 
 	// A picked item may leave a stack behind. Never overwrite that source slot.
 	Native::Array<GameObject *> destination;
-	ContainerIterator children(_containerObject);
-	GameObject *item;
-	while (children.next(&item) != Nothing) {
-		if (item == source || (item->containmentSet() & ProtoObj::kIsEnchantment)) continue;
-		const auto slot = item->getLocation();
-		if (slot.u == from.u && slot.v == from.v) return false;
-		if (slot.u == to.u && slot.v == to.v) {
-			if (item->proto() != target->proto() || (item != target && slot.z != 0)) return false;
-			destination.push_back(item);
-		}
-	}
-	if (destination.empty() || target->getLocation().z != int(destination.size())) return false;
+	if (!collectSwapStack(_containerObject, {source, target, from, to}, destination))
+		return false;
 	for (auto member : destination) {
 		auto slot = member->getLocation();
 		slot.u = from.u;
@@ -1215,55 +1239,49 @@ void ReadyContainerView::drawClipped(
 		if (objLoc.z == 0) continue;
 
 		//  Draw object only if visible and in a visible row & col.
-		if (objLoc.u >= _scrollPosition &&
-		        objLoc.u < _scrollPosition + _visibleRows &&
-		        objLoc.v < _visibleCols &&
-		        isVisible(item)) {
-			Sprite      *spr;
-			ProtoObj    *proto = item->proto();
-			Point16     sprPos;
+		if (objLoc.u < _scrollPosition || objLoc.u >= _scrollPosition + _visibleRows)
+			continue;
+		if (objLoc.v >= _visibleCols || !isVisible(item))
+			continue;
+		Sprite *spr;
+		ProtoObj *proto = item->proto();
+		Point16 sprPos;
 
-			y = originY + (objLoc.u - _scrollPosition) * (_iconSpacing.y + kIconHeight);
-			x = originX + objLoc.v * (_iconSpacing.x + kIconWidth);
+		y = originY + (objLoc.u - _scrollPosition) * (_iconSpacing.y + kIconHeight);
+		x = originX + objLoc.v * (_iconSpacing.x + kIconWidth);
 
-			//  Get the address of the sprite.
-			spr = proto->getSprite(item, ProtoObj::kObjInContainerView).sp;
+		//  Get the address of the sprite.
+		spr = proto->getSprite(item, ProtoObj::kObjInContainerView).sp;
 
-			sprPos.x = x + ((kIconWidth - spr->size.x) >> 1)
-			           - spr->offset.x;
-			sprPos.y = y + ((kIconHeight - spr->size.y) >> 1)
-			           - spr->offset.y;
+		sprPos.x = x + ((kIconWidth - spr->size.x) >> 1) - spr->offset.x;
+		sprPos.y = y + ((kIconHeight - spr->size.y) >> 1) - spr->offset.y;
 
-			if (isGhosted()) return;
+		if (isGhosted())
+			return;
 
-			//  Draw the "in use" indicator.
-			if (_backImages && proto->isObjectBeingUsed(item)) {
-				drawCompressedImage(port,
-				                    Point16(x - 4, y - 4), _backImages[3]);
-			}
-
-			//  Build the color table.
-			item->getColorTranslation(objColors);
-
-			//  Draw the sprite into the port
-			DrawColorMappedSprite(
-			    port,
-			    sprPos,
-			    spr,
-			    objColors);
-
-			// check to see if selecting amount for this objec
-			if (g_vm->_cnm->_objToGet == item) {
-				Point16 selectorPos = Point16(x + ((kIconWidth - kSelectorX) >> 1),
-				                              y + ((kIconHeight - kSelectorY) >> 1));
-
-				// draw the selector thingy
-				drawSelector(port, selectorPos);
-
-				// set the position of the inc center
-				g_vm->_cnm->_amountIndY = y - (kSelectorY >> 1) + 28;   // extent.y;
-			} else drawQuantity(port, item, objProto, x, y);
+		//  Draw the "in use" indicator.
+		if (_backImages && proto->isObjectBeingUsed(item)) {
+			drawCompressedImage(port, Point16(x - 4, y - 4), _backImages[3]);
 		}
+
+		//  Build the color table.
+		item->getColorTranslation(objColors);
+
+		//  Draw the sprite into the port
+		DrawColorMappedSprite(port, sprPos, spr, objColors);
+
+		// check to see if selecting amount for this objec
+		if (g_vm->_cnm->_objToGet == item) {
+			Point16 selectorPos = Point16(x + ((kIconWidth - kSelectorX) >> 1),
+			                              y + ((kIconHeight - kSelectorY) >> 1));
+
+			// draw the selector thingy
+			drawSelector(port, selectorPos);
+
+			// set the position of the inc center
+			g_vm->_cnm->_amountIndY = y - (kSelectorY >> 1) + 28; // extent.y;
+		} else
+			drawQuantity(port, item, objProto, x, y);
 	}
 }
 

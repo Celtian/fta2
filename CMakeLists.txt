@@ -32,7 +32,15 @@ add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/generated/localization-da
  DEPENDS ${FTA2_LOCALIZATION_CATALOGS} tools/localization.py VERBATIM)
 add_library(fta2-engine STATIC ${SAGA2_SOURCES} src/platform/runtime.cpp src/platform/resources.cpp src/platform/probe.cpp src/platform/saves.cpp src/platform/startup.cpp src/audio/midiparser.cpp src/audio/midiparser_xmidi.cpp src/audio/miles_adlib.cpp src/audio/nuked.cpp)
 target_sources(fta2-engine PRIVATE src/platform/widescreen_probe.cpp src/platform/diagnostics.cpp src/platform/localization.cpp "${CMAKE_CURRENT_BINARY_DIR}/generated/localization-data.inc")
-target_sources(fta2-engine PRIVATE src/platform/localization_probe.cpp)
+target_sources(fta2-engine PRIVATE src/platform/localization_probe.cpp
+ src/platform/probe_spell_order.cpp src/platform/probe_mental_scroll.cpp
+ src/platform/probe_mental_owners.cpp src/platform/probe_inventory.cpp
+ src/platform/probe_physical_order.cpp src/platform/probe_carried_storage.cpp
+ src/platform/probe_container_owners.cpp
+ src/platform/probe_sidebar.cpp
+ src/platform/probe_controls.cpp src/platform/probe_options.cpp
+ src/platform/probe_documents.cpp src/platform/probe_speech.cpp
+ src/platform/probe_container_escape.cpp src/platform/probe_map_shortcut.cpp)
 target_sources(fta2-engine PRIVATE src/platform/screenshots.cpp)
 target_include_directories(fta2-engine PUBLIC src)
 target_link_libraries(fta2-engine PUBLIC SDL3::SDL3)

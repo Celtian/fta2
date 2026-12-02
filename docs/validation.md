@@ -4,6 +4,36 @@ The result is a standalone C++20 engine using SDL 3.4.18. It was built and run o
 
 The reference is a separate SAGA2 build at revision `1a3e816afd5ddc41cc2a5c51a5da292e6d61758c`, modified only by the supplied reference patches. Successful startup with DOS resources was verified before separating the engine. The missing `FTA2WIN.EXE` dependency was resolved by extracting the actual DOS resources.
 
+## Code Health refactoring (2026-12-01)
+
+Results are recorded in [`research/code-health-refactoring.json`](../research/code-health-refactoring.json).
+All ten files initially below Code Health 3.0 now exceed that threshold. All
+extracted implementation files were measured too; the lowest measured score is
+3.11. The changes separate responsibilities and simplify selected control flow
+and mappings, without rule suppressions or dependency upgrades. Scores are
+file-level measurements; existing class APIs and some complex legacy methods
+remain.
+
+Linux Release and ASan/LSan builds pass, with 12/12 public tests in each build.
+Release and sanitizer builds each pass both classic processes and both widescreen
+processes. Leak detection remains enabled; sanitizer execution uses the host
+because sandbox thread-inspection restrictions prevent LeakSanitizer from
+completing. Eight original villager-death cases also pass in Release.
+
+A separately built baseline at commit `bd04c451f6d149ec3973b5e68195b0d2400c6c45`
+matches all 1,498 integration images, 90 metadata files and 2,414 chunks across 78
+saves, including native metadata. The rebuilt pinned reference matches both
+Release and both sanitizer classic processes: two images, four simulation
+checkpoints and all 30 original chunks in each of two saves per process, allowing
+only the existing About icon difference. Synthetic comparisons against the
+baseline match 262,144 enchantment cases, 262,144 equipment cases, 1,892,352 tile
+hit tests and 1.2 million four-channel OPL3 frames across both stereo-extension
+configurations.
+
+All 54 original installation files remain unchanged. Windows/MSVC and macOS
+builds/runtimes, manual hardware input and a full playthrough were not rerun for
+this refactoring. Development-alpha status is retained.
+
 ## Ordinary pushes after version preparation (2026-10-11)
 
 Version preparation now enables repository-local `push.followTags=true` after

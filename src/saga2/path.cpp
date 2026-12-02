@@ -31,6 +31,8 @@
 #include "saga2/cmisc.h"
 #include "saga2/priqueue.h"
 
+#include "saga2/path_terrain.h"
+
 namespace Saga2 {
 
 //  Defines to turn on visual debugging aids for path finder.
@@ -63,9 +65,6 @@ extern WorldMapData         *mapList;
    Types
  * ===================================================================== */
 
-const int           searchCenter = 13,      // origin point of array
-                    searchDiameter = searchCenter * 2;
-
 const int           straightBaseCost    = 4,
                     diagBaseCost        = 6,
                     straightEasyCost    = straightBaseCost + 2,
@@ -75,373 +74,18 @@ const int           straightBaseCost    = 4,
                     diagNormalCost      = diagBaseCost + 6,
                     diagHardCost        = diagBaseCost + 12;
 
-const int           subMetaSize         = 4,
-                    subMetaShift        = 2,
-                    subMetaMask         = subMetaSize - 1;
+StaticTilePoint tDirTable[8] = {{4, 4, 0},   {0, 4, 0},  {-4, 4, 0}, {-4, 0, 0},
+                                {-4, -4, 0}, {0, -4, 0}, {4, -4, 0}, {4, 0, 0}};
 
+StaticTilePoint tDirTable2[8] = {{1, 1, 0},   {0, 1, 0},  {-1, 1, 0}, {-1, 0, 0},
+                                 {-1, -1, 0}, {0, -1, 0}, {1, -1, 0}, {1, 0, 0}};
 
-
-static StaticTilePoint tDirTable[8] = {
-	{ 4,  4, 0},
-	{ 0,  4, 0},
-	{-4,  4, 0},
-	{-4,  0, 0},
-	{-4, -4, 0},
-	{ 0, -4, 0},
-	{ 4, -4, 0},
-	{ 4,  0, 0}
-};
-
-static StaticTilePoint tDirTable2[8] = {
-	{ 1,  1, 0},
-	{ 0,  1, 0},
-	{-1,  1, 0},
-	{-1,  0, 0},
-	{-1, -1, 0},
-	{ 0, -1, 0},
-	{ 1, -1, 0},
-	{ 1,  0, 0}
-};
-
-static StaticTilePoint tDirTable3[8] = {
-	{ 16,  16, 0},
-	{  0,  16, 0},
-	{-16,  16, 0},
-	{-16,   0, 0},
-	{-16, -16, 0},
-	{  0, -16, 0},
-	{ 16, -16, 0},
-	{ 16,   0, 0}
-};
-
-
+StaticTilePoint tDirTable3[8] = {{16, 16, 0},   {0, 16, 0},  {-16, 16, 0}, {-16, 0, 0},
+                                 {-16, -16, 0}, {0, -16, 0}, {16, -16, 0}, {16, 0, 0}};
 
 /* ===================================================================== *
    The PathTileRegion class
  * ===================================================================== */
-
-struct PathTileInfo {
-	TileInfo    *surfaceTile;
-	int16       surfaceHeight;
-
-	PathTileInfo() : surfaceTile(nullptr), surfaceHeight(0) {}
-};
-
-typedef PathTileInfo        PathTilePosInfo[kMaxPlatforms];
-
-typedef PathTilePosInfo     PathTilePosArray[searchDiameter + 4][searchDiameter + 4];
-
-typedef uint8 PathSubMetaFlags[((((searchDiameter + subMetaMask + 4)
-				 * (searchDiameter + subMetaMask + 4))
-					>>  subMetaShift) + 7) >> 3];
-
-
-//  This class manages an array containing terrain information, which
-//  will be loaded on the fly as the path finder needs it.
-class PathTileRegion {
-
-	friend class PathRequest;
-
-	int16           _mapNum;         //  The map number of the terrain data
-
-	TilePoint       _origin,         //  The base tile coords of the array
-	                _area,           //  The size of the array in tiles
-	                _subMetaArea;    //  The number of submetatiles overlaying
-	//  the array area
-	PathTilePosInfo *_array;         //  The pointer to the array
-	uint8           *_subMetaFlags;  //  A bit array indicating which
-	//  submetatiles have been loaded
-
-	void fetchSubMeta(const TilePoint &subMeta);
-
-public:
-
-	PathTileRegion() {
-		_mapNum = 0;
-		_array = nullptr;
-		_subMetaFlags = nullptr;
-	}
-
-	void init(
-	    int16           map,
-	    const TilePoint &org,
-	    const TilePoint &a,
-	    PathTilePosInfo *arr,
-	    uint8           *flagArray);
-
-	void fetchTileSection(const TilePoint &org, const TilePoint &a);
-	PathTilePosInfo *tilePos(const TilePoint &pos) {
-		assert(pos.u >= _origin.u && (pos.u - _origin.u) < _area.u);
-		assert(pos.v >= _origin.v && (pos.v - _origin.v) < _area.v);
-		return &_array[(pos.u - _origin.u) * _area.v + pos.v - _origin.v];
-	}
-};
-
-
-//  Initialize the path tile region
-void PathTileRegion::init(
-    int16           map,
-    const TilePoint &org,
-    const TilePoint &a,
-    PathTilePosInfo *arr,
-    uint8           *flagArray) {
-	_mapNum = map;
-	_origin = org;
-	_area = a;
-	_array = arr;
-	_subMetaFlags = flagArray;
-
-	_origin.z = _area.z = _subMetaArea.z = 0;
-	_subMetaArea.u = (_area.u + (_origin.u & subMetaMask) + subMetaMask)
-	                >> subMetaShift;
-	_subMetaArea.v = (_area.v + (_origin.v & subMetaMask) + subMetaMask)
-	                >> subMetaShift;
-
-	//  clear all of the submetatile flags
-	memset(_subMetaFlags, 0, (_subMetaArea.u * _subMetaArea.v + 7) >> 3);
-
-	//  nullptr the tile pointers in the array
-	int16           _arraySize = _area.u * _area.v;
-	PathTilePosInfo *tiPtr = _array;
-	for (; _arraySize > 0; _arraySize--, tiPtr++) {
-		PathTilePosInfo &ptpi = *tiPtr;
-		for (int i = 0; i < kMaxPlatforms; i++)
-			ptpi[i].surfaceTile = nullptr;
-	}
-}
-
-
-//  This function will load the submetatiles which overlay a specified
-//  region into the array, if those submetatiles have not already been
-//  loaded.
-void PathTileRegion::fetchTileSection(const TilePoint &org,
-                                      const TilePoint &a) {
-	int16       flagIndex;
-	int       u, v;
-	TilePoint   secSubMetaOrigin,
-	            secSubMetaArea,
-	            relSubMeta;
-
-#if VISUAL4
-	TilePoint   pt1, pt2;
-	pt1 = pt2 = org << kTileUVShift;
-	pt1.z = pt2.z = 0;
-	pt2.u += (a.u << kTileUVShift);
-	TPLine(pt1, pt2);
-	pt1.u = pt2.u;
-	pt1.v += (a.v << kTileUVShift);
-	TPLine(pt1, pt2);
-	pt2.v = pt1.v;
-	pt2.u -= (a.u << kTileUVShift);
-	TPLine(pt1, pt2);
-	pt1.u = pt2.u;
-	pt1.v -= (a.v << kTileUVShift);
-	TPLine(pt1, pt2);
-#endif
-
-	//  Determine the origin and area of the specified tile section
-	//  in submetatile coordinates
-	secSubMetaOrigin.u = (org.u >> subMetaShift);
-	secSubMetaOrigin.v = (org.v >> subMetaShift);
-	secSubMetaArea.u = (a.u + (org.u & subMetaMask) + subMetaMask)
-	                   >> subMetaShift;
-	secSubMetaArea.v = (a.v + (org.v & subMetaMask) + subMetaMask)
-	                   >> subMetaShift;
-
-	for (u = 0; u < secSubMetaArea.u; u++) {
-		relSubMeta.u = secSubMetaOrigin.u - (_origin.u >> subMetaShift) + u;
-		relSubMeta.v = secSubMetaOrigin.v - (_origin.v >> subMetaShift);
-		flagIndex = relSubMeta.u * _subMetaArea.v + relSubMeta.v;
-
-		for (v = 0; v < secSubMetaArea.v; v++, flagIndex++) {
-			//  Check the submetatile flag in the bit array
-			if (!(_subMetaFlags[flagIndex >> 3] & (1 << (flagIndex & 7)))) {
-				//  Load the submetatile and set its flag
-				fetchSubMeta(TilePoint(secSubMetaOrigin.u + u,
-				                       secSubMetaOrigin.v + v,
-				                       0));
-				_subMetaFlags[flagIndex >> 3] |= 1 << (flagIndex & 7);
-			}
-		}
-	}
-}
-
-
-//  This function will load a submeta tile in the array
-void PathTileRegion::fetchSubMeta(const TilePoint &subMeta) {
-	WorldMapData    *map = &mapList[_mapNum];
-
-	TilePoint       mCoords;
-	MetaTile        *mt;
-
-	mCoords.u = subMeta.u >> 1;
-	mCoords.v = subMeta.v >> 1;
-	mCoords.z = 0;
-	mt = map->lookupMeta(mCoords);
-
-#if VISUAL5
-	TilePoint   pt1, pt2;
-	pt1 = pt2 = subMeta << (subMetaShift + kTileUVShift);
-	pt1.z = pt2.z = 0;
-	pt2.u += (subMetaSize << kTileUVShift);
-	TPLine(pt1, pt2);
-	pt1.u = pt2.u;
-	pt1.v += (subMetaSize << kTileUVShift);
-	TPLine(pt1, pt2);
-	pt2.v = pt1.v;
-	pt2.u -= (subMetaSize << kTileUVShift);
-	TPLine(pt1, pt2);
-	pt1.u = pt2.u;
-	pt1.v -= (subMetaSize << kTileUVShift);
-	TPLine(pt1, pt2);
-#endif
-
-	if (mt) {
-		TileRegion  tileReg;
-		TilePoint   offset;
-
-		tileReg.min.u = (subMeta.u << subMetaShift) - _origin.u;
-		offset.u =  tileReg.min.u + subMetaSize < _area.u
-		            ?   subMetaSize
-		            :   _area.u - tileReg.min.u;
-		tileReg.min.v = (subMeta.v << subMetaShift) - _origin.v;
-		offset.v =  tileReg.min.v + subMetaSize < _area.v
-		            ?   subMetaSize
-		            :   _area.v - tileReg.min.v;
-
-		if (tileReg.min.u < 0) {
-			offset.u += tileReg.min.u;
-			tileReg.min.u = 0;
-		}
-		if (tileReg.min.v < 0) {
-			offset.v += tileReg.min.v;
-			tileReg.min.v = 0;
-		}
-
-		//  Compute tile region relative to metatile
-		tileReg.min.u = (tileReg.min.u + _origin.u) & kPlatMask;
-		tileReg.max.u = tileReg.min.u + offset.u;
-		tileReg.min.v = (tileReg.min.v + _origin.v) & kPlatMask;
-		tileReg.max.v = tileReg.min.v + offset.v;
-
-		assert(tileReg.max.u <= kPlatformWidth);
-		assert(tileReg.max.v <= kPlatformWidth);
-
-		//  Compute the offset of base tile in metatile to origin
-		offset.u = ((subMeta.u >> 1) << kPlatShift) - _origin.u;
-		offset.v = ((subMeta.v >> 1) << kPlatShift) - _origin.v;
-
-		for (int i = 0; i < kMaxPlatforms; i++) {
-			uint16      tpFlags = 0;
-			Platform    *p;
-			int       u, v;
-			TileRef     *tr;
-			int16       height;
-
-			if ((p = mt->fetchPlatform(_mapNum, i)) == nullptr)
-				continue;
-
-			if (!(p->flags & kPlVisible)) continue;
-
-			for (u = tileReg.min.u; u < tileReg.max.u; u++) {
-				PathTilePosInfo *arrRow = &_array[(u + offset.u) * _area.v];
-
-				assert(u >= 0);
-				assert(u < kPlatformWidth);
-
-				for (v = tileReg.min.v; v < tileReg.max.v; v++) {
-					int16   flagIndex = ((u & subMetaMask) << subMetaShift) | (v & subMetaMask);
-
-					assert(v >= 0);
-					assert(v < kPlatformWidth);
-
-					if (!(tpFlags & (1 << flagIndex))) {
-						tpFlags |= (1 << flagIndex);
-
-						tr = &p->tiles[u][v];
-						height = tr->tileHeight << 3;
-
-						if (tr->flags & kTrTileTAG) {
-							ActiveItem  *groupItem,
-							            *instanceItem;
-							int16       state = 0;
-							int16       tagU, tagV;
-							int            tempU, tempV;
-							TilePoint   absPos;
-							TileRegion  subMetaTag;
-							TileRef     *stateData;
-
-							assert((uint16)tr->tile <= kActiveItemIndexNullID);
-							groupItem = ActiveItem::activeItemAddress(
-							                ActiveItemID(_mapNum, tr->tile));
-
-							tagU = u - ((tr->flags >> 1) & 0x07);
-							tagV = v - ((tr->flags >> 4) & 0x07);
-
-							subMetaTag.min.u = tagU;
-							subMetaTag.max.u = tagU + groupItem->_data.group.uSize;
-							subMetaTag.min.v = tagV;
-							subMetaTag.max.v = tagV + groupItem->_data.group.vSize;
-
-							if (subMetaTag.min.u < tileReg.min.u)
-								subMetaTag.min.u = tileReg.min.u;
-							if (subMetaTag.max.u > tileReg.max.u)
-								subMetaTag.max.u = tileReg.max.u;
-							if (subMetaTag.min.v < tileReg.min.v)
-								subMetaTag.min.v = tileReg.min.v;
-							if (subMetaTag.max.v > tileReg.max.v)
-								subMetaTag.max.v = tileReg.max.v;
-
-							//  Abspos is the absolute position of the
-							//  group on the tile map.
-
-							absPos.u = (mCoords.u << kPlatShift) | tagU;
-							absPos.v = (mCoords.v << kPlatShift) | tagV;
-							absPos.z = height;
-
-							//  Look up the group instance in the hash.
-							instanceItem = map->findHashedInstance(absPos, tr->tile);
-							if (instanceItem) state = instanceItem->getInstanceState(_mapNum);
-
-							stateData = &(map->activeItemData)[
-							                groupItem->_data.group.grDataOffset
-							                +   state * groupItem->_data.group.animArea];
-
-							for (tempU = subMetaTag.min.u; tempU < subMetaTag.max.u; tempU++) {
-								TileRef         *rowData = &stateData[(tempU - tagU) * groupItem->_data.group.vSize];
-								PathTilePosInfo *tempArrRow = &_array[(tempU + offset.u) * _area.v];
-
-								for (tempV = subMetaTag.min.v; tempV < subMetaTag.max.v; tempV++) {
-									flagIndex = ((tempU & subMetaMask) << subMetaShift) + (tempV & subMetaMask);
-
-									tpFlags |= (1 << flagIndex);
-
-									if (instanceItem) tr = &rowData[tempV - tagV];
-#if DEBUG
-									else {
-										static  TileRef dummyRef = { 1, 0, 0 };
-										tr = &dummyRef;
-									}
-#endif
-									tempArrRow[tempV + offset.v][i].surfaceTile =
-									    TileInfo::tileAddress(tr->tile);
-									tempArrRow[tempV + offset.v][i].surfaceHeight =
-									    height + (tr->tileHeight << 3);
-								}
-							}
-						} else {
-							arrRow[v + offset.v][i].surfaceTile =
-							    TileInfo::tileAddress(tr->tile);
-							arrRow[v + offset.v][i].surfaceHeight =
-							    height;
-						}
-					}
-				}
-			}
-		}
-	}
-}
-
 
 /* ===================================================================== *
    The PathArray and QueueItem types
@@ -644,27 +288,7 @@ void PathArray::reset() {
 
 //  Represents an entry in the queue
 
-struct QueueItem {
-	int16           z;                      // height over terrain
-	uint8           u, v;                   // relative coords of cell
-	uint8           platform;               // platform number of cell
-	Direction       direction;              // direction out of cell
-	uint8           pad;
-	int16           cost;                   // Cost to get to this cell
 
-	QueueItem() {
-		z = 0;
-		u = v = 0;
-		platform = 0;
-		pad = 0;
-		cost = 0;
-		direction = 0;
-	}
-
-	operator int() {
-		return cost;
-	}
-};
 
 
 /* ===================================================================== *
@@ -672,389 +296,6 @@ struct QueueItem {
  * ===================================================================== */
 
 //  Represents the subtile mask of an object at a single point
-struct PointMask {
-	TilePoint   size;
-	TilePoint   offset;
-	uint16      mask[16];
-};
-
-
-//  Represents the subtile masks of each point on a path in a single
-//  direction
-class DirMask {
-	friend class DirMaskGroup;
-
-	PointMask _pathPt[4];
-
-public:
-	PointMask &operator[](int16 index) {
-		return _pathPt[index];
-	}
-};
-
-
-//  Represents the subtile masks of each path in all eight direction
-class DirMaskGroup {
-	friend class MaskComputer;
-
-	uint8   _crossSection;
-	DirMask _dMask[8];
-
-	void computeMask(uint8 objSection);
-
-public:
-	DirMaskGroup() : _crossSection(0) {}
-	DirMask &operator[](int16 index) {
-		return _dMask[index];
-	}
-};
-
-
-//  The class which will compute all of the subtile masks for an object
-class MaskComputer {
-
-private:
-	DirMaskGroup    _array[8],
-	                *_ptrArray[8];
-	int16           _arraySize;
-
-public:
-	MaskComputer() : _arraySize(0) {
-		for (int i = 0; i < 8; i++)
-			_ptrArray[i] = nullptr;
-	}
-
-	DirMaskGroup *computeMask(uint8 objSection);
-};
-
-
-//  return a word with the bit (minBit) to bit (maxBit-1) all set,
-//  and all other bits reset.
-
-inline uint32 makeMask16(int minBit, int maxBit) {
-	return (1 << maxBit) - (1 << minBit);
-}
-
-void DirMaskGroup::computeMask(uint8 objSection) {
-	bool        diagExpand;
-	int       dir;
-	struct {
-		int16   min;
-		int16   max;
-	}           area;
-
-	_crossSection = objSection;
-
-	//  Calculate the area in subtiles the object occupies.  Since U and
-	//  V coordinates will alway equal each other, there is no need to
-	//  calculate both.
-	area.min = ((kTileUVSize / 2) - objSection) >> kSubTileShift;
-	area.max = ((kTileUVSize / 2) + objSection + kSubTileMask) >> kSubTileShift;
-
-	//  Determine if the cross section is wide enough that the diaginal
-	//  masks need to be expanded outward one subtile
-	diagExpand = (objSection - 1) & 0x2;
-
-	for (dir = 0; dir < 8; dir++) {
-		int           ptNum;
-		TileRegion  baseMaskArea;
-
-		//  Calculate the base mask from which all of the point masks
-		//  will be derived
-		baseMaskArea.min.u = baseMaskArea.min.v = area.min;
-		baseMaskArea.max.u = baseMaskArea.max.v = area.max;
-
-		if (!(dir & 0x1) && diagExpand) {
-			switch (dir >> 1) {
-			case 0:
-				baseMaskArea.min.u--;
-				baseMaskArea.max.v--;
-				break;
-			case 1:
-				baseMaskArea.max.u++;
-				baseMaskArea.min.v--;
-				break;
-			case 2:
-				baseMaskArea.max.u++;
-				baseMaskArea.max.v++;
-				break;
-			case 3:
-				baseMaskArea.min.u--;
-				baseMaskArea.max.v++;
-			}
-		}
-
-		for (ptNum = 0; ptNum < 4; ptNum++) {
-			int       u,
-			          v;
-			TileRegion  ptMaskArea;
-			uint16      tempMask[16];
-			PointMask   *ptMask = &_dMask[dir]._pathPt[ptNum];
-
-			//  Compute the point mask area
-			ptMaskArea.min = baseMaskArea.min + tDirTable2[dir] * (ptNum + 1);
-			ptMaskArea.max = baseMaskArea.max + tDirTable2[dir] * (ptNum + 1);
-
-			ptMask->offset.u = ptMaskArea.min.u >> kTileSubShift;
-			ptMask->offset.v = ptMaskArea.min.v >> kTileSubShift;
-
-			ptMaskArea.max.u -= ptMaskArea.min.u & ~kSubTileMask;
-			ptMaskArea.min.u &= kSubTileMask;
-			ptMaskArea.max.v -= ptMaskArea.min.v & ~kSubTileMask;
-			ptMaskArea.min.v &= kSubTileMask;
-
-			ptMask->size.u = (ptMaskArea.max.u + kTileSubMask) >> kTileSubShift;
-			ptMask->size.v = (ptMaskArea.max.v + kTileSubMask) >> kTileSubShift;
-
-			memset(tempMask, 0, sizeof(tempMask));
-
-			uint16  vMask = makeMask16(ptMaskArea.min.v, ptMaskArea.max.v);
-			for (u = ptMaskArea.min.u; u < ptMaskArea.max.u; u++)
-				tempMask[u] = vMask;
-
-			for (u = 0; u < ptMask->size.u; u++) {
-				uint16  *srcMask = &tempMask[u << 2];
-				uint16  *destMask = &ptMask->mask[u << 2];
-
-				for (v = 0; v < ptMask->size.v; v++) {
-					switch (v) {
-					case 0:
-						destMask[0] = (srcMask[0] & 0x000f)       |
-						                (srcMask[1] & 0x000f) <<  4 |
-						                (srcMask[2] & 0x000f) <<  8 |
-						                (srcMask[3] & 0x000f) << 12;
-						break;
-
-					case 1:
-						destMask[1] = (srcMask[0] & 0x00f0) >>  4 |
-						                (srcMask[1] & 0x00f0)       |
-						                (srcMask[2] & 0x00f0) <<  4 |
-						                (srcMask[3] & 0x00f0) <<  8;
-						break;
-
-					case 2:
-
-						destMask[2] = (srcMask[0] & 0x0f00) >>  8 |
-						                (srcMask[1] & 0x0f00) >>  4 |
-						                (srcMask[2] & 0x0f00)       |
-						                (srcMask[3] & 0x0f00) <<  4;
-						break;
-
-					case 3:
-						destMask[3] = (srcMask[0] & 0xf000) >> 12 |
-						                (srcMask[1] & 0xf000) >>  8 |
-						                (srcMask[2] & 0xf000) >>  4 |
-						                (srcMask[3] & 0xf000);
-					}
-				}
-			}
-		}
-	}
-}
-
-DirMaskGroup *MaskComputer::computeMask(uint8 _crossSection) {
-	DirMaskGroup    *maskGroup;
-	int             i;
-
-	//  Check if this mask group has already been computed
-	for (i = 0; i < _arraySize; i++) {
-		maskGroup = _ptrArray[i];
-
-		if (maskGroup->_crossSection == _crossSection) {
-			//  This mask group has already been computed
-			if (i > 0) {
-				//  Move the reference to this mask group up one position
-				_ptrArray[i] = _ptrArray[i - 1];
-				_ptrArray[i - 1] = maskGroup;
-			}
-
-			return maskGroup;
-		}
-	}
-
-	if (_arraySize < ARRAYSIZE(_array)) {
-		//  Allocate a new place for this mask group
-		maskGroup = _ptrArray[_arraySize] = &_array[_arraySize];
-		_arraySize++;
-	} else
-		//  Discard last referenced mask group in array
-		maskGroup = _ptrArray[ARRAYSIZE(_array) - 1];
-
-	//  Compute the new group of masks
-	maskGroup->computeMask(_crossSection);
-
-	return maskGroup;
-}
-
-
-uint32 tileTerrain(
-    PathTilePosInfo *tilePos,
-    int16           mask,
-    int16           minZ,
-    int16           maxZ) {
-	uint32          terrain = 0;
-
-	for (int i = 0; i < kMaxPlatforms; i++) {
-		int32           height, tileMinZ, tileMaxZ;
-		TileInfo        *ti;
-
-		ti = (*tilePos)[i].surfaceTile;
-
-		if (ti) {
-			height = (*tilePos)[i]. surfaceHeight;
-			TileAttrs &attrs = ti->attrs;
-			tileMinZ = tileMaxZ = height;
-			int32   combinedMask = ti->combinedTerrainMask();
-
-			if (combinedMask & kTerrainRaised)
-				tileMaxZ += attrs.terrainHeight;
-			if (combinedMask & kTerrainWater)
-				tileMinZ -= attrs.terrainHeight;
-
-			if (tileMinZ <  maxZ
-			        &&  tileMaxZ >= minZ) {
-				uint32  terrainResult = 0,
-				        tileFgdTerrain = (1 << attrs.fgdTerrain),
-				        tileBgdTerrain = (1 << attrs.bgdTerrain);
-
-				//  If only checking the top of raised terrain treat it
-				//  as if it were normal terrain.
-				if (minZ + kMaxStepHeight >= tileMaxZ) {
-					if (tileFgdTerrain & kTerrainSupportingRaised)
-						tileFgdTerrain = kTerrainNormal;
-					if (tileBgdTerrain & kTerrainSupportingRaised)
-						tileBgdTerrain = kTerrainNormal;
-				}
-
-				if (mask & attrs.terrainMask)
-					terrainResult |= tileFgdTerrain;
-
-				if (mask & ~attrs.terrainMask)
-					terrainResult |= tileBgdTerrain;
-
-				//  This prevents actors from walking through
-				//  catwalks and other surfaces which have no bottom.
-
-				if ((terrainResult & kTerrainSolidSurface)
-				        &&  height > minZ + kMaxStepHeight) {
-					terrainResult |= kTerrainStone;
-				}
-
-				terrain |= terrainResult;
-			}
-		}
-	}
-	return terrain;
-}
-
-
-const uint32 terrainSink = kTerrainInsubstantial | kTerrainSupportingRaised | kTerrainWater;
-
-int16 tileSlopeHeight(
-    PathTileRegion  &tileArr,
-    const TilePoint &pt,
-    GameObject      *obj,
-    PathTileInfo    *ptiResult,
-    uint8           *platformResult) {
-	//  Calculate coordinates of tile and subtile
-	TilePoint       tileCoords = pt >> kTileUVShift,
-	                subTile(
-	                    (pt.u >> kSubTileShift) & kSubTileMask,
-	                    (pt.v >> kSubTileShift) & kSubTileMask,
-	                    0);
-
-	PathTileInfo    highestTile,
-	                lowestTile;
-	int             supportHeight,
-	                highestSupportHeight,
-	                lowestSupportHeight;
-	uint32
-	highestSupportPlatform = 0,
-	lowestSupportPlatform = 0;
-	bool            highestTileFlag,
-	                lowestTileFlag;
-	PathTilePosInfo &tilePosInfo = *tileArr.tilePos(tileCoords);
-
-	highestSupportHeight = -100;
-	lowestSupportHeight = 0x7FFF;
-	highestTileFlag = false;
-	lowestTileFlag = false;
-	int objProtHt = obj->proto()->height;
-
-	//  Search each platform until we find a tile which is under
-	//  the character.
-
-	for (int i = 0; i < kMaxPlatforms; i++) {
-		PathTileInfo    *pti = ((PathTileInfo *)(&tilePosInfo)) + i; // &tilePosInfo[i];
-		TileInfo        *ti = pti->surfaceTile;
-
-		if (ti) {
-			int     height = pti->surfaceHeight;
-			TileAttrs &attrs = ti->attrs;
-			int16   tileBase = height;
-			int32 subTileTerrain =
-			    attrs.testTerrain(calcSubTileMask(subTile.u,
-			                                      subTile.v));
-			if (subTileTerrain & terrainSink) {
-				if (subTileTerrain & kTerrainInsubstantial)
-					continue;
-				else if (subTileTerrain & kTerrainSupportingRaised)
-					// calculate height of raised surface
-					supportHeight = height +
-					                attrs.terrainHeight;
-				else {
-					// calculate depth of water
-					supportHeight = height -
-					                attrs.terrainHeight;
-					tileBase = supportHeight;
-				}
-			} else
-				// calculate height of unraised surface
-				supportHeight = height +
-				                ptHeight(TilePoint(pt.u & kTileUVMask,
-				                                   pt.v & kTileUVMask,
-				                                   0),
-				                         attrs.cornerHeight);
-
-			//  See if the tile is a potential supporting surface
-			if (tileBase < pt.z + objProtHt
-			        &&  supportHeight >= highestSupportHeight
-			        && (ti->combinedTerrainMask() & (kTerrainSurface | kTerrainRaised))) {
-				highestTileFlag = true;
-				highestTile = *pti;
-				highestSupportHeight = supportHeight;
-				highestSupportPlatform = i;
-			} else if (!highestTileFlag &&
-			           supportHeight <= lowestSupportHeight &&
-			           (ti->combinedTerrainMask() & (kTerrainSurface | kTerrainRaised))) {
-				lowestTileFlag = true;
-				lowestTile = *pti;
-				lowestSupportHeight = supportHeight;
-				lowestSupportPlatform = i;
-			}
-		}
-	}
-
-	if (highestTileFlag) {
-		if (ptiResult) *ptiResult = highestTile;
-		if (platformResult) *platformResult = highestSupportPlatform;
-		return highestSupportHeight;
-	}
-	if (lowestTileFlag) {
-		if (ptiResult) *ptiResult = lowestTile;
-		if (platformResult) *platformResult = lowestSupportPlatform;
-		return lowestSupportHeight;
-	}
-
-	if (ptiResult) {
-		ptiResult->surfaceTile = nullptr;
-		ptiResult->surfaceHeight = 0;
-	}
-	if (platformResult) *platformResult = 0;
-
-	return 0;
-}
-
 /* ===================================================================== *
    PathRequest Class
  * ===================================================================== */
@@ -1142,6 +383,9 @@ public:
 	virtual void finish();           // completion method
 	virtual void abortReq();                // abnormal termination method
 
+	void fetchForwardTiles(const QueueItem &qi);
+	void visitNeighbor(const QueueItem &qi, int32 dir, const TilePoint &centerTileCoords);
+	bool blockedByObject(const TileRegion &actorVolume, int u, int v);
 	PathResult findPath();
 
 	//  Set and evaluate a new center location.
@@ -1672,12 +916,221 @@ void PathRequest::abortReq() {
 		_mTask->_pathFindTask = nullptr;
 }
 
+void PathRequest::fetchForwardTiles(const QueueItem &qi) {
+	switch (qi.direction) {
+	case 0:
+		_tileArray->fetchTileSection(TilePoint(qi.u + _fetchRadius, qi.v - _fetchRadius, 0) +
+		                                 _baseTileCoords,
+		                             TilePoint(1, _fetchRadius << 1, 0));
+		// fall through
+	case 1:
+		_tileArray->fetchTileSection(TilePoint(qi.u - _fetchRadius, qi.v + _fetchRadius, 0) +
+		                                 _baseTileCoords,
+		                             TilePoint((_fetchRadius << 1) + 1, 1, 0));
+		break;
+	case 2:
+		_tileArray->fetchTileSection(TilePoint(qi.u - _fetchRadius + 1, qi.v + _fetchRadius, 0) +
+		                                 _baseTileCoords,
+		                             TilePoint(_fetchRadius << 1, 1, 0));
+		// fall through
+	case 3:
+		_tileArray->fetchTileSection(TilePoint(qi.u - _fetchRadius, qi.v - _fetchRadius, 0) +
+		                                 _baseTileCoords,
+		                             TilePoint(1, (_fetchRadius << 1) + 1, 0));
+		break;
+	case 4:
+		_tileArray->fetchTileSection(TilePoint(qi.u - _fetchRadius, qi.v - _fetchRadius + 1, 0) +
+		                                 _baseTileCoords,
+		                             TilePoint(1, _fetchRadius << 1, 0));
+		// fall through
+	case 5:
+		_tileArray->fetchTileSection(TilePoint(qi.u - _fetchRadius, qi.v - _fetchRadius, 0) +
+		                                 _baseTileCoords,
+		                             TilePoint((_fetchRadius << 1) + 1, 1, 0));
+		break;
+	case 6:
+		_tileArray->fetchTileSection(TilePoint(qi.u - _fetchRadius, qi.v - _fetchRadius, 0) +
+		                                 _baseTileCoords,
+		                             TilePoint(_fetchRadius << 1, 1, 0));
+		// fall through
+	case 7:
+		_tileArray->fetchTileSection(TilePoint(qi.u + _fetchRadius, qi.v - _fetchRadius, 0) +
+		                                 _baseTileCoords,
+		                             TilePoint(1, (_fetchRadius << 1) + 1, 0));
+	}
+}
+
+bool PathRequest::blockedByObject(const TileRegion &actorVolume, int u, int v) {
+	for (VolumeLookupNode *node = volumeLookupTable[u - _baseTileCoords.u][v - _baseTileCoords.v];
+	     node != nullptr; node = node->next) {
+		TileRegion *trv = node->volume;
+		//  Check for volume intersection
+		if (trv->min.u < actorVolume.max.u && actorVolume.min.u < trv->max.u &&
+		    trv->min.v < actorVolume.max.v && actorVolume.min.v < trv->max.v &&
+		    trv->min.z < actorVolume.max.z && actorVolume.min.z + kMaxStepHeight < trv->max.z)
+			return true;
+	}
+	return false;
+}
+
+void PathRequest::visitNeighbor(const QueueItem &qi, int32 dir, const TilePoint &centerTileCoords) {
+	static const uint8 costTable[] = {4, 10, 12, 16, 12, 10, 4, 0, 4, 10, 12, 16, 12, 10, 4, 0};
+	ProtoObj *proto = _actor->proto();
+	const uint8 pCross = proto->crossSection;
+	const auto *tDir = &tDirTable2[dir];
+	if (!validMove(_centerPt + tDirTable3[dir]))
+		return;
+
+	PathTileInfo pti;
+	TilePoint testPt = _centerPt;
+	uint8 testPlatform;
+	uint32 terrain = 0;
+	int32 cost;
+	DirMask &dMask = (*_dirMasks)[dir];
+	int16 prevZ = _centerPt.z;
+
+	for (int d = 0; d < 4; d++) {
+		int u, v;
+		uint8 maskU, maskV;
+		PointMask &ptMask = dMask[d];
+		TileRegion maskReg, actorVolume;
+
+		maskReg.min.u = centerTileCoords.u + ptMask.offset.u;
+		maskReg.max.u = maskReg.min.u + ptMask.size.u;
+		maskReg.min.v = centerTileCoords.v + ptMask.offset.v;
+		maskReg.max.v = maskReg.min.v + ptMask.size.v;
+
+		testPt.u += tDirTable[dir].u;
+		testPt.v += tDirTable[dir].v;
+		testPt.z = tileSlopeHeight(*_tileArray, testPt, _actor, &pti, &testPlatform);
+
+		//  Determine if elevation change is too great
+		if (ABS(testPt.z - prevZ) <= kMaxStepHeight)
+			prevZ = testPt.z;
+		else
+			return;
+
+		//  Compute the actor's volume at this point relative to
+		//  the base of the search region
+		actorVolume.min.u = testPt.u - _baseCoords.u - pCross;
+		actorVolume.max.u = actorVolume.min.u + pCross * 2;
+		actorVolume.min.v = testPt.v - _baseCoords.v - pCross;
+		actorVolume.max.v = actorVolume.min.v + pCross * 2;
+		actorVolume.min.z = testPt.z;
+		actorVolume.max.z = testPt.z + proto->height;
+		int16 aph = _actor->proto()->height;
+
+		for (u = maskReg.min.u, maskU = 0; u < maskReg.max.u; u++, maskU++) {
+			PathTilePosInfo *arrRow =
+			    &_tileArray->_array[(u - _tileArray->_origin.u) * _tileArray->_area.v];
+
+			for (v = maskReg.min.v, maskV = 0; v < maskReg.max.v; v++, maskV++) {
+				if (blockedByObject(actorVolume, u, v))
+					return;
+
+				terrain |= tileTerrain(&arrRow[v - _tileArray->_origin.v],
+				                       ptMask.mask[(maskU << 2) | maskV], testPt.z, testPt.z + aph);
+			}
+		}
+	}
+
+	if (terrain & (kTerrainImpassable | kTerrainRaised))
+		return;
+
+	//  determine the height of the center of the tile
+	//  that we're testing.
+
+	//  Assign costs based on the direction of travel
+
+	if (terrain & kTerrainSlow) {
+		cost = dir & 1 ? straightHardCost : diagHardCost;
+	} else if (terrain & kTerrainAverage) {
+		cost = dir & 1 ? straightNormalCost : diagNormalCost;
+	} else {
+		cost = dir & 1 ? straightEasyCost : diagEasyCost;
+	}
+
+	//  We must treat stairs as a special case
+
+	if (pti.surfaceTile != nullptr && (pti.surfaceTile->combinedTerrainMask() & kTerrainStair)) {
+		uint8 *cornerHeight = pti.surfaceTile->attrs.cornerHeight;
+		uint8 stairDir;
+		int16 stairHeight;
+
+		//  Determine the direction and upper altitude of the
+		//  stairs
+
+		if (*((uint16 *)&cornerHeight[0]) == 0) {
+			stairDir = 1;
+			stairHeight = pti.surfaceHeight + cornerHeight[2];
+		} else if (*((uint16 *)&cornerHeight[1]) == 0) {
+			stairDir = 3;
+			stairHeight = pti.surfaceHeight + cornerHeight[3];
+		} else if (*((uint16 *)&cornerHeight[2]) == 0) {
+			stairDir = 5;
+			stairHeight = pti.surfaceHeight + cornerHeight[0];
+		} else if (cornerHeight[0] == 0 && cornerHeight[3] == 0) {
+			stairDir = 7;
+			stairHeight = pti.surfaceHeight + cornerHeight[1];
+		} else
+			return;
+
+		//  Do not go onto the stair at a right angle
+
+		if (stairDir == 1 || stairDir == 5) {
+			if (dir == 3 || dir == 7)
+				return;
+		} else if (stairDir == 3 || stairDir == 7) {
+			if (dir == 1 || dir == 5)
+				return;
+		}
+
+		//  Add any additional costs for travelling on these
+		//  stairs.
+		cost += evaluateStairs(testPt, dir, stairDir, pti.surfaceHeight, stairHeight);
+
+	}
+
+	//  Assign additional costs based on having to travel
+	//  uphill or having to jump down steep slopes
+	else if (testPt.z > _centerPt.z || testPt.z < _centerPt.z - 12) {
+		cost += ((testPt.z - _centerPt.z) * (testPt.z - _centerPt.z)) >> 5;
+	}
+
+	//  If the drop-off is too much, then don't go there!
+	//  (i.e. don't jmup off of cliffs). Also we can
+	//  only climb steps below a certain height.
+
+	//			if (   testPt.z < _centerPt.z - kMaxJumpStep
+	//				||    testPt.z > _centerPt.z + kMaxStepHeight)
+	//					return;
+
+	//  Turns are expensive, the sharper turns are more so.
+
+	cost +=
+	    costTable[7 + dir - (qi.direction != kDirInvalid ? qi.direction : _actor->_currentFacing)];
+
+#if VISUAL1
+	TPLine(_centerPt, testPt);
+#endif
+	//  Determine the final cost of moving to this cell
+	cost = clamp(0L, (int32)qi.cost + (int32)cost + (int32)evaluateMove(testPt, testPlatform),
+	             (int32)maxint16);
+
+	//  Cost should never be less than previous cost
+	cost = MAX<int16>(cost, qi.cost);
+
+	//  Push the new point onto the queue->
+
+	push(TilePoint(qi.u + tDir->u, qi.v + tDir->v, testPt.z), testPlatform, cost, dir,
+	     testPlatform - _centerPlatform);
+	assert(cellArray->getCell(_centerPlatform, qi.u, qi.v) != nullptr);
+}
 
 PathResult PathRequest::findPath() {
  if(_flags & aborted)return pathAborted;
 	assert(cellArray != nullptr);
 
-	static const uint8 costTable[] = {4, 10, 12, 16, 12, 10, 4, 0, 4, 10, 12, 16, 12, 10, 4, 0};
 
 	ProtoObj        *proto = _actor->proto();
 	QueueItem       qi;
@@ -1695,7 +1148,6 @@ PathResult PathRequest::findPath() {
 		assert(qi.v >= 1 && qi.v < searchDiameter - 1);
 
 		TilePoint   centerTileCoords;
-		StaticTilePoint *tDir;
 		int32       i,
 		            dir,
 		            endDir;
@@ -1715,7 +1167,6 @@ PathResult PathRequest::findPath() {
 		if (qi.direction == kDirInvalid) {
 			//  If this is the starting position, check all directions
 			i = dir = 0;
-			tDir = tDirTable2;
 			endDir = 8;
 
 			_tileArray->fetchTileSection(
@@ -1728,288 +1179,13 @@ PathResult PathRequest::findPath() {
 		} else {
 			//  Check only the forward directions
 			i = dir = (qi.direction + 6) & 0x7;
-			tDir = &tDirTable2[dir];
 			endDir = i + 5;
 
-			switch (qi.direction) {
-			case 0:
-				_tileArray->fetchTileSection(
-				    TilePoint(
-				        qi.u + _fetchRadius,
-				        qi.v - _fetchRadius,
-				        0)
-				    +   _baseTileCoords,
-				    TilePoint(1, _fetchRadius << 1, 0));
-					// fall through
-			case 1:
-				_tileArray->fetchTileSection(
-				    TilePoint(
-				        qi.u - _fetchRadius,
-				        qi.v + _fetchRadius,
-				        0)
-				    +   _baseTileCoords,
-				    TilePoint((_fetchRadius << 1) + 1, 1, 0));
-				break;
-			case 2:
-				_tileArray->fetchTileSection(
-				    TilePoint(
-				        qi.u - _fetchRadius + 1,
-				        qi.v + _fetchRadius,
-				        0)
-				    +   _baseTileCoords,
-				    TilePoint(_fetchRadius << 1, 1, 0));
-					// fall through
-			case 3:
-				_tileArray->fetchTileSection(
-				    TilePoint(
-				        qi.u - _fetchRadius,
-				        qi.v - _fetchRadius,
-				        0)
-				    +   _baseTileCoords,
-				    TilePoint(1, (_fetchRadius << 1) + 1, 0));
-				break;
-			case 4:
-				_tileArray->fetchTileSection(
-				    TilePoint(
-				        qi.u - _fetchRadius,
-				        qi.v - _fetchRadius + 1,
-				        0)
-				    +   _baseTileCoords,
-				    TilePoint(1, _fetchRadius << 1, 0));
-					// fall through
-			case 5:
-				_tileArray->fetchTileSection(
-				    TilePoint(
-				        qi.u - _fetchRadius,
-				        qi.v - _fetchRadius,
-				        0)
-				    +   _baseTileCoords,
-				    TilePoint((_fetchRadius << 1) + 1, 1, 0));
-				break;
-			case 6:
-				_tileArray->fetchTileSection(
-				    TilePoint(
-				        qi.u - _fetchRadius,
-				        qi.v - _fetchRadius,
-				        0)
-				    +   _baseTileCoords,
-				    TilePoint(_fetchRadius << 1, 1,  0));
-					// fall through
-			case 7:
-				_tileArray->fetchTileSection(
-				    TilePoint(
-				        qi.u + _fetchRadius,
-				        qi.v - _fetchRadius,
-				        0)
-				    +   _baseTileCoords,
-				    TilePoint(1, (_fetchRadius << 1) + 1, 0));
-			}
-
+			fetchForwardTiles(qi);
 		}
 
-		for (;
-		        i < endDir;
-		        tDir = &tDirTable2[(dir = (++i & 0x7))]) {
-			if (!validMove(_centerPt + tDirTable3[dir]))
-				continue;
-
-			PathTileInfo    pti;
-			TilePoint       testPt = _centerPt;
-			uint8           testPlatform;
-			uint32          terrain = 0;
-			int32           cost;
-			DirMask         &dMask = (*_dirMasks)[dir];
-			int16           prevZ = _centerPt.z;
-
-			for (int d = 0; d < 4; d++) {
-				int       u, v;
-				uint8       maskU, maskV;
-				PointMask   &ptMask = dMask[d];
-				TileRegion  maskReg,
-				            actorVolume;
-
-				maskReg.min.u = centerTileCoords.u + ptMask.offset.u;
-				maskReg.max.u = maskReg.min.u + ptMask.size.u;
-				maskReg.min.v = centerTileCoords.v + ptMask.offset.v;
-				maskReg.max.v = maskReg.min.v + ptMask.size.v;
-
-				testPt.u += tDirTable[dir].u;
-				testPt.v += tDirTable[dir].v;
-				testPt.z =  tileSlopeHeight(
-				                *_tileArray,
-				                testPt,
-				                _actor,
-				                &pti,
-				                &testPlatform);
-
-				//  Determine if elevation change is too great
-				if (ABS(testPt.z - prevZ) <= kMaxStepHeight)
-					prevZ = testPt.z;
-				else
-					goto big_continue;
-
-				//  Compute the actor's volume at this point relative to
-				//  the base of the search region
-				actorVolume.min.u =     testPt.u
-				                        -   _baseCoords.u
-				                        -   pCross;
-				actorVolume.max.u = actorVolume.min.u + pCross * 2;
-				actorVolume.min.v =     testPt.v
-				                        -   _baseCoords.v
-				                        -   pCross;
-				actorVolume.max.v = actorVolume.min.v + pCross * 2;
-				actorVolume.min.z = testPt.z;
-				actorVolume.max.z = testPt.z + proto->height;
-				int16 aph = _actor->proto()->height;
-
-				for (u = maskReg.min.u, maskU = 0; u < maskReg.max.u; u++, maskU++) {
-					PathTilePosInfo *arrRow =
-					    &_tileArray->_array[(u - _tileArray->_origin.u) * _tileArray->_area.v];
-
-					for (v = maskReg.min.v, maskV = 0; v < maskReg.max.v; v++, maskV++) {
-						VolumeLookupNode    *node;
-
-						//  Lookup any potentially intersecting object
-						//  volumes
-						for (node = volumeLookupTable[u - _baseTileCoords.u][v - _baseTileCoords.v];
-						        node != nullptr;
-						        node = node->next) {
-							TileRegion *trv = node->volume;
-							//  Check for volume intersection
-							if (trv->min.u < actorVolume.max.u
-							        &&  actorVolume.min.u < trv->max.u
-							        &&  trv->min.v < actorVolume.max.v
-							        &&  actorVolume.min.v < trv->max.v
-							        &&  trv->min.z < actorVolume.max.z
-							        &&      actorVolume.min.z + kMaxStepHeight
-							        <   trv->max.z)
-								goto big_continue;
-						}
-
-						terrain |=  tileTerrain(
-						                &arrRow[v - _tileArray->_origin.v],
-						                ptMask.mask[(maskU << 2) | maskV],
-						                testPt.z,
-						                testPt.z + aph);
-					}
-				}
-			}
-
-			if (terrain & (kTerrainImpassable | kTerrainRaised)) continue;
-
-			//  determine the height of the center of the tile
-			//  that we're testing.
-
-			//  Assign costs based on the direction of travel
-
-			if (terrain & kTerrainSlow) {
-				cost = dir & 1 ? straightHardCost : diagHardCost;
-			} else if (terrain & kTerrainAverage) {
-				cost = dir & 1 ? straightNormalCost : diagNormalCost;
-			} else {
-				cost = dir & 1 ? straightEasyCost : diagEasyCost;
-			}
-
-			//  We must treat stairs as a special case
-
-			if (pti.surfaceTile != nullptr
-			        && (pti.surfaceTile->combinedTerrainMask() & kTerrainStair)) {
-				uint8   *cornerHeight = pti.surfaceTile->attrs.cornerHeight;
-				uint8   stairDir;
-				int16   stairHeight;
-
-				//  Determine the direction and upper altitude of the
-				//  stairs
-
-				if (*((uint16 *)&cornerHeight[0]) == 0) {
-					stairDir = 1;
-					stairHeight = pti.surfaceHeight + cornerHeight[2];
-				} else if (*((uint16 *)&cornerHeight[1]) == 0) {
-					stairDir = 3;
-					stairHeight = pti.surfaceHeight + cornerHeight[3];
-				} else if (*((uint16 *)&cornerHeight[2]) == 0) {
-					stairDir = 5;
-					stairHeight = pti.surfaceHeight + cornerHeight[0];
-				} else if (cornerHeight[0] == 0 && cornerHeight[3] == 0) {
-					stairDir = 7;
-					stairHeight = pti.surfaceHeight + cornerHeight[1];
-				} else
-					continue;
-
-				//  Do not go onto the stair at a right angle
-
-				if (stairDir == 1 || stairDir == 5) {
-					if (dir == 3 || dir == 7)
-						continue;
-				} else if (stairDir == 3 || stairDir == 7) {
-					if (dir == 1 || dir == 5)
-						continue;
-				}
-
-				//  Add any additional costs for travelling on these
-				//  stairs.
-				cost += evaluateStairs(
-				            testPt,
-				            dir,
-				            stairDir,
-				            pti.surfaceHeight,
-				            stairHeight);
-
-			}
-
-			//  Assign additional costs based on having to travel
-			//  uphill or having to jump down steep slopes
-			else if (testPt.z > _centerPt.z
-			         ||  testPt.z < _centerPt.z - 12) {
-				cost += ((testPt.z - _centerPt.z)
-				         * (testPt.z - _centerPt.z)) >> 5;
-			}
-
-			//  If the drop-off is too much, then don't go there!
-			//  (i.e. don't jmup off of cliffs). Also we can
-			//  only climb steps below a certain height.
-
-//			if (   testPt.z < _centerPt.z - kMaxJumpStep
-//				||    testPt.z > _centerPt.z + kMaxStepHeight)
-//					continue;
-
-			//  Turns are expensive, the sharper turns are more so.
-
-			cost += costTable[
-			            7
-			            +   dir
-			            - (qi.direction != kDirInvalid
-			               ?   qi.direction
-			               :   _actor->_currentFacing)];
-
-#if VISUAL1
-			TPLine(_centerPt, testPt);
-#endif
-			//  Determine the final cost of moving to this cell
-			cost = clamp(0L,
-			             (int32)qi.cost
-			             + (int32)cost
-			             + (int32)evaluateMove(testPt, testPlatform),
-			             (int32)maxint16);
-
-			//  Cost should never be less than previous cost
-			cost = MAX<int16>(cost, qi.cost);
-
-			//  Push the new point onto the queue->
-
-			push(
-			    TilePoint(
-			        qi.u + tDir->u,
-			        qi.v + tDir->v,
-			        testPt.z),
-			    testPlatform,
-			    cost,
-			    dir,
-			    testPlatform - _centerPlatform);
-			assert(cellArray->getCell(_centerPlatform, qi.u, qi.v) != nullptr);
-
-big_continue:
-			;
+		for (; i < endDir; dir = (++i & 0x7)) {
+			visitNeighbor(qi, dir, centerTileCoords);
 		}
 
 		if ((gameTime - lastTick_) >= 4) {         // JEFFKLUDGE
@@ -2367,555 +1543,6 @@ void abortPathFind(MotionTask *mTask) {
     5.  This routine should probably run synchronously, and therefore
         cannot share the data structures of the real pathfinder.
 */
-
-enum cellStates {
-	cellUnvisited = 0,
-	cellOccupied = (1 << 0),
-	cellVisited = (1 << 1)
-};
-
-typedef uint8       SimpleCellArray[searchDiameter][searchDiameter];
-
-static PriorityQueue<QueueItem, 128> *squeue;
-
-static void spush(const TilePoint &tp, int cost, int direction) {
-	QueueItem       newItem;
-
-	//  Don't search beyond map edges
-
-	if (tp.u < 1 || tp.u >= searchDiameter - 1
-	        ||  tp.v < 1 || tp.v >= searchDiameter - 1)
-		return;
-
-	newItem.u = tp.u;                       // coords of this point
-	newItem.v = tp.v;                       //
-	newItem.z = tp.z;
-	newItem.cost = cost;
-	newItem.direction = direction;
-	newItem.platform = 0;
-
-	squeue->insert(newItem);
-}
-
-/*  ordering of bits:
-
-    u3v3 u3v2 u3v1 u3v0                 +U
-    u2v3 u2v2 u2v1 u2v0    +V <---> -V   |
-    u1v3 u1v2 u1v1 u1v0                  |
-    u0v3 u0v2 u0v1 u0v0                 -U
-
-     15      14      13      12      11      10      09      08
-    ----    ----    ----    ----    ----    ----    ----    ----
-    u3v3    u3v2    u3v1    u3v0    u2v3    u2v2    u2v1    u2v0
-
-     07      06      05      04      03      02      01      00
-    ----    ----    ----    ----    ----    ----    ----    ----
-    u1v3    u1v2    u1v1    u1v0    u0v3    u0v2    u0v1    u0v0
-*/
-
-/*  0000 0110 0000 0000 <--transition masks
-    0110 0110 0111 1110
-    0110 0110 0111 1110
-    0110 0000 0000 0000
-     -U   +U   -V   +V
-
-    0666 6660 0770 0ee0
-*/
-
-static const uint16
-posUMask = 0x6660,
-negUMask = 0x0666,
-posVMask = 0x0770,
-negVMask = 0x0ee0;
-
-uint16 sTerrainMasks[8] = {
-	posUMask, negUMask,             //  kDirUpLeft (U+)
-	negVMask, posVMask,             //  kDirDownLeft (V-)
-	negUMask, posUMask,             //  kDirDownRight (U-)
-	posVMask, negVMask,             //  kDirUpRight (V+)
-};
-
-TilePoint selectNearbySite(
-    ObjectID        worldID,
-    const TilePoint &startingCoords,
-    int32           minDist,
-    int32           maxDist,
-    bool            offScreenOnly) {        // true if we want it off-screen
-	assert(isWorld(worldID));
-
-	TilePoint       _baseCoords,
-	                _baseTileCoords,
-	                _centerPt,               // The current center coordinates
-	                _bestLoc;                // The best cell coordinates,
-	// currently visited
-	int16           _mapNum = GameWorld::IDtoMapNum(worldID);
-
-	int32           bestRating = -100,
-	                bestPossible = (maxDist - minDist) / 2;
-
-	QueueItem       qi;
-
-	//  Allocate the array of cells
-	SimpleCellArray *cellArray1 = (SimpleCellArray *)malloc(sizeof * cellArray1);
-
-	//  Nowhere indicates failure of the algorithm.
-	_bestLoc = Nowhere;
-
-	//  Calculate where search cells will be projected onto map
-	_baseTileCoords.u = (startingCoords.u >> kTileUVShift) - searchCenter;
-	_baseTileCoords.v = (startingCoords.v >> kTileUVShift) - searchCenter;
-	_baseTileCoords.z = 0;
-
-	_baseCoords.u = _baseTileCoords.u << kTileUVShift;
-	_baseCoords.v = _baseTileCoords.v << kTileUVShift;
-	_baseCoords.z = 0;
-
-	//  Clear the search array and the queue
-	memset(cellArray1, cellUnvisited, sizeof(*cellArray1));
-	squeue->clear();
-
-	//  Iterate through all actors in the region and mark areas
-	//  as occupied.
-	RegionalObjectIterator  iter(
-	    (GameWorld *)GameObject::objectAddress(worldID),
-	    _baseCoords,
-	    TilePoint(
-	        _baseCoords.u
-	        + (searchCenter << kTileUVShift) * 2,
-	        _baseCoords.v
-	        + (searchCenter << kTileUVShift) * 2,
-	        0));
-	GameObject *obj = nullptr;
-
-	for (iter.first(&obj);
-	        obj != nullptr;
-	        iter.next(&obj)) {
-		TilePoint       objLoc = obj->getLocation();
-		ProtoObj        *objProto = obj->proto();
-
-		//  If the object is higher than the actor's head, or
-		//  low enough to step over, then ignore it.
-		if (objLoc.z >= startingCoords.z + 80
-		        ||  objLoc.z + objProto->height <= startingCoords.z + kMaxStepHeight / 2) {
-			continue;
-		}
-
-		//  Calculate which tile actor is standing on.
-		objLoc = (objLoc - _baseCoords) >> kTileUVShift;
-
-		//  If that tile is in the search area, then mark it.
-		if (objLoc.u >= 0 && objLoc.u < searchDiameter
-		        &&  objLoc.v >= 0 && objLoc.v < searchDiameter) {
-			(*cellArray1)[objLoc.u][objLoc.v] = cellOccupied;
-		}
-	}
-
-	//  Push the starting location in the center of the array.
-
-	spush(TilePoint(searchCenter, searchCenter, startingCoords.z),
-	      1,                              // initial cost is 1
-	      0);                             // facing irrelevant
-
-	while (squeue->remove(qi)) {
-		TilePoint   centerTileCoords,
-		            distVector;
-		StaticTilePoint *tDir;
-		int16       dir;
-		int32       distFromCenter,
-		            rating;
-
-		//  Calculate the distance between the current point and
-		//  the center of the search
-		distFromCenter =
-		    quickDistance(
-		        Point32(qi.u - searchCenter, qi.v - searchCenter));
-//				max( ABS( qi.u - searchCenter ), ABS( qi.v - searchCenter ) );
-
-		//  Calculate the "goodness" of this cell -- is it in the
-		//  middle of the band between min and max?
-		rating = MIN(distFromCenter - minDist, maxDist - distFromCenter);
-
-		//  Calculate the coordinates of the center in tiles
-		centerTileCoords.u = qi.u + _baseTileCoords.u;
-		centerTileCoords.v = qi.v + _baseTileCoords.v;
-		centerTileCoords.z = 0;
-
-		_centerPt.u = (centerTileCoords.u << kTileUVShift) + kTileUVSize / 2;
-		_centerPt.v = (centerTileCoords.v << kTileUVShift) + kTileUVSize / 2;
-		_centerPt.z = qi.z;
-
-		//  If this is the best cell found so far, and it is not
-		//  occupied, then mark it as the best cell.
-		if (rating > bestRating
-		        &&  !((*cellArray1)[qi.u][qi.v] & cellOccupied)) {
-			bool    cellOK = true;
-
-			//  if this point is on-screen, we might want to reject it...
-			if (offScreenOnly) {
-				Point16 screenCoords;           // screen coordinates
-
-				//  Convert to XY coords.
-				TileToScreenCoords(_centerPt, screenCoords);
-
-				//  If the point is on-screen, then reject it.
-				//  (We want the monsters to walk in from off-screen,
-				//  not 'pop in').
-				if (screenCoords.x >= -16 && screenCoords.x <= Native::displayLayout().mapWidth + 16
-				        &&  screenCoords.y >= -16 && screenCoords.y <= Native::displayLayout().mapHeight + 80) {
-					cellOK = false;
-				}
-			}
-
-			//  Save closest point encountered.
-			if (cellOK) {
-				_bestLoc.u = qi.u;
-				_bestLoc.v = qi.v;
-				_bestLoc.z = qi.z;
-				bestRating = rating;
-
-				if (rating >= bestPossible) break;
-			}
-		}
-
-		if (distFromCenter >= maxDist) continue;
-
-		for (dir = kDirUpLeft;
-		        dir <= kDirUpRight;
-		        dir += 2) {
-			uint32          terrain;
-			uint8           *cell;
-			TilePoint       testPt;
-			StandingTileInfo sti;
-			TilePoint       fromSubPt,
-			                toSubPt;
-			bool            traversable = true;
-			int16           i;
-
-			uint16          *moveMask = &sTerrainMasks[dir - 1];
-
-			tDir = &tDirTable2[dir];
-			cell = &(*cellArray1)[qi.u + tDir->u][qi.v + tDir->v];
-
-			//  Only visit each cell once. Do this before terrain
-			//  is checked, to save time.
-			if (*cell & cellVisited) continue;
-
-			testPt = _centerPt + tDirTable3[dir];
-
-			//  Get info about the terrain at that point
-			terrain =   tileTerrain(_mapNum,
-			                        centerTileCoords,
-			                        moveMask[0],
-			                        _centerPt.z + 8,
-			                        _centerPt.z + 68);
-
-			//  Reject if we can't move
-			if (terrain & (kTerrainImpassable | kTerrainRaised)) {
-				//  But only if this is isn't the center point
-				if (distFromCenter > 0) continue;
-			}
-
-			//  Get the height of the terrain at the new point
-			testPt.z =  tileSlopeHeight(testPt, _mapNum, 68, &sti);
-
-			//  If it's too high to step, then don't continue
-//			if (testPt.z - qi.z > kMaxStepHeight) continue;
-			fromSubPt = _centerPt;
-			for (i = 0; i < kTileSubSize; i++) {
-				int16       deltaZ;
-
-				//  Next sub tile
-				toSubPt = fromSubPt + tDirTable[dir];
-				toSubPt.z = tileSlopeHeight(toSubPt, _mapNum, 68);
-
-				deltaZ = toSubPt.z - fromSubPt.z;
-
-				//  If it's too high to step, then don't continue
-				if (deltaZ > kMaxStepHeight || deltaZ < -(kMaxStepHeight * 2)) {
-					traversable = false;
-					break;
-				}
-
-				fromSubPt = toSubPt;
-			}
-
-			if (!traversable) continue;
-
-
-			//  Get info about terrain at new point
-			terrain =   tileTerrain(_mapNum,
-			                        centerTileCoords + *tDir,
-			                        moveMask[1],
-			                        testPt.z + 8,
-			                        testPt.z + 68);
-
-			//  Reject if terrain allows no entry
-			if (terrain & (kTerrainImpassable | kTerrainRaised)) continue;
-
-#if VISUAL6
-			TPLine(_centerPt, testPt);
-#endif
-
-			*cell |= cellVisited;
-
-			//  Push the new point onto the queue->
-			//  (Cost is random so as to allow site selection to
-			//  be somewhat non-deterministic).
-			spush(TilePoint(qi.u + tDir->u,
-			                qi.v + tDir->v,
-			                testPt.z),
-			      qi.cost + g_vm->_rnd->getRandomNumber(3),
-			      dir);
-		}
-	}
-
-	free(cellArray1);
-
-	return  _bestLoc != Nowhere
-	        ?   TilePoint(
-	            ((_bestLoc.u + _baseTileCoords.u) << kTileUVShift) + kTileUVSize / 2,
-	            ((_bestLoc.v + _baseTileCoords.v) << kTileUVShift) + kTileUVSize / 2,
-	            _bestLoc.z)
-	        :   Nowhere;
-}
-
-bool checkPath(
-    ObjectID            worldID,
-    uint8               height,
-    const TilePoint     &startingPt,
-    const TilePoint     &destPt) {
-	TilePoint       startingCoords = startingPt,
-	                destCoords = destPt,
-	                startingTileCoords,
-	                destTileCoords;
-	TilePoint       _baseCoords,
-	                _baseTileCoords,
-	                _centerPt;               // The current center coordinates
-	int           minTileRegU,
-	              minTileRegV,
-	              maxTileRegU,
-	              maxTileRegV,
-	              curTileRegU,
-	              curTileRegV;
-
-	int16           _mapNum = GameWorld::IDtoMapNum(worldID);
-
-	QueueItem       qi;
-
-	StandingTileInfo sti;
-
-	startingTileCoords.u = startingCoords.u >> kTileUVShift;
-	startingTileCoords.v = startingCoords.v >> kTileUVShift;
-	startingTileCoords.z = 0;
-
-	destTileCoords.u = destCoords.u >> kTileUVShift;
-	destTileCoords.v = destCoords.v >> kTileUVShift;
-	destTileCoords.z = 0;
-
-	//  Quantize _destination coords to nearest tile center
-	destCoords.u = (destTileCoords.u << kTileUVShift) + kTileUVSize / 2;
-	destCoords.v = (destTileCoords.v << kTileUVShift) + kTileUVSize / 2;
-	destCoords.z = tileSlopeHeight(destCoords, _mapNum, height);
-
-	//  Determine if _destination is outside the search region
-	if (destTileCoords.u < startingTileCoords.u - searchCenter
-	        ||  destTileCoords.u >= startingTileCoords.u + searchCenter
-	        ||  destTileCoords.v < startingTileCoords.v - searchCenter
-	        ||  destTileCoords.v >= startingTileCoords.v + searchCenter)
-		return false;
-
-	//  Allocate the array of cells
-	SimpleCellArray *cellArray1 = (SimpleCellArray *)malloc(sizeof(*cellArray1));
-	if (cellArray1 == nullptr)
-		return false;
-
-	//  Calculate where search cells will be projected onto map
-	_baseTileCoords.u = startingTileCoords.u - searchCenter;
-	_baseTileCoords.v = startingTileCoords.v - searchCenter;
-	_baseTileCoords.z = 0;
-
-	_baseCoords.u = _baseTileCoords.u << kTileUVShift;
-	_baseCoords.v = _baseTileCoords.v << kTileUVShift;
-	_baseCoords.z = 0;
-
-	//  Clear the search array and the queue
-	memset(cellArray1, cellUnvisited, sizeof(* cellArray1));
-	squeue->clear();
-
-	//  Push the starting location in the center of the array.
-	minTileRegU = (startingCoords.u - kTileUVSize / 2) >> kTileUVShift;
-	minTileRegV = (startingCoords.v - kTileUVSize / 2) >> kTileUVShift;
-	maxTileRegU = (startingCoords.u + kTileUVSize / 2 + kTileUVMask)
-	              >>  kTileUVShift;
-	maxTileRegV = (startingCoords.v + kTileUVSize / 2 + kTileUVMask)
-	              >>  kTileUVShift;
-
-	for (curTileRegU = minTileRegU;
-	        curTileRegU < maxTileRegU;
-	        curTileRegU++) {
-		for (curTileRegV = minTileRegV;
-		        curTileRegV < maxTileRegV;
-		        curTileRegV++) {
-			TilePoint       quantizedCoords,
-			                offsetVector;
-			int16           dist,
-			                zDist,
-			                cost;
-
-			//  Quantize this tile position to the tile center
-			quantizedCoords.u = (curTileRegU << kTileUVShift) + kTileUVSize / 2;
-			quantizedCoords.v = (curTileRegV << kTileUVShift) + kTileUVSize / 2;
-			quantizedCoords.z = startingCoords.z;
-			quantizedCoords.z = tileSlopeHeight(quantizedCoords, _mapNum, height);
-
-			//  If the height difference is too great skip this tile
-			//  position
-			if (ABS(quantizedCoords.z - startingCoords.z) > kMaxStepHeight)
-				continue;
-
-			//  Compute initial cost based upon the distance from the
-			//  starting location
-			offsetVector = quantizedCoords - startingCoords;
-			dist = offsetVector.quickHDistance();
-			zDist = ABS(offsetVector.z);
-			cost = dist + zDist;
-
-			//  Push this point
-			spush(
-			    TilePoint(
-			        curTileRegU - _baseTileCoords.u,
-			        curTileRegV - _baseTileCoords.v,
-			        quantizedCoords.z),
-			    cost + 1,
-			    0);
-		}
-	}
-
-	while (squeue->remove(qi)) {
-		TilePoint   centerTileCoords;
-		StaticTilePoint *tDir;
-		int16       centerDistFromDest;
-		int       dir;
-
-		//  Calculate the coordinates of the center in tiles
-		centerTileCoords.u = qi.u + _baseTileCoords.u;
-		centerTileCoords.v = qi.v + _baseTileCoords.v;
-		centerTileCoords.z = 0;
-
-		_centerPt.u = (centerTileCoords.u << kTileUVShift) + kTileUVSize / 2;
-		_centerPt.v = (centerTileCoords.v << kTileUVShift) + kTileUVSize / 2;
-		_centerPt.z = qi.z;
-
-		centerDistFromDest = (_centerPt - destCoords).quickHDistance();
-
-		for (dir = kDirUpLeft;
-		        dir <= kDirUpRight;
-		        dir += 2) {
-			uint32          terrain;
-			uint8           *cell;
-			TilePoint       testPt,
-			                testTileCoords,
-			                fromSubPt,
-			                toSubPt;
-			int16           testDistFromDest,
-			                deltaDistFromDest;
-			int           i;
-			bool            traversable = true;
-
-			uint16          *moveMask = &sTerrainMasks[dir - 1];
-
-			tDir = &tDirTable2[dir];
-
-			testTileCoords.u = centerTileCoords.u + tDir->u;
-			testTileCoords.v = centerTileCoords.v + tDir->v;
-			testTileCoords.z = 0;
-
-			cell = &(*cellArray1)[qi.u + tDir->u][qi.v + tDir->v];
-
-			//  Only visit each cell once..
-			if (*cell & cellVisited) continue;
-
-			testPt = _centerPt + tDirTable3[dir];
-
-			testDistFromDest = (testPt - destCoords).quickHDistance();
-			deltaDistFromDest = testDistFromDest - centerDistFromDest;
-
-			//  Get info about the terrain at that point
-			terrain =   tileTerrain(_mapNum,
-			                        centerTileCoords,
-			                        moveMask[0],
-			                        _centerPt.z + 8,
-			                        _centerPt.z + height);
-
-			//  Reject if we can't move
-			if (terrain & (kTerrainImpassable | kTerrainRaised)) continue;
-
-			//  Get the height of the terrain at the new point
-			testPt.z =  tileSlopeHeight(testPt, _mapNum, height, &sti);
-
-			fromSubPt = _centerPt;
-			for (i = 0; i < kTileSubSize; i++) {
-				int16       deltaZ;
-
-				//  Next sub tile
-				toSubPt = fromSubPt + tDirTable[dir];
-				toSubPt.z = tileSlopeHeight(toSubPt, _mapNum, height);
-
-				deltaZ = toSubPt.z - fromSubPt.z;
-
-				//  If it's too high to step, then don't continue
-				if (deltaZ > kMaxStepHeight || deltaZ < -(kMaxStepHeight * 2)) {
-					traversable = false;
-					break;
-				}
-
-				fromSubPt = toSubPt;
-			}
-
-			if (!traversable) continue;
-
-			//  Get info about terrain at new point
-			terrain =   tileTerrain(_mapNum,
-			                        centerTileCoords + *tDir,
-			                        moveMask[1],
-			                        testPt.z + 8,
-			                        testPt.z + height);
-
-			//  Reject if terrain allows no entry
-			if (terrain & (kTerrainImpassable | kTerrainRaised)) continue;
-
-#if VISUAL7
-			TPLine(_centerPt, testPt);
-#endif
-
-			*cell |= cellVisited;
-
-			//  If we're there, we're done
-			if (testTileCoords == destTileCoords) {
-				free(cellArray1);
-
-				//  If the resulting height is significantly different
-				//  from the _destination height, assume we're on a
-				//  different level and return false.
-				return ABS(testPt.z - destCoords.z) <= kMaxStepHeight;
-			}
-
-
-			//  Push the new point onto the queue->
-			spush(TilePoint(qi.u + tDir->u,
-			                qi.v + tDir->v,
-			                testPt.z),
-			      qi.cost + (deltaDistFromDest + kTileUVSize) / 4,
-			      dir);
-		}
-	}
-
-	free(cellArray1);
-
-	//  If we're here we've haven't found a path
-	return false;
-}
-
 
 /* ===================================================================== *
    Path finder management functions

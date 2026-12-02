@@ -195,6 +195,8 @@ private:
 	bool _spellDragging = false;
 	bool validSpellDrag() const;
 	bool gridDropInside(Point16 position) const;
+	void drawEmptySlots(gPort &port, Point16 origin);
+	void dispatchHeldObject(gPanelMessage &msg, GameObject *mouseObject, GameObject *slotObject);
 	bool trySwapPhysical(Point16 position, GameObject *source, GameObject *target, int16 count);
 
 	//  Container manipulation functions

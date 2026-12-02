@@ -1074,21 +1074,43 @@ static int16_t OPL3_ClipSample(int32_t sample)
     return (int16_t)sample;
 }
 
+static inline bool OPL3_IsNonRhythmSlot(const opl3_slot *slot)
+{
+    return slot->slot_num != 13 && slot->slot_num != 16 && slot->slot_num != 17;
+}
+
+static inline bool OPL3_IsSilentKeyOff(const opl3_slot *slot)
+{
+    return !slot->key && slot->eg_rout == 0x1ff;
+}
+
+static inline bool OPL3_HasIdlePhase(const opl3_slot *slot)
+{
+    return slot->pg_phase == 0 && slot->reg_vib == 0 && slot->reg_wf == 0;
+}
+
+static inline bool OPL3_HasZeroModulation(const opl3_slot *slot)
+{
+    return *slot->mod == 0 && slot->eg_tl_ksl == 0 && *slot->trem == 0;
+}
+
+static inline bool OPL3_HasZeroOutput(const opl3_slot *slot, uint8_t fb)
+{
+    return fb == 0 && slot->pg_inc == 0 && slot->out == 0;
+}
+
 static void OPL3_ProcessSlot(opl3_slot *slot, uint8_t fb)
 {
     /* Fast path for fully-attenuated key-off non-rhythm slots. The envelope
      * rate machine cannot change eg_rout here, but the full path still updates
      * feedback history, eg_out/eg_gen/pg_reset, phase output, noise, and out. */
-    if (!slot->key && slot->eg_rout == 0x1ff
-        && slot->slot_num != 13 && slot->slot_num != 16 && slot->slot_num != 17)
+    if (OPL3_IsSilentKeyOff(slot) && OPL3_IsNonRhythmSlot(slot))
     {
         opl3_chip *chip = slot->chip;
         uint32_t phaseinc;
         uint16_t phase;
 
-        if (fb == 0 && slot->pg_inc == 0 && slot->out == 0
-            && *slot->mod == 0 && slot->eg_tl_ksl == 0 && *slot->trem == 0
-            && slot->pg_phase == 0 && slot->reg_vib == 0 && slot->reg_wf == 0)
+        if (OPL3_HasZeroOutput(slot, fb) && OPL3_HasZeroModulation(slot) && OPL3_HasIdlePhase(slot))
         {
             slot->fbmod = 0;
             slot->prout = 0;
@@ -1134,8 +1156,7 @@ static void OPL3_ProcessSlot(opl3_slot *slot, uint8_t fb)
             slot->eg_rout = 0x1ff;
         }
 
-        if (!slot->reg_vib
-            && slot->slot_num != 13 && slot->slot_num != 16 && slot->slot_num != 17)
+        if (!slot->reg_vib && OPL3_IsNonRhythmSlot(slot))
         {
             uint16_t phase = (uint16_t)(slot->pg_phase >> 9);
 
@@ -1165,13 +1186,9 @@ static void OPL3_ProcessSlot(opl3_slot *slot, uint8_t fb)
  * pg_reset, pg_phase_out) are recomputed by every ProcessSlot tier. */
 static inline void OPL3_ProcessSlotMaybeInline(opl3_slot *slot, uint8_t fb)
 {
-    if (!slot->key && slot->eg_rout == 0x1ff
-        && slot->eg_gen == envelope_gen_num_release
-        && slot->slot_num != 13 && slot->slot_num != 16 && slot->slot_num != 17
-        && fb == 0 && slot->pg_inc == 0 && slot->out == 0
-        && slot->prout == 0
-        && *slot->mod == 0 && slot->eg_tl_ksl == 0 && *slot->trem == 0
-        && slot->pg_phase == 0 && slot->reg_vib == 0 && slot->reg_wf == 0)
+    if (OPL3_IsSilentKeyOff(slot) && slot->eg_gen == envelope_gen_num_release &&
+        OPL3_IsNonRhythmSlot(slot) && OPL3_HasZeroOutput(slot, fb) && slot->prout == 0 &&
+        OPL3_HasZeroModulation(slot) && OPL3_HasIdlePhase(slot))
     {
         return;
     }
@@ -1513,6 +1530,55 @@ void OPL3_Reset(opl3_chip *chip, uint32_t samplerate)
 #endif
 }
 
+static void OPL3_WriteRhythm(opl3_chip *chip, uint8_t v)
+{
+    uint8_t tremoloshift = (((v >> 7) ^ 1) << 1) + 2;
+    uint8_t vibshift = ((v >> 6) & 0x01) ^ 1;
+    if (chip->tremoloshift != tremoloshift)
+    {
+        chip->tremolo_dirty = 1;
+    }
+    chip->tremoloshift = tremoloshift;
+    if (chip->vibshift != vibshift)
+    {
+        uint8_t ii;
+        chip->vibshift = vibshift;
+        for (ii = 0; ii < 36; ii++)
+        {
+            OPL3_PhaseUpdateInc(&chip->slot[ii]);
+        }
+    }
+    OPL3_ChannelUpdateRhythm(chip, v);
+}
+
+static void OPL3_WriteMode(opl3_chip *chip, uint8_t high, uint8_t regm, uint8_t v)
+{
+    if (high)
+    {
+        switch (regm & 0x0f)
+        {
+        case 0x04:
+            OPL3_ChannelSet4Op(chip, v);
+            break;
+        case 0x05:
+            chip->newm = v & 0x01;
+#if OPL_ENABLE_STEREOEXT
+            chip->stereoext = (v >> 1) & 0x01;
+#endif
+            break;
+        }
+    }
+    else
+    {
+        switch (regm & 0x0f)
+        {
+        case 0x08:
+            chip->nts = (v >> 6) & 0x01;
+            break;
+        }
+    }
+}
+
 void OPL3_WriteReg(opl3_chip *chip, uint16_t reg, uint8_t v)
 {
     uint8_t high = (reg >> 8) & 0x01;
@@ -1520,30 +1586,7 @@ void OPL3_WriteReg(opl3_chip *chip, uint16_t reg, uint8_t v)
     switch (regm & 0xf0)
     {
     case 0x00:
-        if (high)
-        {
-            switch (regm & 0x0f)
-            {
-            case 0x04:
-                OPL3_ChannelSet4Op(chip, v);
-                break;
-            case 0x05:
-                chip->newm = v & 0x01;
-#if OPL_ENABLE_STEREOEXT
-                chip->stereoext = (v >> 1) & 0x01;
-#endif
-                break;
-            }
-        }
-        else
-        {
-            switch (regm & 0x0f)
-            {
-            case 0x08:
-                chip->nts = (v >> 6) & 0x01;
-                break;
-            }
-        }
+        OPL3_WriteMode(chip, high, regm, v);
         break;
     case 0x20:
     case 0x30:
@@ -1589,23 +1632,7 @@ void OPL3_WriteReg(opl3_chip *chip, uint16_t reg, uint8_t v)
     case 0xb0:
         if (regm == 0xbd && !high)
         {
-            uint8_t tremoloshift = (((v >> 7) ^ 1) << 1) + 2;
-            uint8_t vibshift = ((v >> 6) & 0x01) ^ 1;
-            if (chip->tremoloshift != tremoloshift)
-            {
-                chip->tremolo_dirty = 1;
-            }
-            chip->tremoloshift = tremoloshift;
-            if (chip->vibshift != vibshift)
-            {
-                uint8_t ii;
-                chip->vibshift = vibshift;
-                for (ii = 0; ii < 36; ii++)
-                {
-                    OPL3_PhaseUpdateInc(&chip->slot[ii]);
-                }
-            }
-            OPL3_ChannelUpdateRhythm(chip, v);
+            OPL3_WriteRhythm(chip, v);
         }
         else if ((regm & 0x0f) < 9)
         {

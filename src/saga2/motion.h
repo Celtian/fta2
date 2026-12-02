@@ -26,6 +26,8 @@
 #ifndef SAGA2_MOTION_H
 #define SAGA2_MOTION_H
 
+#include <initializer_list>
+
 #include "saga2/actor.h"
 
 namespace Saga2 {
@@ -258,6 +260,31 @@ private:
 
 	};
 
+	void resumeWalkAfterLanding(Native::List<MotionTask *>::iterator it);
+	bool talkAction();
+	bool landingAction(Native::List<MotionTask *>::iterator it);
+	bool jumpAction();
+	bool riseAction(Native::List<MotionTask *>::iterator it);
+	bool waitAction();
+	bool useObjectAction();
+	bool useObjectOnObjectAction(Native::List<MotionTask *>::iterator it);
+	bool useObjectOnTAIAction(Native::List<MotionTask *>::iterator it);
+	bool useObjectOnLocationAction(Native::List<MotionTask *>::iterator it);
+	bool useTAIAction();
+	bool dropObjectAction(Native::List<MotionTask *>::iterator it);
+	bool dropObjectOnObjectAction(Native::List<MotionTask *>::iterator it);
+	bool dropObjectOnTAIAction(Native::List<MotionTask *>::iterator it);
+	bool dieAction();
+	bool matchesMotion(std::initializer_list<uint8> types) const;
+	bool archivesObjectAction() const;
+	bool archivesAttack() const;
+	bool archivesParry() const;
+	bool archivesHit() const;
+	bool archivesIndirectObject() const;
+	bool archivesActiveItem() const;
+	bool archivesLocation() const;
+	bool archivesBallistics() const;
+	bool archivesLadder() const;
 	void read(Native::InSaveFile *in);
 
 	//  Return the number of bytes needed to archive this MotionTask
@@ -287,6 +314,11 @@ private:
 	}
 
 	void ballisticAction();
+	struct WalkState;
+	bool prepareWalk(WalkState &state);
+	void findWalkTarget(WalkState &state);
+	void chooseWalkStep(WalkState &state);
+	void finishWalkStep(WalkState &state);
 	void walkAction();
 	void giveAction();
 
@@ -548,6 +580,16 @@ public:
 
 	MotionTaskList(Native::SeekableReadStream *stream);
 
+	bool matchesMotion(std::initializer_list<uint8> types) const;
+	bool archivesObjectAction() const;
+	bool archivesAttack() const;
+	bool archivesParry() const;
+	bool archivesHit() const;
+	bool archivesIndirectObject() const;
+	bool archivesActiveItem() const;
+	bool archivesLocation() const;
+	bool archivesBallistics() const;
+	bool archivesLadder() const;
 	void read(Native::InSaveFile *in);
 
 	//  Return the number of bytes needed to archive the motion tasks

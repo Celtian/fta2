@@ -1,0 +1,435 @@
+{
+  "date": "2026-12-01",
+  "baseline_commit": "bd04c451f6d149ec3973b5e68195b0d2400c6c45",
+  "purpose": "Refactor every file with initial Code Health below 3.0 while preserving behavior.",
+  "threshold": 3.0,
+  "scope": "The ten initial files and all extracted implementation/header files; no metric suppressions or rule changes.",
+  "original_files": [
+    {
+      "path": "src/audio/nuked.cpp",
+      "before": 2.68,
+      "after": 3.73
+    },
+    {
+      "path": "src/platform/probe.cpp",
+      "before": 2.03,
+      "after": 5.58
+    },
+    {
+      "path": "src/platform/widescreen_probe.cpp",
+      "before": 1.33,
+      "after": 4.19
+    },
+    {
+      "path": "src/saga2/actor.cpp",
+      "before": 1.43,
+      "after": 7.39
+    },
+    {
+      "path": "src/saga2/contain.cpp",
+      "before": 2.8,
+      "after": 3.11
+    },
+    {
+      "path": "src/saga2/intrface.cpp",
+      "before": 2.78,
+      "after": 3.31
+    },
+    {
+      "path": "src/saga2/motion.cpp",
+      "before": 1.14,
+      "after": 5.48
+    },
+    {
+      "path": "src/saga2/objects.cpp",
+      "before": 1.57,
+      "after": 3.76
+    },
+    {
+      "path": "src/saga2/path.cpp",
+      "before": 1.67,
+      "after": 4.49
+    },
+    {
+      "path": "src/saga2/tile.cpp",
+      "before": 1.3,
+      "after": 6.9
+    }
+  ],
+  "measured_files": [
+    {
+      "path": "src/audio/nuked.cpp",
+      "score": 3.73
+    },
+    {
+      "path": "src/platform/probe.cpp",
+      "score": 5.58
+    },
+    {
+      "path": "src/platform/widescreen_probe.cpp",
+      "score": 4.19
+    },
+    {
+      "path": "src/saga2/actor.cpp",
+      "score": 7.39
+    },
+    {
+      "path": "src/saga2/actor.h",
+      "score": 9.6
+    },
+    {
+      "path": "src/saga2/contain.cpp",
+      "score": 3.11
+    },
+    {
+      "path": "src/saga2/contain.h",
+      "score": 10
+    },
+    {
+      "path": "src/saga2/intrface.cpp",
+      "score": 3.31
+    },
+    {
+      "path": "src/saga2/motion.cpp",
+      "score": 5.48
+    },
+    {
+      "path": "src/saga2/motion.h",
+      "score": 9.09
+    },
+    {
+      "path": "src/saga2/objects.cpp",
+      "score": 3.76
+    },
+    {
+      "path": "src/saga2/path.cpp",
+      "score": 4.49
+    },
+    {
+      "path": "src/saga2/tile.cpp",
+      "score": 6.9
+    },
+    {
+      "path": "src/platform/probe_carried_storage.cpp",
+      "score": 6.77
+    },
+    {
+      "path": "src/platform/probe_container_escape.cpp",
+      "score": 8.36
+    },
+    {
+      "path": "src/platform/probe_container_owners.cpp",
+      "score": 7.6
+    },
+    {
+      "path": "src/platform/probe_controls.cpp",
+      "score": 7.72
+    },
+    {
+      "path": "src/platform/probe_documents.cpp",
+      "score": 6.98
+    },
+    {
+      "path": "src/platform/probe_inventory.cpp",
+      "score": 5.99
+    },
+    {
+      "path": "src/platform/probe_map_shortcut.cpp",
+      "score": 7.27
+    },
+    {
+      "path": "src/platform/probe_mental_owners.cpp",
+      "score": 7.47
+    },
+    {
+      "path": "src/platform/probe_mental_scroll.cpp",
+      "score": 6.97
+    },
+    {
+      "path": "src/platform/probe_options.cpp",
+      "score": 8.25
+    },
+    {
+      "path": "src/platform/probe_physical_order.cpp",
+      "score": 7.81
+    },
+    {
+      "path": "src/platform/probe_sidebar.cpp",
+      "score": 5.25
+    },
+    {
+      "path": "src/platform/probe_speech.cpp",
+      "score": 6.89
+    },
+    {
+      "path": "src/platform/probe_spell_order.cpp",
+      "score": 6.56
+    },
+    {
+      "path": "src/platform/smoke_probe_internal.h",
+      "score": null
+    },
+    {
+      "path": "src/platform/widescreen_probe_internal.h",
+      "score": null
+    },
+    {
+      "path": "src/saga2/actor_animation.cpp",
+      "score": 8.23
+    },
+    {
+      "path": "src/saga2/actor_behavior.cpp",
+      "score": 3.91
+    },
+    {
+      "path": "src/saga2/actor_prototype.cpp",
+      "score": 3.95
+    },
+    {
+      "path": "src/saga2/motion_archive.cpp",
+      "score": 5.31
+    },
+    {
+      "path": "src/saga2/motion_attack.cpp",
+      "score": 6.81
+    },
+    {
+      "path": "src/saga2/motion_ballistics.cpp",
+      "score": 7.48
+    },
+    {
+      "path": "src/saga2/motion_commands.cpp",
+      "score": 7.21
+    },
+    {
+      "path": "src/saga2/motion_defense.cpp",
+      "score": 5.69
+    },
+    {
+      "path": "src/saga2/motion_fall.cpp",
+      "score": 8.8
+    },
+    {
+      "path": "src/saga2/motion_internal.h",
+      "score": 10
+    },
+    {
+      "path": "src/saga2/motion_ladder.cpp",
+      "score": 8.26
+    },
+    {
+      "path": "src/saga2/motion_walk.cpp",
+      "score": 4.96
+    },
+    {
+      "path": "src/saga2/object_iterators.cpp",
+      "score": 5.85
+    },
+    {
+      "path": "src/saga2/object_sensors.cpp",
+      "score": 8.54
+    },
+    {
+      "path": "src/saga2/object_view.cpp",
+      "score": 5.69
+    },
+    {
+      "path": "src/saga2/object_world.cpp",
+      "score": 7.18
+    },
+    {
+      "path": "src/saga2/path_nearby.cpp",
+      "score": 5.43
+    },
+    {
+      "path": "src/saga2/path_terrain.cpp",
+      "score": 5.1
+    },
+    {
+      "path": "src/saga2/path_terrain.h",
+      "score": 10
+    },
+    {
+      "path": "src/saga2/tile_active.cpp",
+      "score": 7.39
+    },
+    {
+      "path": "src/saga2/tile_internal.h",
+      "score": null
+    },
+    {
+      "path": "src/saga2/tile_pick.cpp",
+      "score": 5.11
+    },
+    {
+      "path": "src/saga2/tile_platform.cpp",
+      "score": 6.59
+    },
+    {
+      "path": "src/saga2/tile_render.cpp",
+      "score": 4.3
+    },
+    {
+      "path": "src/saga2/tile_resources.cpp",
+      "score": 7.98
+    }
+  ],
+  "source_fingerprints": {
+    "CMakeLists.txt": "3e07ffcca782104b12e8d14c150490fc811597f00375e1d76b175f7981a45bb2",
+    "src/audio/nuked.cpp": "3050a8792442f291cd589f06a440824bdd4429a63723eed9963748f3a77b8376",
+    "src/platform/probe.cpp": "004388e191ec93cf2c022c9f091b02c7bcc37d163d2a765e65ceb9aa99d7ad4d",
+    "src/platform/widescreen_probe.cpp": "eb74a090eff35190d5df36543c0262152e727a49a11ff39245440d0df0a268b3",
+    "src/saga2/actor.cpp": "798296d161609a54867f8ba3434e5dbe8e8d35471e7fa42effe0a08c8374f92e",
+    "src/saga2/actor.h": "4e30d328c1a8571c7b76d1ac5640036685f977896163a26fd07c7a2f8ce760c4",
+    "src/saga2/contain.cpp": "9933e164985fa029340385a7aa782ae92b02353dfdeeef7c05174b6e624cb5b0",
+    "src/saga2/contain.h": "aeaab193cd482653136b68ac1ebe398045c637836c6b3a6d292c3d20fc51934b",
+    "src/saga2/intrface.cpp": "566f9c9b2b3c9367bd4288a38ea71cbb0a354079be1806af309523a89f3d8e0d",
+    "src/saga2/motion.cpp": "494d80a66f269548c99932a5b8042fe08bc280d5896983c01da062b51dc11a6e",
+    "src/saga2/motion.h": "ab49f4ecad50af44152787268cf332cf0a4fab929635aa50af51ab02d7187892",
+    "src/saga2/objects.cpp": "858d1e017eb2bc54a4b633cfc6151431be53f2b4270516aa718d70db442b2d56",
+    "src/saga2/path.cpp": "d83b8ed568c05344d3bf167fe57a8592f761a7289a14c7c9c386a5f6e424bae2",
+    "src/saga2/tile.cpp": "fda7dfa158c2353ae36d76447e2072d3cc31a0e85951c2aa5501884e652f25bd",
+    "src/platform/probe_carried_storage.cpp": "edd2d8df83a3734f61d1390373eb5f04ca35339e16ab6ee451c962392c5b5b75",
+    "src/platform/probe_container_escape.cpp": "838b661d81ac1b07b02b22820273619fff7b778b84e32a203c31d7b72d51697a",
+    "src/platform/probe_container_owners.cpp": "82be71ac7a4e11612ed8fbd3a6ea6086a1ffff6d66fac409dfeec74b331af457",
+    "src/platform/probe_controls.cpp": "3d9339d10e7bb52316699a11c9baab8aca7217cdfe7167325373e009a4b8e802",
+    "src/platform/probe_documents.cpp": "a08e15590679c4015462bd24ea6345d435be34661bb3196746887c61846646e9",
+    "src/platform/probe_inventory.cpp": "c68c5a7aab19ad88235a9c3205987e18037bb9abc21f30849375162d73260e82",
+    "src/platform/probe_map_shortcut.cpp": "a57b12bcb4291b249aa4801f439f07a6fb8e4d3cadcc623b2b424cca96d46706",
+    "src/platform/probe_mental_owners.cpp": "a3417126e6555bc71400e3a367efb9dc3fe1c7487acaace1c8987241fd68c335",
+    "src/platform/probe_mental_scroll.cpp": "adb5868eb348b5af20834999882ed0d885ad3e0685c97333fb5f45e1e518af19",
+    "src/platform/probe_options.cpp": "5b20a36ed9d318f4600ea73cd6a8b3e35cdc9bda320e4a0fed0eb8bf795ed91c",
+    "src/platform/probe_physical_order.cpp": "be2b59d6e36860c5284f3ab7c4db0ad20cb71dcefc0c22e86d9f8fb94daf7100",
+    "src/platform/probe_sidebar.cpp": "226ddbc6d942fa28bf785fbadda587762c2d1ea3131b7dade663488da6265395",
+    "src/platform/probe_speech.cpp": "3667a107fd8f3423d94e5fd273a196a967f6cd8fc236b5a512932792380d8381",
+    "src/platform/probe_spell_order.cpp": "757474bcfe1c414399df5ea8ef1f2fe6f9f334042e686a8a86f2c43868879940",
+    "src/platform/smoke_probe_internal.h": "ae0bc4719d2efb7ca7ea11a1af0a6efe3482eed3d61ead24ae57702d57d43b92",
+    "src/platform/widescreen_probe_internal.h": "2bdf2a9c6392bc5a91cee6e8a496fe93b81d82f8ed5a326163d38d07c5d94719",
+    "src/saga2/actor_animation.cpp": "38be59fef0e62dcac812cd07c9bdabe080b53e74e8311b74aaba86ff33ea6fc7",
+    "src/saga2/actor_behavior.cpp": "a68dab00c148d6353cb4a0af64b32072e19094a9ea201e3c6e92bde5ebe56b14",
+    "src/saga2/actor_prototype.cpp": "1f2326f714067a3878b5136b4bd8961ee207d099e4c34cbfd3f1f0745b06310a",
+    "src/saga2/motion_archive.cpp": "87399fb2b91ddc2547915dffc12b758c38fc00b2346445279c95f7a3be985e82",
+    "src/saga2/motion_attack.cpp": "0cd35afebef0fa0bcbe5f671f7742e5e31dac0bebe86813b72d2773d68a3baed",
+    "src/saga2/motion_ballistics.cpp": "4fe36ce9b6266b77ff763bf7b5011fddb641f2d6f8bb383efd05c12ebac2f974",
+    "src/saga2/motion_commands.cpp": "5aabd9664353bd48461ee372abd925bcdc2f6b07d3fd160324555ef2b5932899",
+    "src/saga2/motion_defense.cpp": "be19a9de6b5b2a1e268e786e4d8e01e50b8a652f6d75217e9d99504e7b537608",
+    "src/saga2/motion_fall.cpp": "03be67522f4e3859bf0928db1f6e853ef85d8613be7ae8278c79711a5b0fc367",
+    "src/saga2/motion_internal.h": "58cda17ca5a1981e623132718845cf4bbc11782526e4aa153816c33841a3b150",
+    "src/saga2/motion_ladder.cpp": "5f210d8e635f126bcd37c57901323a8f6fd528d9d4011f2f518416e31d982bf2",
+    "src/saga2/motion_walk.cpp": "7332a7458506318ba3464b9b8ea8a7b22e037d8457fcad45389724511be60aa6",
+    "src/saga2/object_iterators.cpp": "987fc5885c26dcbe34caa07ba14cf3e50b4b2b702db1de33825deb1a2129d12c",
+    "src/saga2/object_sensors.cpp": "d1b940f62c1c89ba4ca8c6f624da8140fb051315fd28f577fc3990853716eb9d",
+    "src/saga2/object_view.cpp": "a3ef2d3d64bdbba5b3778184832d2ee5eb9303dfe00119016281b36d5ee5251f",
+    "src/saga2/object_world.cpp": "c4c59dd6e7c6f5ba3baeefb842da1661cb0a644da3820f3ebb837e680b158902",
+    "src/saga2/path_nearby.cpp": "736f3af24757fe20fa32442ad1d88d0220082d90705b4f6466ff212d8c2d7e78",
+    "src/saga2/path_terrain.cpp": "d6d0fd32e2f15770839deea54eca009dfc82ace9522afe12e73efeac8f478b08",
+    "src/saga2/path_terrain.h": "311bc15ae7b154c7c6665d27faa018f5d6ca9878547e92fd0444cefdedf90da5",
+    "src/saga2/tile_active.cpp": "5658ba1194f61f601c2c854ba8fb7756dc177f568d47483bd039eed245fd48b1",
+    "src/saga2/tile_internal.h": "6bebd2ecbd3803189a091e134db97cf1664321a961084457aecb73e44041c577",
+    "src/saga2/tile_pick.cpp": "f1ba522fee1a4edb8d821631b076be9627035ded81eb4c800ae9af5c86341e00",
+    "src/saga2/tile_platform.cpp": "9fa1b2719bd1f6b5f3c8e9a6d1550cfa45e6a0ddff6ff3bdae0b8ce110c72d93",
+    "src/saga2/tile_render.cpp": "43d13f560056bb06928feb50f8cf545949359e94ebc7f862de2acba4fe65bdcd",
+    "src/saga2/tile_resources.cpp": "dc541b12197c3c1f1e03c0ef2484fff19e8b8f5077424303887325f854792ab3"
+  },
+  "threshold_passed": true,
+  "minimum_measured_score": 3.11,
+  "family_minimum_scores": {
+    "actor": 3.91,
+    "object": 3.76,
+    "motion": 4.96,
+    "path": 4.49,
+    "tile": 4.3
+  },
+  "changes": [
+    "Separate actor prototype actions, behavior and animation from persistence/lifecycle code.",
+    "Separate object world/resources, sensors, iterators and presentation.",
+    "Separate motion commands, save archives, walking, ballistics, ladders and combat; isolate walking phases and per-motion dispatch.",
+    "Separate path terrain/masks and nearby-site search; isolate candidate evaluation and active terrain expansion.",
+    "Separate tile resources, active items, platforms, picking and rendering; isolate tile hit-test phases.",
+    "Separate deterministic integration scenarios and shared input drivers; preserve every existing scenario and assertion.",
+    "Use explicit object-prototype and enchantment/equipment mapping tables; preserve fallback and update order.",
+    "Name OPL3 silent-slot predicates and isolate mode/rhythm register updates."
+  ],
+  "validation": {
+    "linux_release_build": "passed",
+    "linux_public_tests": {
+      "passed": 12,
+      "total": 12,
+      "log": ".cache/codehealth-modular-ctest.log"
+    },
+    "linux_asan_lsan_build": "passed",
+    "linux_asan_lsan_public_tests": {
+      "passed": 12,
+      "total": 12,
+      "log": ".cache/codehealth-modular-asan-ctest.log"
+    },
+    "sanitizer_execution": "ASAN_OPTIONS=detect_leaks=1 outside the restricted sandbox; sandbox-only attempts failed because LeakSanitizer cannot inspect threads there.",
+    "release_classic": {
+      "status": "passed",
+      "processes": 2,
+      "output": ".cache/codehealth-modular-classic"
+    },
+    "release_widescreen": {
+      "status": "passed",
+      "processes": 2,
+      "output": ".cache/codehealth-modular-wide"
+    },
+    "asan_lsan_classic": {
+      "status": "passed",
+      "processes": 2,
+      "output": ".cache/codehealth-modular-asan-classic"
+    },
+    "asan_lsan_widescreen": {
+      "status": "passed",
+      "processes": 2,
+      "output": ".cache/codehealth-modular-asan-wide"
+    },
+    "original_death_callbacks": {
+      "status": "passed",
+      "cases": 8,
+      "output": ".cache/codehealth-modular-death"
+    },
+    "reference": {
+      "revision": "1a3e816afd5ddc41cc2a5c51a5da292e6d61758c",
+      "rebuilt": true,
+      "rerun": true,
+      "output": ".cache/codehealth-reference",
+      "comparisons": 4,
+      "per_comparison": {
+        "images": 2,
+        "simulation_checkpoints": 4,
+        "saves": 2,
+        "original_chunks_per_save": 30
+      },
+      "allowed_difference": "Existing 113-pixel About icon only."
+    },
+    "baseline_comparison": {
+      "identical_images": 1498,
+      "identical_metadata_files": 90,
+      "identical_saves": 78,
+      "identical_save_chunks": 2414,
+      "includes_native_metadata": true,
+      "report": ".cache/codehealth-baseline-comparison.json"
+    },
+    "synthetic_differential_checks": {
+      "enchantment_cases": 262144,
+      "equipment_cases": 262144,
+      "tile_hit_tests": 1892352,
+      "four_channel_opl_frames": 1200000,
+      "opl_stereo_extension_modes": [
+        0,
+        1
+      ],
+      "status": "passed; exact comparison with implementations extracted from baseline HEAD",
+      "output": ".cache/codehealth-differential"
+    },
+    "original_files_verified_unchanged": 54,
+    "original_data_downloaded": false
+  },
+  "limitations": [
+    "Code Health is file-level: extracted responsibilities are measured separately; class APIs are retained and some complex legacy methods remain.",
+    "Windows/MSVC and macOS builds/runtimes were not rerun for this refactoring.",
+    "Automated dummy-SDL scenarios are not a full playthrough or manual hardware validation.",
+    "Development-alpha status is unchanged."
+  ]
+}

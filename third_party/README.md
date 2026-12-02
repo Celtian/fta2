@@ -11,6 +11,17 @@ The product is GPL-3.0-or-later. Original game data is neither relicensed nor in
 
 ## Changes to imported code
 
+The 2026-12-01 Code Health refactoring separates motion dispatch and walking phases,
+actor goals and idle animations, path-search candidates and active tile groups,
+tile hit-test phases, and inventory input/rendering responsibilities. Object
+prototype construction and enchantment/equipment icon mappings use explicit tables.
+The Nuked OPL3 adaptation names its silent-slot predicates and separates mode/rhythm
+register writes. These are local adaptations of the already pinned sources; no
+additional upstream code, dependencies, game data or artwork is imported. Original
+integer calculations, script-call order and save-field layouts are retained. The
+scope, measured scores and completed checks are recorded in
+[`research/code-health-refactoring.json`](../research/code-health-refactoring.json).
+
 The Community Edition branding update in 0.1.48 adds an original palette-drawn information control to `playmode.cpp`, reserves its status-line space in `intrface.cpp` and reuses the existing decorated-dialog resources in `uidialog.cpp`. The modal displays shared build metadata and localized captions. No new artwork, upstream source, simulation algorithm or save format is imported.
 
 Version 0.1.47 applies presentation preferences after input dispatch while Options remains open. The existing framebuffer transition recenters Options and preserves controls/inventory windows; stale saved backgrounds are discarded. Night previews the original palette immediately without ambient-music selection. Other modal documents retain their previous presentation guard. No gameplay algorithm, original data or save format changes are introduced. Runtime packages retain compact licence/attribution notices; full provenance and development documentation remain in the embedded corresponding source ZIP.

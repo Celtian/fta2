@@ -3110,6 +3110,88 @@ void gEnchantmentDisplay::pointerMove(gPanelMessage &msg) {
 	}
 }
 
+// Keep the original display mapping separate from effect iteration.
+static void recordEnchantmentIcon(uint8 *flags, uint16 enchantment, uint8 duration) {
+	struct Mapping {
+		uint16 type, subtype;
+		uint8 positive, negative;
+	};
+	static const Mapping mappings[] = {
+	    {kEffectAttrib, kSkillIDBludgeon, iconSurestrike, iconClumsy},
+	    {kEffectAttrib, kSkillIDSwordcraft, iconSurestrike, iconClumsy},
+	    {kEffectAttrib, kSkillIDAgility, iconInnerBalance, iconClumsy},
+	    {kEffectAttrib, kSkillIDBrawn, iconBattleFever, iconBattleFever},
+	    {kEffectResist, kDamageImpact, iconResistImpact, iconResistImpact},
+	    {kEffectResist, kDamageSlash, iconResistSlash, iconResistSlash},
+	    {kEffectResist, kDamageProjectile, iconResistProjectile, iconResistProjectile},
+	    {kEffectResist, kDamageFire, iconResistFire, iconResistFire},
+	    {kEffectResist, kDamageAcid, iconResistAcid, iconResistAcid},
+	    {kEffectResist, kDamageHeat, iconResistHeat, iconResistHeat},
+	    {kEffectResist, kDamageCold, iconResistCold, iconResistCold},
+	    {kEffectResist, kDamageLightning, iconResistLightning, iconResistLightning},
+	    {kEffectResist, kDamagePoison, iconResistPoison, iconResistPoison},
+	    {kEffectResist, kDamageMental, iconResistPsionic, iconResistPsionic},
+	    {kEffectResist, kDamageDirMagic, iconResistDirectMagic, iconResistDirectMagic},
+	    {kEffectImmune, kDamageImpact, iconIronskin, iconIronskin},
+	    {kEffectImmune, kDamageSlash, iconIronskin, iconIronskin},
+	    {kEffectImmune, kDamageFire, iconImmuneFire, iconImmuneFire},
+	    {kEffectImmune, kDamageAcid, iconImmuneAcid, iconImmuneAcid},
+	    {kEffectImmune, kDamageHeat, iconImmuneHeat, iconImmuneHeat},
+	    {kEffectImmune, kDamageCold, iconImmuneCold, iconImmuneCold},
+	    {kEffectImmune, kDamageLightning, iconImmuneLightning, iconImmuneLightning},
+	    {kEffectImmune, kDamagePoison, iconImmunePoison, iconImmunePoison},
+	    {kEffectImmune, kDamageMental, iconImmunePsionic, iconImmunePsionic},
+	    {kEffectOthers, kActorPoisoned, iconPoisoned, iconPoisoned},
+	    {kEffectOthers, kActorDiseased, iconPoisoned, iconPoisoned},
+	    {kEffectOthers, kActorFear, iconAfraid, iconAfraid},
+	    {kEffectOthers, kActorParalyzed, iconParalysed, iconParalysed},
+	    {kEffectOthers, kActorSlowFall, iconCushionAir, iconCushionAir},
+	    {kEffectOthers, kActorImmobile, iconConstrained, iconConstrained},
+	    {kEffectOthers, kActorSeeInvis, iconSoulSight, iconSoulSight},
+	    {kEffectOthers, kActorInvisible, iconInvisible, iconInvisible},
+	    {kEffectOthers, kActorUndetectable, iconNumbscent, iconNumbscent},
+	    {kEffectOthers, kActorDetPoison, iconDetectPoison, iconDetectPoison},
+	    {kEffectOthers, kActorNoDrain, iconNetherWard, iconNetherWard},
+	    {kEffectOthers, kActorWaterBreathe, iconSeawalk, iconSeawalk},
+	    {kEffectOthers, kActorRepelEvil, iconProtectEvil, iconProtectEvil},
+	};
+	const auto type = getEnchantmentType(enchantment);
+	const auto subtype = getEnchantmentSubType(enchantment);
+	for (const auto &mapping : mappings) {
+		if (mapping.type != type || mapping.subtype != subtype)
+			continue;
+		const auto icon =
+		    getEnchantmentAmount(enchantment) > 0 ? mapping.positive : mapping.negative;
+		flags[icon] = duration;
+		return;
+	}
+}
+
+static void recordEquipmentIcons(uint8 *flags, const ProtoObj &proto) {
+	struct Mapping {
+		uint8 immunityBit, immuneIcon, resistanceBit, resistIcon;
+	};
+	static const Mapping mappings[] = {
+	    {kResistImpact, iconResistImpact, kResistImpact, iconResistImpact},
+	    {kResistSlash, iconResistSlash, kResistSlash, iconResistSlash},
+	    {kResistProjectile, iconResistProjectile, kResistProjectile, iconResistProjectile},
+	    {kImmuneFire, iconImmuneFire, kResistFire, iconResistFire},
+	    {kImmuneAcid, iconImmuneAcid, kResistAcid, iconResistAcid},
+	    {kImmuneHeat, iconImmuneHeat, kResistHeat, iconResistHeat},
+	    {kImmuneCold, iconImmuneCold, kResistCold, iconResistCold},
+	    {kImmuneLightning, iconImmuneLightning, kResistLightning, iconResistLightning},
+	    {kImmunePoison, iconImmunePoison, kResistPoison, iconResistPoison},
+	    {kImmuneMental, iconImmunePsionic, kResistMental, iconResistPsionic},
+	    {kResistDirMagic, iconResistDirectMagic, kResistDirMagic, iconResistDirectMagic},
+	};
+	for (const auto &mapping : mappings) {
+		if (proto.immunity & (1 << mapping.immunityBit))
+			flags[mapping.immuneIcon] = 255;
+		else if (proto.resistance & (1 << mapping.resistanceBit))
+			flags[mapping.resistIcon] = 255;
+	}
+}
+
 void gEnchantmentDisplay::setValue(PlayerActorID pID) {
 	Actor           *a = g_vm->_playerList[pID]->getActor();
 	uint8           newIconFlags[iconCount];
@@ -3131,149 +3213,9 @@ void gEnchantmentDisplay::setValue(PlayerActorID pID) {
 
 	for (ObjectID id1 = iter.first(&obj); id1 != Nothing; id1 = iter.next(&obj)) {
 		uint16 enchantmentID = obj->getExtra();
-		uint16 eType = getEnchantmentType(enchantmentID);
-		uint16 eSubType = getEnchantmentSubType(enchantmentID);
-		int16  eAmount = getEnchantmentAmount(enchantmentID);
 		uint8   duration = obj->getHitPoints();             // get hitpoints of enchant
 
-		switch (eType) {
-		case kEffectAttrib:
-			switch (eSubType) {
-//			case kSkillIDArchery:
-//			case kSkillIDShieldcraft:
-
-			case kSkillIDBludgeon:
-			case kSkillIDSwordcraft:
-				if (eAmount > 0) newIconFlags[iconSurestrike] = duration;
-				else newIconFlags[iconClumsy] = duration;
-				break;
-
-			case kSkillIDAgility:
-				if (eAmount > 0) newIconFlags[iconInnerBalance] = duration;
-				else newIconFlags[iconClumsy] = duration;
-				break;
-
-			case kSkillIDBrawn:
-				newIconFlags[iconBattleFever] = duration;
-				break;
-			}
-			break;
-
-		case kEffectResist:
-
-			switch (eSubType) {
-			case kDamageImpact:
-				newIconFlags[iconResistImpact] = duration;
-				break;
-			case kDamageSlash:
-				newIconFlags[iconResistSlash] = duration;
-				break;
-			case kDamageProjectile:
-				newIconFlags[iconResistProjectile] = duration;
-				break;
-			case kDamageFire:
-				newIconFlags[iconResistFire] = duration;
-				break;
-			case kDamageAcid:
-				newIconFlags[iconResistAcid] = duration;
-				break;
-			case kDamageHeat:
-				newIconFlags[iconResistHeat] = duration;
-				break;
-			case kDamageCold:
-				newIconFlags[iconResistCold] = duration;
-				break;
-			case kDamageLightning:
-				newIconFlags[iconResistLightning] = duration;
-				break;
-			case kDamagePoison:
-				newIconFlags[iconResistPoison] = duration;
-				break;
-			case kDamageMental:
-				newIconFlags[iconResistPsionic] = duration;
-				break;
-			case kDamageDirMagic:
-				newIconFlags[iconResistDirectMagic] = duration;
-				break;
-			}
-			break;
-
-		case kEffectImmune:
-			switch (eSubType) {
-			case kDamageImpact:
-				newIconFlags[iconIronskin] = duration;
-				break;
-			case kDamageSlash:
-				newIconFlags[iconIronskin] = duration;
-				break;
-			case kDamageFire:
-				newIconFlags[iconImmuneFire] = duration;
-				break;
-			case kDamageAcid:
-				newIconFlags[iconImmuneAcid] = duration;
-				break;
-			case kDamageHeat:
-				newIconFlags[iconImmuneHeat] = duration;
-				break;
-			case kDamageCold:
-				newIconFlags[iconImmuneCold] = duration;
-				break;
-			case kDamageLightning:
-				newIconFlags[iconImmuneLightning] = duration;
-				break;
-			case kDamagePoison:
-				newIconFlags[iconImmunePoison] = duration;
-				break;
-			case kDamageMental:
-				newIconFlags[iconImmunePsionic] = duration;
-				break;
-			}
-			break;
-
-		case kEffectOthers:
-			switch (eSubType) {
-			case kActorPoisoned:
-			case kActorDiseased:
-				newIconFlags[iconPoisoned] = duration;
-				break;
-
-			case kActorFear:
-				newIconFlags[iconAfraid] = duration;
-				break;
-			case kActorParalyzed:
-				newIconFlags[iconParalysed] = duration;
-				break; // iconFrozen ??
-			case kActorSlowFall:
-				newIconFlags[iconCushionAir] = duration;
-				break;
-			case kActorImmobile:
-				newIconFlags[iconConstrained] = duration;
-				break;
-			case kActorSeeInvis:
-				newIconFlags[iconSoulSight] = duration;
-				break;
-			case kActorInvisible:
-				newIconFlags[iconInvisible] = duration;
-				break;
-			case kActorUndetectable:
-				newIconFlags[iconNumbscent] = duration;
-				break;
-			case kActorDetPoison:
-				newIconFlags[iconDetectPoison] = duration;
-				break;
-			case kActorNoDrain:
-				newIconFlags[iconNetherWard] = duration;
-				break;
-			case kActorWaterBreathe:
-				newIconFlags[iconSeawalk] = duration;
-				break;
-			case kActorRepelEvil:
-				newIconFlags[iconProtectEvil] = duration;
-				break;
-//			case kActorRepelUndead: newIconFlags[iconProtectUndead] = duration; break;
-//			case actorRepelGhosts: newIconFlags[iconProtectGhosts] = duration; break;
-			}
-		}
+		recordEnchantmentIcon(newIconFlags, enchantmentID, duration);
 	}
 
 	while (cIter.next(&obj)) {
@@ -3282,38 +3224,7 @@ void gEnchantmentDisplay::setValue(PlayerActorID pID) {
 
 		if ((cSet & (ProtoObj::kIsArmor | ProtoObj::kIsWeapon | ProtoObj::kIsWearable))
 		        &&  proto->isObjectBeingUsed(obj)) {
-			if (proto->immunity & (1 << kResistImpact))            newIconFlags[iconResistImpact] = 255;
-			else if (proto->resistance & (1 << kResistImpact)) newIconFlags[iconResistImpact] = 255;
-
-			if (proto->immunity & (1 << kResistSlash))         newIconFlags[iconResistSlash] = 255;
-			else if (proto->resistance & (1 << kResistSlash))  newIconFlags[iconResistSlash] = 255;
-
-			if (proto->immunity & (1 << kResistProjectile))        newIconFlags[iconResistProjectile] = 255;
-			else if (proto->resistance & (1 << kResistProjectile)) newIconFlags[iconResistProjectile] = 255;
-
-			if (proto->immunity & (1 << kImmuneFire))          newIconFlags[iconImmuneFire] = 255;
-			else if (proto->resistance & (1 << kResistFire))   newIconFlags[iconResistFire] = 255;
-
-			if (proto->immunity & (1 << kImmuneAcid))          newIconFlags[iconImmuneAcid] = 255;
-			else if (proto->resistance & (1 << kResistAcid))   newIconFlags[iconResistAcid] = 255;
-
-			if (proto->immunity & (1 << kImmuneHeat))          newIconFlags[iconImmuneHeat] = 255;
-			else if (proto->resistance & (1 << kResistHeat))   newIconFlags[iconResistHeat] = 255;
-
-			if (proto->immunity & (1 << kImmuneCold))          newIconFlags[iconImmuneCold] = 255;
-			else if (proto->resistance & (1 << kResistCold))   newIconFlags[iconResistCold] = 255;
-
-			if (proto->immunity & (1 << kImmuneLightning))     newIconFlags[iconImmuneLightning] = 255;
-			else if (proto->resistance & (1 << kResistLightning)) newIconFlags[iconResistLightning] = 255;
-
-			if (proto->immunity & (1 << kImmunePoison))        newIconFlags[iconImmunePoison] = 255;
-			else if (proto->resistance & (1 << kResistPoison)) newIconFlags[iconResistPoison] = 255;
-
-			if (proto->immunity & (1 << kImmuneMental))        newIconFlags[iconImmunePsionic] = 255;
-			else if (proto->resistance & (1 << kResistMental)) newIconFlags[iconResistPsionic] = 255;
-
-			if (proto->immunity & (1 << kResistDirMagic))      newIconFlags[iconResistDirectMagic] = 255;
-			else if (proto->resistance & (1 << kResistDirMagic))newIconFlags[iconResistDirectMagic] = 255;
+			recordEquipmentIcons(newIconFlags, *proto);
 		}
 	}
 

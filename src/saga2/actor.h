@@ -951,6 +951,14 @@ public:
 	void evaluateNeeds();
 
 	//  Called every frame to update the state of this actor
+	void updateAssignmentGoal();
+	void updatePreservationGoal();
+	void updateAttackGoal();
+	void updateAvoidanceGoal();
+	void evaluatePlayerNeeds();
+	void evaluateAutonomousNeeds();
+	void updateFightStance();
+	void updateIdleAnimation();
 	void updateState();
 
 	void handleTaskCompletion(TaskResult result);

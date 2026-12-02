@@ -2,6 +2,16 @@
 
 The product consists of `fta2-ce`, its own platform layer and the imported SAGA2 gameplay algorithms. The ScummVM development reference is built separately and is not linked into the product.
 
+Large SAGA2 implementation units are divided by responsibility: `actor_*` separates
+prototype actions, behavior and animation; `object_*` separates world loading,
+sensors, iterators and presentation; `motion_*` separates commands, archives and
+per-frame action families; `path_*` separates terrain/masks and nearby-site search;
+`tile_*` separates active terrain, resources, platforms, picking and rendering.
+Private implementation headers retain the shared state and type declarations.
+The native `probe_*` files similarly separate deterministic integration scenarios
+and share internal input drivers. These boundaries do not change simulation order
+or the original serialized layouts.
+
 | Component | Responsibility |
 |---|---|
 | `src/main.cpp` | CLI, user paths, data validation and direct game startup |
