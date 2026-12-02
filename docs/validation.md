@@ -4,6 +4,43 @@ The result is a standalone C++20 engine using SDL 3.4.18. It was built and run o
 
 The reference is a separate SAGA2 build at revision `1a3e816afd5ddc41cc2a5c51a5da292e6d61758c`, modified only by the supplied reference patches. Successful startup with DOS resources was verified before separating the engine. The missing `FTA2WIN.EXE` dependency was resolved by extracting the actual DOS resources.
 
+## Code Health minimum 4.5 (2026-12-02)
+
+Results are recorded in [`research/code-health-4.5-validation.json`](../research/code-health-4.5-validation.json).
+A fresh scan attempted all 296 C++ implementation/header and Python files under
+`src/`, `tests/` and `tools/`: 244 received scores, while 52 headers returned no
+score. Every scored file reaches 4.5; the minimum is 4.52. All thirteen previously
+sub-4.5 files, the extracted map/exploration probe and the existing indicator file
+receiving the portrait widget were measured. No metric suppressions, threshold
+changes or dependency upgrades were used. Scores remain file-level measurements.
+
+Linux Release and ASan/LSan builds pass 12/12 public tests. Each build passes two
+classic, two widescreen and two localization processes. Leak detection remains
+enabled on the host because sandbox thread inspection prevents LeakSanitizer
+completion. Public Git-tool tests use an isolated temporary directory and ignore
+global/system Git configuration. Eight original villager-death scenarios pass in
+Release.
+
+The prior integration source fingerprints match baseline commit
+`15fef12d4ae4d08d3bc20511b307203e3b1ba4bc`. Compared with that verified baseline,
+all 2,960 PPM/portrait-RAW captures, 94 metadata files and 2,794 chunks across 90
+saves are identical, including native metadata. Release and sanitizer outputs
+also match all 1,498 classic/widescreen images and 2,414 chunks across 78 saves.
+The rebuilt pinned reference matches both Release and both sanitizer classic
+processes: two images, four checkpoints and all thirty original chunks in each of
+two saves, allowing only the existing About icon.
+
+Differential checks against the baseline match 1.2 million four-channel OPL3
+frames in both stereo-extension modes. A synthetic MIDI driver trace matches all
+7,158 emitted events and tracker states across twelve scenarios and 6,000 timer
+steps, including smart/ordinary seeking, note recycling/expiration, multiple
+subtracks, pause/resume, driver readiness and out-of-range seek restoration.
+
+All 54 original installation files remain unchanged. Windows/MSVC, macOS,
+distribution packaging, manual hardware input and a full playthrough were not
+rerun for this pass. The previous Windows ZIP remains unchanged. Development-alpha
+status is retained.
+
 ## Code Health minimum 4.0 (2026-12-02)
 
 Results are recorded in [`research/code-health-4-validation.json`](../research/code-health-4-validation.json).

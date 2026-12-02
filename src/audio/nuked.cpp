@@ -256,40 +256,10 @@ static void OPL3_EnvelopeUpdateRate(opl3_slot *slot)
     }
 }
 
-static void OPL3_EnvelopeCalc(opl3_slot *slot)
+static uint8_t OPL3_EnvelopeShift(opl3_slot *slot, uint8_t rate_hi, uint8_t rate_lo,
+                                  uint8_t nonzero)
 {
-    uint8_t nonzero;
-    uint8_t rate_hi;
-    uint8_t rate_lo;
-    uint8_t reg_rate = 0;
     uint8_t eg_shift, shift;
-    uint16_t eg_rout;
-    int16_t eg_inc;
-    uint8_t eg_off;
-    uint8_t reset = 0;
-
-    slot->eg_out = slot->eg_rout + slot->eg_tl_ksl + *slot->trem;
-    if (slot->key && slot->eg_gen == envelope_gen_num_release)
-    {
-        reset = 1;
-        reg_rate = slot->eg_rates[0];
-    }
-    else
-    {
-        reg_rate = slot->eg_rates[slot->eg_gen];
-    }
-    slot->pg_reset = reset;
-    nonzero = (reg_rate != 0);
-    if (reset)
-    {
-        rate_hi = slot->eg_rate_hi[0];
-        rate_lo = slot->eg_rate_lo[0];
-    }
-    else
-    {
-        rate_hi = slot->eg_rate_hi[slot->eg_gen];
-        rate_lo = slot->eg_rate_lo[slot->eg_gen];
-    }
     eg_shift = rate_hi + slot->chip->eg_add;
     shift = 0;
     if (nonzero)
@@ -327,23 +297,14 @@ static void OPL3_EnvelopeCalc(opl3_slot *slot)
             }
         }
     }
-    eg_rout = slot->eg_rout;
-    eg_inc = 0;
-    eg_off = 0;
-    /* Instant attack */
-    if (reset && rate_hi == 0x0f)
-    {
-        eg_rout = 0x00;
-    }
-    /* Envelope off */
-    if ((slot->eg_rout & 0x1f8) == 0x1f8)
-    {
-        eg_off = 1;
-    }
-    if (slot->eg_gen != envelope_gen_num_attack && !reset && eg_off)
-    {
-        eg_rout = 0x1ff;
-    }
+    return shift;
+}
+
+static int16_t OPL3_EnvelopeIncrement(opl3_slot *slot, uint8_t shift, uint8_t rate_hi,
+                                      uint8_t reset)
+{
+    int16_t eg_inc = 0;
+    uint8_t eg_off = ((slot->eg_rout & 0x1f8) == 0x1f8);
     switch (slot->eg_gen)
     {
     case envelope_gen_num_attack:
@@ -374,6 +335,62 @@ static void OPL3_EnvelopeCalc(opl3_slot *slot)
         }
         break;
     }
+    return eg_inc;
+}
+
+static void OPL3_EnvelopeCalc(opl3_slot *slot)
+{
+    uint8_t nonzero;
+    uint8_t rate_hi;
+    uint8_t rate_lo;
+    uint8_t reg_rate = 0;
+    uint8_t shift;
+    uint16_t eg_rout;
+    int16_t eg_inc;
+    uint8_t eg_off;
+    uint8_t reset = 0;
+
+    slot->eg_out = slot->eg_rout + slot->eg_tl_ksl + *slot->trem;
+    if (slot->key && slot->eg_gen == envelope_gen_num_release)
+    {
+        reset = 1;
+        reg_rate = slot->eg_rates[0];
+    }
+    else
+    {
+        reg_rate = slot->eg_rates[slot->eg_gen];
+    }
+    slot->pg_reset = reset;
+    nonzero = (reg_rate != 0);
+    if (reset)
+    {
+        rate_hi = slot->eg_rate_hi[0];
+        rate_lo = slot->eg_rate_lo[0];
+    }
+    else
+    {
+        rate_hi = slot->eg_rate_hi[slot->eg_gen];
+        rate_lo = slot->eg_rate_lo[slot->eg_gen];
+    }
+    shift = OPL3_EnvelopeShift(slot, rate_hi, rate_lo, nonzero);
+    eg_rout = slot->eg_rout;
+    eg_inc = 0;
+    eg_off = 0;
+    /* Instant attack */
+    if (reset && rate_hi == 0x0f)
+    {
+        eg_rout = 0x00;
+    }
+    /* Envelope off */
+    if ((slot->eg_rout & 0x1f8) == 0x1f8)
+    {
+        eg_off = 1;
+    }
+    if (slot->eg_gen != envelope_gen_num_attack && !reset && eg_off)
+    {
+        eg_rout = 0x1ff;
+    }
+    eg_inc = OPL3_EnvelopeIncrement(slot, shift, rate_hi, reset);
     slot->eg_rout = (eg_rout + eg_inc) & 0x1ff;
     /* Key off */
     if (reset)
@@ -763,6 +780,43 @@ static void OPL3_ChannelWriteB0(opl3_channel *channel, uint8_t data)
     }
 }
 
+static void OPL3_SetTwoOpModulation(opl3_channel *channel)
+{
+    channel->slotz[0]->mod = &channel->slotz[0]->fbmod;
+    channel->slotz[1]->mod = (channel->alg & 1) ? &channel->chip->zeromod : &channel->slotz[0]->out;
+}
+
+static void OPL3_SetFourOpRouting(opl3_channel *channel)
+{
+    struct Routing
+    {
+        uint8_t modulation[4], output[4], count;
+    };
+    /* Sources: silence, feedback, paired modulator/carrier, local modulator/carrier. */
+    static const Routing algorithms[4] = {{{1, 2, 3, 4}, {5, 0, 0, 0}, 1},
+                                          {{1, 2, 0, 4}, {3, 5, 0, 0}, 2},
+                                          {{1, 0, 3, 4}, {2, 5, 0, 0}, 2},
+                                          {{1, 0, 3, 0}, {2, 4, 5, 0}, 3}};
+    int16_t *sources[6] = {&channel->chip->zeromod,       &channel->pair->slotz[0]->fbmod,
+                           &channel->pair->slotz[0]->out, &channel->pair->slotz[1]->out,
+                           &channel->slotz[0]->out,       &channel->slotz[1]->out};
+    const Routing *routing = &algorithms[channel->alg & 3];
+    for (uint8_t index = 0; index < 4; ++index)
+    {
+        channel->pair->out[index] = &channel->chip->zeromod;
+    }
+    channel->pair->out_cnt = 0;
+    channel->pair->slotz[0]->mod = sources[routing->modulation[0]];
+    channel->pair->slotz[1]->mod = sources[routing->modulation[1]];
+    channel->slotz[0]->mod = sources[routing->modulation[2]];
+    channel->slotz[1]->mod = sources[routing->modulation[3]];
+    for (uint8_t index = 0; index < 4; ++index)
+    {
+        channel->out[index] = sources[routing->output[index]];
+    }
+    channel->out_cnt = routing->count;
+}
+
 static void OPL3_ChannelSetupAlgBody(opl3_channel *channel)
 {
     if (channel->chtype == ch_drum)
@@ -773,17 +827,7 @@ static void OPL3_ChannelSetupAlgBody(opl3_channel *channel)
             channel->slotz[1]->mod = &channel->chip->zeromod;
             return;
         }
-        switch (channel->alg & 0x01)
-        {
-        case 0x00:
-            channel->slotz[0]->mod = &channel->slotz[0]->fbmod;
-            channel->slotz[1]->mod = &channel->slotz[0]->out;
-            break;
-        case 0x01:
-            channel->slotz[0]->mod = &channel->slotz[0]->fbmod;
-            channel->slotz[1]->mod = &channel->chip->zeromod;
-            break;
-        }
+        OPL3_SetTwoOpModulation(channel);
         return;
     }
     if (channel->alg & 0x08)
@@ -792,83 +836,15 @@ static void OPL3_ChannelSetupAlgBody(opl3_channel *channel)
     }
     if (channel->alg & 0x04)
     {
-        channel->pair->out[0] = &channel->chip->zeromod;
-        channel->pair->out[1] = &channel->chip->zeromod;
-        channel->pair->out[2] = &channel->chip->zeromod;
-        channel->pair->out[3] = &channel->chip->zeromod;
-        channel->pair->out_cnt = 0;
-        switch (channel->alg & 0x03)
-        {
-        case 0x00:
-            channel->pair->slotz[0]->mod = &channel->pair->slotz[0]->fbmod;
-            channel->pair->slotz[1]->mod = &channel->pair->slotz[0]->out;
-            channel->slotz[0]->mod = &channel->pair->slotz[1]->out;
-            channel->slotz[1]->mod = &channel->slotz[0]->out;
-            channel->out[0] = &channel->slotz[1]->out;
-            channel->out[1] = &channel->chip->zeromod;
-            channel->out[2] = &channel->chip->zeromod;
-            channel->out[3] = &channel->chip->zeromod;
-            channel->out_cnt = 1;
-            break;
-        case 0x01:
-            channel->pair->slotz[0]->mod = &channel->pair->slotz[0]->fbmod;
-            channel->pair->slotz[1]->mod = &channel->pair->slotz[0]->out;
-            channel->slotz[0]->mod = &channel->chip->zeromod;
-            channel->slotz[1]->mod = &channel->slotz[0]->out;
-            channel->out[0] = &channel->pair->slotz[1]->out;
-            channel->out[1] = &channel->slotz[1]->out;
-            channel->out[2] = &channel->chip->zeromod;
-            channel->out[3] = &channel->chip->zeromod;
-            channel->out_cnt = 2;
-            break;
-        case 0x02:
-            channel->pair->slotz[0]->mod = &channel->pair->slotz[0]->fbmod;
-            channel->pair->slotz[1]->mod = &channel->chip->zeromod;
-            channel->slotz[0]->mod = &channel->pair->slotz[1]->out;
-            channel->slotz[1]->mod = &channel->slotz[0]->out;
-            channel->out[0] = &channel->pair->slotz[0]->out;
-            channel->out[1] = &channel->slotz[1]->out;
-            channel->out[2] = &channel->chip->zeromod;
-            channel->out[3] = &channel->chip->zeromod;
-            channel->out_cnt = 2;
-            break;
-        case 0x03:
-            channel->pair->slotz[0]->mod = &channel->pair->slotz[0]->fbmod;
-            channel->pair->slotz[1]->mod = &channel->chip->zeromod;
-            channel->slotz[0]->mod = &channel->pair->slotz[1]->out;
-            channel->slotz[1]->mod = &channel->chip->zeromod;
-            channel->out[0] = &channel->pair->slotz[0]->out;
-            channel->out[1] = &channel->slotz[0]->out;
-            channel->out[2] = &channel->slotz[1]->out;
-            channel->out[3] = &channel->chip->zeromod;
-            channel->out_cnt = 3;
-            break;
-        }
+        OPL3_SetFourOpRouting(channel);
+        return;
     }
-    else
-    {
-        switch (channel->alg & 0x01)
-        {
-        case 0x00:
-            channel->slotz[0]->mod = &channel->slotz[0]->fbmod;
-            channel->slotz[1]->mod = &channel->slotz[0]->out;
-            channel->out[0] = &channel->slotz[1]->out;
-            channel->out[1] = &channel->chip->zeromod;
-            channel->out[2] = &channel->chip->zeromod;
-            channel->out[3] = &channel->chip->zeromod;
-            channel->out_cnt = 1;
-            break;
-        case 0x01:
-            channel->slotz[0]->mod = &channel->slotz[0]->fbmod;
-            channel->slotz[1]->mod = &channel->chip->zeromod;
-            channel->out[0] = &channel->slotz[0]->out;
-            channel->out[1] = &channel->slotz[1]->out;
-            channel->out[2] = &channel->chip->zeromod;
-            channel->out[3] = &channel->chip->zeromod;
-            channel->out_cnt = 2;
-            break;
-        }
-    }
+    OPL3_SetTwoOpModulation(channel);
+    channel->out[0] = (channel->alg & 1) ? &channel->slotz[0]->out : &channel->slotz[1]->out;
+    channel->out[1] = (channel->alg & 1) ? &channel->slotz[1]->out : &channel->chip->zeromod;
+    channel->out[2] = &channel->chip->zeromod;
+    channel->out[3] = &channel->chip->zeromod;
+    channel->out_cnt = (channel->alg & 1) + 1;
 }
 
 #if OPL_QUIRK_CHANNELSAMPLEDELAY
@@ -1585,45 +1561,26 @@ void OPL3_WriteReg(opl3_chip *chip, uint16_t reg, uint8_t v)
 {
     uint8_t high = (reg >> 8) & 0x01;
     uint8_t regm = reg & 0xff;
+    typedef void (*SlotWriter)(opl3_slot *, uint8_t);
+    static const SlotWriter slotWriters[16] = {
+        nullptr,          nullptr,          OPL3_SlotWrite20, OPL3_SlotWrite20,
+        OPL3_SlotWrite40, OPL3_SlotWrite40, OPL3_SlotWrite60, OPL3_SlotWrite60,
+        OPL3_SlotWrite80, OPL3_SlotWrite80, nullptr,          nullptr,
+        nullptr,          nullptr,          OPL3_SlotWriteE0, OPL3_SlotWriteE0};
+    SlotWriter writer = slotWriters[regm >> 4];
+    if (writer)
+    {
+        int slot = ad_slot[regm & 0x1fu];
+        if (slot >= 0)
+        {
+            writer(&chip->slot[18u * high + slot], v);
+        }
+        return;
+    }
     switch (regm & 0xf0)
     {
     case 0x00:
         OPL3_WriteMode(chip, high, regm, v);
-        break;
-    case 0x20:
-    case 0x30:
-        if (ad_slot[regm & 0x1fu] >= 0)
-        {
-            OPL3_SlotWrite20(&chip->slot[18u * high + ad_slot[regm & 0x1fu]], v);
-        }
-        break;
-    case 0x40:
-    case 0x50:
-        if (ad_slot[regm & 0x1fu] >= 0)
-        {
-            OPL3_SlotWrite40(&chip->slot[18u * high + ad_slot[regm & 0x1fu]], v);
-        }
-        break;
-    case 0x60:
-    case 0x70:
-        if (ad_slot[regm & 0x1fu] >= 0)
-        {
-            OPL3_SlotWrite60(&chip->slot[18u * high + ad_slot[regm & 0x1fu]], v);
-        }
-        break;
-    case 0x80:
-    case 0x90:
-        if (ad_slot[regm & 0x1fu] >= 0)
-        {
-            OPL3_SlotWrite80(&chip->slot[18u * high + ad_slot[regm & 0x1fu]], v);
-        }
-        break;
-    case 0xe0:
-    case 0xf0:
-        if (ad_slot[regm & 0x1fu] >= 0)
-        {
-            OPL3_SlotWriteE0(&chip->slot[18u * high + ad_slot[regm & 0x1fu]], v);
-        }
         break;
     case 0xa0:
         if ((regm & 0x0f) < 9)

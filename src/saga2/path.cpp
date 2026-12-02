@@ -855,34 +855,28 @@ void PathRequest::finish() {
 				cell = cellArray->getCell(_bestPlatform, _bestLoc.u, _bestLoc.v);
 				assert(cell != nullptr);
 
-				if (cell->direction != kDirInvalid) {
-					if (cell->direction != prevDir
-					        ||  ABS(cell->height - prevHeight) > kMaxStepHeight) {
-						if (res <= tempResult) break;
-
-						coords.u =
-						    (_bestLoc.u << kTileUVShift)
-						    +   _baseCoords.u
-						    +   kTileUVSize / 2;
-						coords.v =
-						    (_bestLoc.v << kTileUVShift)
-						    +   _baseCoords.v
-						    +   kTileUVSize / 2;
-						coords.z = cell->height;
-						*--res = coords;
-
-						prevDir = cell->direction;
-						prevHeight = cell->height;
-					}
-
-					reverseDir = (cell->direction + 4) & 0x07;
-					_bestLoc += tDirTable2[reverseDir];
-					assert(_bestLoc.u >= 0 && _bestLoc.u < searchDiameter);
-					assert(_bestLoc.v >= 0 && _bestLoc.v < searchDiameter);
-					_bestPlatform -= cell->platformDelta;
-					assert(_bestPlatform < kMaxPlatforms);
-				} else
+				if (cell->direction == kDirInvalid)
 					break;
+
+				if (cell->direction != prevDir || ABS(cell->height - prevHeight) > kMaxStepHeight) {
+					if (res <= tempResult)
+						break;
+
+					coords.u = (_bestLoc.u << kTileUVShift) + _baseCoords.u + kTileUVSize / 2;
+					coords.v = (_bestLoc.v << kTileUVShift) + _baseCoords.v + kTileUVSize / 2;
+					coords.z = cell->height;
+					*--res = coords;
+
+					prevDir = cell->direction;
+					prevHeight = cell->height;
+				}
+
+				reverseDir = (cell->direction + 4) & 0x07;
+				_bestLoc += tDirTable2[reverseDir];
+				assert(_bestLoc.u >= 0 && _bestLoc.u < searchDiameter);
+				assert(_bestLoc.v >= 0 && _bestLoc.v < searchDiameter);
+				_bestPlatform -= cell->platformDelta;
+				assert(_bestPlatform < kMaxPlatforms);
 			}
 
 			if (resultSteps) {

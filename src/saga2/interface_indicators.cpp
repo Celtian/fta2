@@ -28,7 +28,7 @@
 #include "saga2/blitters.h"
 #include "saga2/objects.h"
 #include "saga2/contain.h"
-#include "saga2/intrface.h"
+#include "saga2/interface_internal.h"
 #include "saga2/grabinfo.h"
 #include "saga2/uidialog.h"
 #include "saga2/motion.h"
@@ -57,6 +57,98 @@ struct ImageHeader {
 	int16 compress;
 	int8 data[2];
 };
+
+// The original portrait names are part of the compressed artwork.
+class LocalizedNamePlate : public GfxCompImage {
+	struct Letter {
+		bool fromPhillip;
+		int x, width;
+		bool acute = false, isF = false;
+	};
+	struct LetterPosition {
+		int destination, layer;
+		byte color;
+	};
+	static void paintLetter(std::vector<byte> &pixels, const std::vector<byte> &source,
+							const Letter &letter, LetterPosition position) {
+		const auto [destination, layer, color] = position;
+		for (int y = 2; y < 13; ++y) {
+			for (int x = 0; x < letter.width; ++x) {
+				bool ink = source[y * 65 + letter.x + x] == 10;
+				// P supplies F's stem and crossbars; remove its bowl sides.
+				if (letter.isF && (y == 5 || y == 6) && x >= 2)
+					ink = false;
+				if (letter.acute && ((y == 2 && x >= 4) || (y == 3 && x >= 3 && x <= 4)))
+					ink = true;
+				const int dx = destination + x - layer, dy = y + layer;
+				if (ink && dx >= 2 && dx < 64 && dy < 15)
+					pixels[dy * 65 + dx] = color;
+			}
+		}
+	}
+	void drawClipped(gPort &port, const Point16 &offset, const Rect16 &clip) override {
+		void *image = getCurrentCompImage();
+		if (Native::language() != Native::Language::Czech || image == namePlateImages[2]) {
+			GfxCompImage::drawClipped(port, offset, clip);
+			return;
+		}
+		if (!image || !_extent.overlap(clip))
+			return;
+		gPixelMap stamp;
+		stamp._size = Point16(65, 15);
+		std::vector<byte> pixels(stamp.bytes(), 0);
+		stamp._data = pixels.data();
+		gPort temporary;
+		temporary.setMap(&stamp);
+		drawCompressedImage(temporary, Point16(0, 0), image);
+		// Keep the engraved lettering from the user's artwork, including its bold
+		// strokes. A UI font does not match these names. No extracted art is stored.
+		std::vector<byte> julian(stamp.bytes(), 0), phillip(stamp.bytes(), 0);
+		stamp._data = julian.data();
+		temporary.setMap(&stamp);
+		drawCompressedImage(temporary, Point16(0, 0), namePlateImages[0]);
+		stamp._data = phillip.data();
+		temporary.setMap(&stamp);
+		drawCompressedImage(temporary, Point16(0, 0), namePlateImages[1]);
+		stamp._data = pixels.data();
+		// Tile clear, textured pixels over the complete old text and its shadow.
+		// The last three rows also contain English lettering, not a bottom border.
+		const auto original = pixels;
+		for (int y = 3; y < 15; ++y)
+			for (int x = 10; x < 56; ++x)
+				pixels[y * 65 + x] = original[y * 65 + 56 + (x - 10) % 9];
+
+		const Letter julianLetters[] = {{false, 15, 6}, {false, 22, 6},		  {false, 29, 3},
+										{false, 34, 2}, {false, 38, 6, true}, {false, 46, 6}};
+		const Letter filipLetters[] = {
+			{true, 14, 6, false, true}, {true, 30, 2}, {true, 34, 3}, {true, 44, 2}, {true, 48, 6}};
+		const bool first = image == namePlateImages[0];
+		const Letter *letters = first ? julianLetters : filipLetters;
+		const int count = first ? ARRAYSIZE(julianLetters) : ARRAYSIZE(filipLetters);
+		int width = -2;
+		for (int i = 0; i < count; ++i)
+			width += letters[i].width + 2;
+		// Paint the three original shadow tones before the white foreground.
+		for (int layer = 3; layer >= 0; --layer) {
+			int destination = (65 - width) / 2;
+			const byte color = layer == 3 ? 17 : layer == 2 ? 19 : layer == 1 ? 24 : 10;
+			for (int i = 0; i < count; ++i) {
+				const auto &letter = letters[i];
+				const auto &source = letter.fromPhillip ? phillip : julian;
+				paintLetter(pixels, source, letter, {destination, layer, color});
+				destination += letter.width + 2;
+			}
+		}
+		port.bltPixels(stamp, 0, 0, _extent.x - offset.x, _extent.y - offset.y, 65, 15);
+	}
+
+  public:
+	using GfxCompImage::GfxCompImage;
+};
+
+GfxCompImage *createLocalizedNamePlate(gPanelList &list, const Rect16 &box, void *image) {
+	return new LocalizedNamePlate(list, box, image, 0, nullptr);
+}
 
 CPlaqText::CPlaqText(gPanelList     &list,
                      const Rect16  &box,

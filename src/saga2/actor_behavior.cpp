@@ -98,53 +98,41 @@ void Actor::evaluateNeeds() {
 void Actor::evaluatePlayerNeeds() {
 	if (g_vm->_act->_combatBehaviorEnabled) {
 		SenseInfo info;
-
 		if (canSenseActorProperty(info, kMaxSenseRange, kActorPropIDEnemy) ||
 		    canSenseActorPropertyIndirectly(info, kMaxSenseRange, kActorPropIDEnemy)) {
 			PlayerActorID playerID = _disposition - kDispositionPlayer;
-
 			if (isAggressive(playerID))
 				setGoal(kActorGoalAttackEnemy);
-			else {
-				if (_leader != nullptr && inBandingRange())
-					setGoal(kActorGoalAvoidEnemies);
-				else
-					setGoal(kActorGoalPreserveSelf);
-			}
-		} else if (_leader != nullptr && inBandingRange()) {
-			setGoal(kActorGoalFollowLeader);
-		} else {
-			setGoal(kActorGoalFollowAssignment);
+			else if (_leader != nullptr && inBandingRange())
+				setGoal(kActorGoalAvoidEnemies);
+			else
+				setGoal(kActorGoalPreserveSelf);
+			return;
 		}
-	} else if (_leader != nullptr && inBandingRange()) {
-		setGoal(kActorGoalFollowLeader);
-	} else {
-		setGoal(kActorGoalFollowAssignment);
 	}
+	if (_leader != nullptr && inBandingRange())
+		setGoal(kActorGoalFollowLeader);
+	else
+		setGoal(kActorGoalFollowAssignment);
+}
+
+static bool hasUsableCombatWeapon(Actor &actor) {
+	GameObject *object;
+	ContainerIterator iter(&actor);
+	while (iter.next(&object) != Nothing) {
+		ProtoObj *proto = object->proto();
+		if ((proto->containmentSet() & ProtoObj::kIsWeapon) &&
+			actor.isActionAvailable(proto->fightStanceAction(actor.thisID())))
+			return true;
+	}
+	return actor.isActionAvailable(kActionSwingHigh) ||
+		   actor.isActionAvailable(kActionTwoHandSwingHigh);
 }
 
 void Actor::evaluateAutonomousNeeds() {
 	if (_disposition == kDispositionEnemy && _appearance != nullptr &&
 	    !hasEffect(kActorNotDefenseless)) {
-		GameObject *obj;
-		bool foundWeapon = false;
-		ContainerIterator iter(this);
-
-		while (iter.next(&obj) != Nothing) {
-			ProtoObj *proto = obj->proto();
-
-			if ((proto->containmentSet() & ProtoObj::kIsWeapon) &&
-			    isActionAvailable(proto->fightStanceAction(thisID()))) {
-				foundWeapon = true;
-				break;
-			}
-		}
-
-		if (!foundWeapon &&
-		    (isActionAvailable(kActionSwingHigh) || isActionAvailable(kActionTwoHandSwingHigh)))
-			foundWeapon = true;
-
-		if (!foundWeapon)
+		if (!hasUsableCombatWeapon(*this))
 			_flags |= kAFAfraid;
 	}
 
@@ -412,6 +400,38 @@ void Actor::handleOffensiveAct(Actor *attacker) {
 //	This function will cause the actor to react appropriately to taking
 //	damage.
 
+static uint32 damageMoraleThreshold(Actor &actor, uint8 damage, uint8 combatBehavior) {
+	int16 i, fellowBandMembers, vitality = actor._effectiveStats.vitality;
+	uint32 moraleBase = ((int32)damage << 16) / vitality, bonus = 0;
+
+	//  Adjustment added by Talin to globally reduce the amount of cowardice
+	//  in the game. I may reduce it further depending on playtesting.
+	moraleBase /= 3;
+
+	//  Adjust morale base according to the combat behavior
+	if (combatBehavior == kBehaviorCowardly)
+		moraleBase += moraleBase / 2;
+	else if (combatBehavior == kBehaviorBerserk)
+		moraleBase -= moraleBase / 2;
+
+	//  Determine how many fellow band members this actor has.
+	if (actor._leader != nullptr)
+		fellowBandMembers = actor._leader->_followers->size();
+	else if (actor._followers != nullptr)
+		fellowBandMembers = actor._followers->size();
+	else
+		fellowBandMembers = 0;
+
+	//  REM: this calculation can be done via a lookup table
+	for (i = 0; i < fellowBandMembers; i++)
+		bonus += ((1 << 16) - bonus) >> 4;
+
+	//  Adjust the morale base to acount for the number of fellow band
+	//  members
+	moraleBase -= bonus * moraleBase >> 16;
+	return moraleBase;
+}
+
 void Actor::handleDamageTaken(uint8 damage) {
 	uint8 combatBehavior = ((ActorProto *)_prototype)->combatBehavior;
 
@@ -431,34 +451,7 @@ void Actor::handleDamageTaken(uint8 damage) {
 			if ((uint16)g_vm->_rnd->getRandomNumber(0xffff) <= 0x3fff)
 				_flags &= ~kAFAfraid;
 		} else {
-			int16 i, fellowBandMembers, vitality = _effectiveStats.vitality;
-			uint32 moraleBase = ((int32)damage << 16) / vitality, bonus = 0;
-
-			//  Adjustment added by Talin to globally reduce the amount of cowardice
-			//  in the game. I may reduce it further depending on playtesting.
-			moraleBase /= 3;
-
-			//  Adjust morale base according to the combat behavior
-			if (combatBehavior == kBehaviorCowardly)
-				moraleBase += moraleBase / 2;
-			else if (combatBehavior == kBehaviorBerserk)
-				moraleBase -= moraleBase / 2;
-
-			//  Determine how many fellow band members this actor has.
-			if (_leader != nullptr)
-				fellowBandMembers = _leader->_followers->size();
-			else if (_followers != nullptr)
-				fellowBandMembers = _followers->size();
-			else
-				fellowBandMembers = 0;
-
-			//  REM: this calculation can be done via a lookup table
-			for (i = 0; i < fellowBandMembers; i++)
-				bonus += ((1 << 16) - bonus) >> 4;
-
-			//  Adjust the morale base to acount for the number of fellow band
-			//  members
-			moraleBase -= bonus * moraleBase >> 16;
+			uint32 moraleBase = damageMoraleThreshold(*this, damage, combatBehavior);
 
 			//  Test this actor's morale
 			if ((uint16)g_vm->_rnd->getRandomNumber(0xffff) <= moraleBase)
@@ -614,34 +607,36 @@ void Actor::bandWith(Actor *newLeader) {
 	if (_followers == nullptr) {
 		if (newLeader->addFollower(this))
 			_leader = newLeader;
-	} else {
-		int16 i, oldFollowerCount = _followers->size();
-		Actor **oldFollowers = new Actor *[oldFollowerCount];
+		evaluateNeeds();
+		return;
+	}
 
-		if (oldFollowers != nullptr) {
-			//  Copy the list followers
-			for (i = 0; i < oldFollowerCount; i++) {
-				oldFollowers[i] = (*_followers)[i];
-				assert(oldFollowers[i]->_leader == this);
-			}
+	int16 i, oldFollowerCount = _followers->size();
+	Actor **oldFollowers = new Actor *[oldFollowerCount];
 
-			//  Disband all of the old followers
-			for (i = 0; i < oldFollowerCount; i++)
-				oldFollowers[i]->disband();
-
-			assert(_followers == nullptr);
-
-			//  Add this actor and all of the old followers to the new
-			//  leader's followers.
-			if (newLeader->addFollower(this)) {
-				_leader = newLeader;
-
-				for (i = 0; i < oldFollowerCount; i++)
-					oldFollowers[i]->bandWith(newLeader);
-			}
-
-			delete[] oldFollowers;
+	if (oldFollowers != nullptr) {
+		//  Copy the list followers
+		for (i = 0; i < oldFollowerCount; i++) {
+			oldFollowers[i] = (*_followers)[i];
+			assert(oldFollowers[i]->_leader == this);
 		}
+
+		//  Disband all of the old followers
+		for (i = 0; i < oldFollowerCount; i++)
+			oldFollowers[i]->disband();
+
+		assert(_followers == nullptr);
+
+		//  Add this actor and all of the old followers to the new
+		//  leader's followers.
+		if (newLeader->addFollower(this)) {
+			_leader = newLeader;
+
+			for (i = 0; i < oldFollowerCount; i++)
+				oldFollowers[i]->bandWith(newLeader);
+		}
+
+		delete[] oldFollowers;
 	}
 
 	evaluateNeeds();
@@ -700,30 +695,30 @@ void Actor::removeFollower(Actor *bandMember) {
 	if (_followers->size() == 0) {
 		delete _followers;
 		_followers = nullptr;
-	} else {
-		uint16 moraleBonus = 0;
+		return;
+	}
 
-		for (i = 0; i < _followers->size(); i++)
-			moraleBonus += ((1 << 16) - moraleBonus) >> 4;
+	uint16 moraleBonus = 0;
 
-		for (i = 0; i < _followers->size(); i++) {
-			Actor *follower = (*_followers)[i];
-			ActorProto *proto = (ActorProto *)follower->_prototype;
-			uint8 combatBehavior = proto->combatBehavior;
+	for (i = 0; i < _followers->size(); i++)
+		moraleBonus += ((1 << 16) - moraleBonus) >> 4;
 
-			if (follower->_currentGoal == kActorGoalAttackEnemy &&
-			    combatBehavior != kBehaviorHungry) {
-				uint32 moraleBase;
+	for (i = 0; i < _followers->size(); i++) {
+		Actor *follower = (*_followers)[i];
+		ActorProto *proto = (ActorProto *)follower->_prototype;
+		uint8 combatBehavior = proto->combatBehavior;
 
-				moraleBase = combatBehavior == kBehaviorCowardly ? (1 << 16) / 4
-				             : combatBehavior == kBehaviorSmart  ? (1 << 16) / 8
-				                                                 : (1 << 16) / 16;
+		if (follower->_currentGoal == kActorGoalAttackEnemy && combatBehavior != kBehaviorHungry) {
+			uint32 moraleBase;
 
-				moraleBase -= moraleBase * moraleBonus >> 16;
+			moraleBase = combatBehavior == kBehaviorCowardly ? (1 << 16) / 4
+						 : combatBehavior == kBehaviorSmart	 ? (1 << 16) / 8
+															 : (1 << 16) / 16;
 
-				if ((uint16)g_vm->_rnd->getRandomNumber(0xffff) <= moraleBase)
-					follower->_flags |= kAFAfraid;
-			}
+			moraleBase -= moraleBase * moraleBonus >> 16;
+
+			if ((uint16)g_vm->_rnd->getRandomNumber(0xffff) <= moraleBase)
+				follower->_flags |= kAFAfraid;
 		}
 	}
 }

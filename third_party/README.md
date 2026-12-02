@@ -11,6 +11,19 @@ The product is GPL-3.0-or-later. Original game data is neither relicensed nor in
 
 ## Changes to imported code
 
+The subsequent 2026-12-02 minimum-4.5 pass simplifies actor needs/morale, path
+backtracking, terrain support, roof ripping, container reordering and wheel-target
+resolution. Object rendering separates pose preparation, held sprites, part order
+and viewport checks while retaining the picking fallback. The localized portrait
+widget moves to the existing reusable-indicator implementation. MIDI playback and
+seeking share tracker advancement; emergency note-offs and hanging-note expiry
+remain ordered. Nuked OPL3 separates envelope phases and replaces repeated
+operator-register and four-operator signal-routing branches with explicit tables.
+Original notices, integer conversions, callback order and the upstream revision
+are retained. No upstream/dependency upgrade or metric suppression is introduced.
+Completed checks are recorded in
+[`research/code-health-4.5-validation.json`](../research/code-health-4.5-validation.json).
+
 The 2026-12-02 Code Health pass separates task navigation, hunting/combat and
 band/patrol behavior from task persistence; object inventory placement from
 lifecycle; container grid input/rendering from windows; and reusable HUD indicators

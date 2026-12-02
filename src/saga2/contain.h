@@ -63,6 +63,8 @@ struct TilePoint;
 //  The base class for all container panels
 
 class ContainerView : public gControl {
+	void reorderSpellAt(Point16 position);
+	bool validPhysicalSwap(GameObject *source, GameObject *target, TilePoint slot, int16 count);
 
 	friend class ContainerWindow;
 	friend class TangibleContainerWindow;

@@ -1,0 +1,281 @@
+{
+  "date": "2026-12-02",
+  "baseline_commit": "15fef12d4ae4d08d3bc20511b307203e3b1ba4bc",
+  "purpose": "Raise every measured file to Code Health 4.5 or above while preserving behavior.",
+  "threshold": 4.5,
+  "measurement": {
+    "scope": "All tracked/new .cpp, .h and .py files under src/, tests/ and tools/.",
+    "attempted": 296,
+    "scored": 244,
+    "unscored": 52,
+    "minimum": 4.52
+  },
+  "threshold_passed": true,
+  "original_files": [
+    {
+      "path": "src/audio/midiparser.cpp",
+      "before": 4.13,
+      "after": 4.57
+    },
+    {
+      "path": "src/audio/nuked.cpp",
+      "before": 4.02,
+      "after": 4.58
+    },
+    {
+      "path": "src/platform/widescreen_probe.cpp",
+      "before": 4.19,
+      "after": 5.3
+    },
+    {
+      "path": "src/saga2/actor_behavior.cpp",
+      "before": 4.02,
+      "after": 4.63
+    },
+    {
+      "path": "src/saga2/container_view.cpp",
+      "before": 4.32,
+      "after": 4.75
+    },
+    {
+      "path": "src/saga2/dispnode.cpp",
+      "before": 4.07,
+      "after": 4.87
+    },
+    {
+      "path": "src/saga2/intrface.cpp",
+      "before": 4.01,
+      "after": 5.51
+    },
+    {
+      "path": "src/saga2/panel.cpp",
+      "before": 4.49,
+      "after": 4.52
+    },
+    {
+      "path": "src/saga2/path.cpp",
+      "before": 4.49,
+      "after": 4.62
+    },
+    {
+      "path": "src/saga2/terrain.cpp",
+      "before": 4.45,
+      "after": 5.15
+    },
+    {
+      "path": "src/saga2/tile_render.cpp",
+      "before": 4.3,
+      "after": 5.05
+    },
+    {
+      "path": "src/saga2/tilemode.cpp",
+      "before": 4.01,
+      "after": 4.64
+    },
+    {
+      "path": "tools/integration_widescreen.py",
+      "before": 4.22,
+      "after": 6.71
+    }
+  ],
+  "additional_measured_files": [
+    {
+      "path": "src/saga2/interface_indicators.cpp",
+      "before": 8.49,
+      "after": 6.76
+    },
+    {
+      "path": "src/platform/widescreen_map_probe.cpp",
+      "before": null,
+      "after": 7.71
+    },
+    {
+      "path": "src/platform/widescreen_probe_internal.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/interface_internal.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/audio/midiparser.h",
+      "before": 10,
+      "after": 10
+    },
+    {
+      "path": "src/saga2/contain.h",
+      "before": 10,
+      "after": 10
+    }
+  ],
+  "full_local_measurement": ".cache/health45/scores.json",
+  "measurement_note": "File-level metric. All newly extracted implementations were included; 52 headers returned no score. The existing indicator file receives the localized portrait widget and remains above the target. No metric suppressions, threshold/rule changes or dependency upgrades.",
+  "source_sha256": {
+    "src/audio/midiparser.cpp": "5e474fe1c0761e6722ba5f8cfb7bf16c093408c4529e0b61d937d623fb6f18ec",
+    "src/audio/midiparser.h": "99e6ccebd5c4f0108e366cf192a645c1d961c4fa1778cb53a79e71047ddd5829",
+    "src/audio/nuked.cpp": "730d4b317b92ce2160ba4e18da3f89423cbe65a0f738d4eeb5a12d69ed60dc9f",
+    "src/platform/widescreen_map_probe.cpp": "25d495e903bfd1cd887196f1e12efe4ebc61f241f8a8bd9dc15efcf68974e320",
+    "src/platform/widescreen_probe.cpp": "e5d7d42824a71ea459704e78072284d43fc746ef73df8a498f11077db1249605",
+    "src/platform/widescreen_probe_internal.h": "9fd011386722c8183e0d2a16bed8ec673fb7daf811ce4843195eef921ffae58f",
+    "src/saga2/actor_behavior.cpp": "ac1b7dca4ab1fb8a27ce3331262f8cd1e94b0dd62bfb00e864d7ac8dcee11579",
+    "src/saga2/contain.h": "65173a0218c5ce9a9e3906dad16d8166e60e94c9fda0bce047c0d3621afcd841",
+    "src/saga2/container_view.cpp": "a3a83deba1a7d08f9bc88edd0c15a277df1078be74f6b1acb32dd12d0b225d9b",
+    "src/saga2/dispnode.cpp": "26d333b234cf9298902ab8cdd5d264527b8fc047f12507275709f1569897f1f8",
+    "src/saga2/interface_indicators.cpp": "9264e7b6c0b99f4844bff1eb080086353efa29f85d07aace2eb51b69b7243de7",
+    "src/saga2/interface_internal.h": "02ccd1791ec4e01a660d16b0882961800d48a63a4fc611e491380a6ce427a5b7",
+    "src/saga2/intrface.cpp": "d718168297c7843069923dad0f1a652c1e67d2ab85fc248a649ab0b7a05105f2",
+    "src/saga2/panel.cpp": "3fee51af91cff2d7ddb3f56076cf99e00eed321c812ee1e37d1c1ab6f79930de",
+    "src/saga2/path.cpp": "b95d9bead5b0a09bbf53c53db7da0d0afa198fedf596c65d1e4b53972bfb19be",
+    "src/saga2/terrain.cpp": "8bb27530bb489e3d043bf21218dcba2e13b355771e8d5934194fcdddc844697c",
+    "src/saga2/tile_render.cpp": "7d1d4c3e5ef64106681d5efb5464cfbf3465c871a2c976ba4396689c06f86909",
+    "src/saga2/tilemode.cpp": "f3c7d599baa48089b3f680020d7bc7322ff17f9fa4c29c6b80ae8402e075775a",
+    "tools/integration_widescreen.py": "453fb48bd2d01b0bd0cecd6f752d69a6ec5b624886c902a5c93e1a2e35394fe7"
+  },
+  "changes": [
+    "Use early rejection in actor needs/band updates, path backtracking, terrain support, roof ripping, object picking and container reorder validation.",
+    "Separate actor weapon eligibility and damage morale arithmetic while retaining all script/sensing/RNG evaluation order.",
+    "Separate actor pose preparation, held sprite components, sprite part ordering and viewport bounds; preserve pick-distance and horizontal-strip fallback order.",
+    "Move the localized name-plaque widget into the existing indicator implementation behind a private factory; flatten enchantment tooltip scanning.",
+    "Separate wheel-target resolution from input focus dispatch and keep mouse/keyboard action phases explicit; retain Space/M exceptions while UI keys are disabled.",
+    "Share MIDI tracker advancement between timed playback and seeking; isolate hanging-note expiration and ordered emergency note-offs.",
+    "Use explicit OPL3 operator-register writers and four-operator routing tables; split envelope shift/increment without changing integer/sample sequencing.",
+    "Separate map/exploration probe methods from Options orchestration through private shared state, and enumerate independent Python test dimensions with itertools.product in the original order."
+  ],
+  "validation": {
+    "linux_release_build": {
+      "status": "passed",
+      "log": ".cache/health45/build-final.log"
+    },
+    "linux_release_public_tests": {
+      "passed": 12,
+      "total": 12,
+      "log": ".cache/health45/ctest.log"
+    },
+    "linux_asan_lsan_build": {
+      "status": "passed",
+      "log": ".cache/health45/asan-build-final.log"
+    },
+    "linux_asan_lsan_public_tests": {
+      "passed": 12,
+      "total": 12,
+      "log": ".cache/health45/asan-ctest.log"
+    },
+    "sanitizer_environment": "ASAN_OPTIONS=detect_leaks=1:halt_on_error=1. Host execution permits LeakSanitizer thread inspection; global/system Git configuration is disabled and public tests use an isolated .cache TMPDIR. No tests were removed or weakened.",
+    "release_classic": {
+      "status": "passed",
+      "processes": 2,
+      "output": ".cache/health45/classic"
+    },
+    "release_widescreen": {
+      "status": "passed",
+      "processes": 2,
+      "output": ".cache/health45/wide"
+    },
+    "release_localization": {
+      "status": "passed",
+      "processes": 2,
+      "output": ".cache/health45/localization"
+    },
+    "asan_lsan_classic": {
+      "status": "passed",
+      "processes": 2,
+      "output": ".cache/health45/asan-classic"
+    },
+    "asan_lsan_widescreen": {
+      "status": "passed",
+      "processes": 2,
+      "output": ".cache/health45/asan-wide"
+    },
+    "asan_lsan_localization": {
+      "status": "passed",
+      "processes": 2,
+      "output": ".cache/health45/asan-localization"
+    },
+    "original_death_callbacks": {
+      "status": "passed",
+      "cases": 8,
+      "report": ".cache/health45/death/validation.json"
+    },
+    "baseline_comparison": {
+      "prior_source_fingerprints_match_baseline_commit": true,
+      "identical_captures": 2960,
+      "capture_formats": [
+        "PPM",
+        "portrait RAW"
+      ],
+      "identical_metadata_files": 94,
+      "identical_saves": 90,
+      "identical_save_chunks": 2794,
+      "native_metadata_included": true,
+      "report": ".cache/health45/baseline-comparison.json"
+    },
+    "release_sanitizer_comparison": {
+      "identical_classic_widescreen_captures": 1498,
+      "identical_saves": 78,
+      "identical_chunks": 2414,
+      "report": ".cache/health45/asan-comparison.json"
+    },
+    "reference": {
+      "revision": "1a3e816afd5ddc41cc2a5c51a5da292e6d61758c",
+      "rebuilt": true,
+      "fresh_run": true,
+      "comparisons": 4,
+      "per_comparison": {
+        "images": 2,
+        "simulation_checkpoints": 4,
+        "saves": 2,
+        "original_chunks_per_save": 30
+      },
+      "allowed_difference": "Existing 113-pixel About icon only.",
+      "reports": [
+        ".cache/health45/reference-parity.json",
+        ".cache/health45/reference-parity-restart.json",
+        ".cache/health45/asan-reference-parity.json",
+        ".cache/health45/asan-reference-parity-restart.json"
+      ]
+    },
+    "opl3_differential": {
+      "status": "passed",
+      "identical_four_channel_frames": 1200000,
+      "stereo_extension_modes": [
+        0,
+        1
+      ],
+      "sample_rates": [
+        22050,
+        48000,
+        49716
+      ],
+      "report": ".cache/health45/differential/result.json"
+    },
+    "midi_differential": {
+      "status": "passed",
+      "scenarios": 12,
+      "timer_steps": 6000,
+      "identical_emissions": 7158,
+      "digest": "2e7fba1a990150a2",
+      "checks": [
+        "single/multiple subtracks",
+        "three timer rates",
+        "smart/ordinary seeking",
+        "note expiration/recycling",
+        "fire/suppress note-on during seek",
+        "out-of-range seek rollback",
+        "pause/resume",
+        "driver readiness",
+        "track restart and end-of-track note-offs"
+      ],
+      "report": ".cache/health45/differential/midi-result.json"
+    },
+    "original_files_verified_unchanged": 54,
+    "original_data_downloaded": false
+  },
+  "limitations": [
+    "Code Health is file-level: some complex legacy methods and class APIs remain.",
+    "Windows/MSVC and macOS builds/runtimes and distribution packages were not rerun for this pass; the previous Windows ZIP remains unchanged.",
+    "Automated dummy-SDL scenarios are not a full playthrough or manual hardware validation.",
+    "Development-alpha status is unchanged."
+  ]
+}

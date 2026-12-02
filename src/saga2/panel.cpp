@@ -754,6 +754,27 @@ void gToolBase::setActive(gPanel *ctl) {
 	if (ctl == nullptr || ctl->activate(kEventNone)) _activePanel = ctl;
 }
 
+static ContainerView *findWheelView(const Native::Event &event, Native::List<gWindow *> &windows) {
+	ContainerView *wheelView = nullptr;
+	const Point16 position(event.mouse.x, event.mouse.y);
+	bool covered = ModalWindow::_current != nullptr;
+	for (auto *window : windows) {
+		const Rect16 box = window->getExtent();
+		const Point16 local(event.mouse.x - box.x, event.mouse.y - box.y);
+		const bool under = !covered && box.ptInside(position);
+		if (auto *container = dynamic_cast<ContainerWindow *>(window)) {
+			auto &view = container->getView();
+			if (under && view.supportsGridScrolling() && view.getExtent().ptInside(local))
+				wheelView = &view;
+			else
+				view._wheelRemainder = 0;
+		}
+		if (box.ptInside(position))
+			covered = true;
+	}
+	return wheelView;
+}
+
 void gToolBase::handleMouse(Native::Event &event, uint32 time) {
 	if (event.type == Native::EVENT_FOCUSLOST) {
 		leavePanel();
@@ -764,20 +785,7 @@ void gToolBase::handleMouse(Native::Event &event, uint32 time) {
 	// Resolve the frontmost window at the event position without changing focus.
 	ContainerView *wheelView = nullptr;
 	if (event.type == Native::EVENT_MOUSEWHEEL || event.type == Native::EVENT_MOUSEMOVE) {
-		const Point16 position(event.mouse.x, event.mouse.y);
-		bool covered = ModalWindow::_current != nullptr;
-		for (auto *window : _windowList) {
-			const Rect16 box = window->getExtent();
-			const Point16 local(event.mouse.x - box.x, event.mouse.y - box.y);
-			const bool under = !covered && box.ptInside(position);
-			if (auto *container = dynamic_cast<ContainerWindow *>(window)) {
-				auto &view = container->getView();
-				if (under && view.supportsGridScrolling() &&
-				    view.getExtent().ptInside(local)) wheelView = &view;
-				else view._wheelRemainder = 0;
-			}
-			if (box.ptInside(position)) covered = true;
-		}
+		wheelView = findWheelView(event, _windowList);
 	}
 	if (event.type == Native::EVENT_MOUSEWHEEL) {
 		if (lockUINest == 0) {

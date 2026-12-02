@@ -182,18 +182,18 @@ void buildRipTable(uint16 ripID, RipTable *ripTable, MetaTile *mt) {
 			uint16 platHeight = p->height << 3;
 			int16 u, v;
 
-			for (u = 0; u < kPlatformWidth; u++)
-				for (v = 0; v < kPlatformWidth; v++)
-					if (ripTable->zTable[u][v] == maxint16) {
-						TileRef &tr = p->getTileRef(u, v);
-
-						if (tr.tile != 0) {
-							//  Calculate object ripping altitude for
-							//  tile position
-							ripTable->zTable[u][v] = platHeight + (tr.tileHeight << 3);
-							tilesToGo--;
-						}
-					}
+			for (u = 0; u < kPlatformWidth; u++) {
+				for (v = 0; v < kPlatformWidth; v++) {
+					if (ripTable->zTable[u][v] != maxint16)
+						continue;
+					TileRef &tr = p->getTileRef(u, v);
+					if (tr.tile == 0)
+						continue;
+					// Use the first tile above the matching roof platform.
+					ripTable->zTable[u][v] = platHeight + (tr.tileHeight << 3);
+					tilesToGo--;
+				}
+			}
 		}
 
 		break;
@@ -476,6 +476,43 @@ inline bool maskRule(TilePoint &l, TileInfo &ti) {
 	return false;
 }
 
+struct PlatformMaskTile {
+	Point16 screen;
+	TilePoint coords, origin, relative;
+	int16 baseZ;
+};
+
+static void maskPlatformTile(gPixelMap &sMap, Platform **pList, PlatformMaskTile tile) {
+	Point16 tilePos = tile.screen;
+	TilePoint pCoords = tile.coords, origin = tile.origin, rLoc = tile.relative;
+	int16 baseZ = tile.baseZ, bottom = sMap._size.y;
+	for (Platform **pGet = pList; *pGet; pGet++) {
+		Platform &p = **pGet;
+		int16 h, y;
+		TileInfo *ti;
+		uint8 *imageData;
+		int16 trFlags;
+
+		ti = p.fetchTile(g_vm->_currentMapNum, pCoords, origin, &imageData, h, trFlags);
+		if (ti == nullptr)
+			continue;
+
+		//  Compute height of character above tile.
+
+		rLoc.z = baseZ - h;
+
+		if (maskRule(rLoc, *ti)) {
+			y = tilePos.y - h;
+
+			//  REM: Check for AltMask!!!
+
+			if (ti->attrs.height > 0 && y < bottom + ti->attrs.height - 1) {
+				maskTile(&sMap, tilePos.x, y, ti->attrs.height, imageData);
+			}
+		}
+	}
+}
+
 void maskPlatform(gPixelMap &sMap,
                   Platform **pList,  // platforms to draw
                   Point16 screenPos, // screen position
@@ -525,38 +562,13 @@ void maskPlatform(gPixelMap &sMap,
 			for (; col < length && tilePos.x <= right; col += 2, pCoords.u++, pCoords.v--,
 			                                           rLoc.u -= kTileUVSize, rLoc.v += kTileUVSize,
 			                                           tilePos.x += kTileWidth) {
-				Platform **pGet;
 
 				if (tilePos.x < 0)
 					continue;
 				if (rLoc.u <= -kTileUVSize || rLoc.v <= -kTileUVSize)
 					continue;
 
-				for (pGet = pList; *pGet; pGet++) {
-					Platform &p = **pGet;
-					int16 h, y;
-					TileInfo *ti;
-					uint8 *imageData;
-					int16 trFlags;
-
-					ti = p.fetchTile(g_vm->_currentMapNum, pCoords, origin, &imageData, h, trFlags);
-					if (ti == nullptr)
-						continue;
-
-					//  Compute height of character above tile.
-
-					rLoc.z = relLoc.z - h;
-
-					if (maskRule(rLoc, *ti)) {
-						y = tilePos.y - h;
-
-						//  REM: Check for AltMask!!!
-
-						if (ti->attrs.height > 0 && y < bottom + ti->attrs.height - 1) {
-							maskTile(&sMap, tilePos.x, y, ti->attrs.height, imageData);
-						}
-					}
-				}
+				maskPlatformTile(sMap, pList, {tilePos, pCoords, origin, rLoc, relLoc.z});
 			}
 		}
 

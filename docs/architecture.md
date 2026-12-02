@@ -22,6 +22,23 @@ capacity controls; `intrface.cpp` wires the HUD and its callbacks. Localization
 document/placard scenarios are separate from live Options/language-switch tests.
 These source boundaries preserve task IDs, save layouts and frame update order.
 
+Actor need evaluation, damage morale thresholds, sprite pose preparation and held
+sprite components use explicit helpers. The renderer retains the original sprite
+part order, viewport bounds and mouse-picking fallback order. Terrain support and
+path backtracking reject irrelevant entries before descending into nested work.
+The private HUD interface creates localized name plaques alongside the reusable
+indicators; HUD setup still owns the original image resources. Map wheel-target
+resolution is separate from focus/button dispatch. The widescreen probe keeps
+shared fixture state in its private header and implements map/exploration checks
+in `widescreen_map_probe.cpp`; Python validators enumerate independent matrix
+dimensions in the same order through `itertools.product`.
+
+The MIDI parser shares tracker advancement between timed playback and seeking,
+while note expiration and emergency note-off emission retain their original order.
+Nuked OPL3 uses explicit operator-register dispatch and four-operator routing
+tables; envelope shift/increment helpers preserve integer conversions and sample
+update order. These are local adaptations of the pinned imported algorithms.
+
 | Component | Responsibility |
 |---|---|
 | `src/main.cpp` | CLI, user paths, data validation and direct game startup |

@@ -160,19 +160,20 @@ void MidiParser::hangingNote(byte channel, byte note, uint32 timeLeft, bool recy
 	}
 
 	for (i = ARRAYSIZE(_hangingNotes); i; --i, ++ptr) {
-		if (ptr->channel == channel && ptr->note == note) {
-			if (ptr->timeLeft && ptr->timeLeft < timeLeft && recycle)
-				return;
-			best = ptr;
-			if (ptr->timeLeft) {
-				if (recycle)
-					sendToDriver(0x80 | channel, note, 0);
-				--_hangingNotesCount;
-			}
-			break;
-		} else if (!best && ptr->timeLeft == 0) {
-			best = ptr;
+		if (ptr->channel != channel || ptr->note != note) {
+			if (!best && ptr->timeLeft == 0)
+				best = ptr;
+			continue;
 		}
+		if (ptr->timeLeft && ptr->timeLeft < timeLeft && recycle)
+			return;
+		best = ptr;
+		if (ptr->timeLeft) {
+			if (recycle)
+				sendToDriver(0x80 | channel, note, 0);
+			--_hangingNotesCount;
+		}
+		break;
 	}
 
 	// Occasionally we might get a zero or negative note
@@ -193,21 +194,7 @@ void MidiParser::hangingNote(byte channel, byte note, uint32 timeLeft, bool recy
 	}
 }
 
-void MidiParser::onTimer() {
-	uint32 endTime;
-	uint32 eventTime;
-	uint32 eventTick;
-
-	// The SysEx delay can be decreased whenever time passes,
-	// even if the parser does not parse events.
-	_sysExDelay -= (_sysExDelay > _timerRate) ? _timerRate : _sysExDelay;
-
-	if (!_position.isTracking() || !_driver || !_doParse || _pause || !_driver->isReady(_source))
-		return;
-
-	_abortParse = false;
-	endTime = _position._playTime + _timerRate;
-
+void MidiParser::expireHangingNotes() {
 	// Scan our hanging notes for any
 	// that should be turned off.
 	if (_hangingNotesCount) {
@@ -225,6 +212,39 @@ void MidiParser::onTimer() {
 			}
 		}
 	}
+}
+
+void MidiParser::advanceTracking(uint8 subtrack, uint32 eventTick, uint32 eventTime) {
+	_position._playTime = eventTime;
+	_position._lastEventTime = eventTime;
+	_position._subtracks[subtrack]._lastEventTime = eventTime;
+
+	_position._playTick = eventTick;
+	_position._lastEventTick = eventTick;
+	_position._subtracks[subtrack]._lastEventTick = eventTick;
+
+	if (_position.isTracking(subtrack)) {
+		parseNextEvent(_nextSubtrackEvents[subtrack]);
+	}
+	determineNextEvent();
+}
+
+void MidiParser::onTimer() {
+	uint32 endTime;
+	uint32 eventTime;
+	uint32 eventTick;
+
+	// The SysEx delay can be decreased whenever time passes,
+	// even if the parser does not parse events.
+	_sysExDelay -= (_sysExDelay > _timerRate) ? _timerRate : _sysExDelay;
+
+	if (!_position.isTracking() || !_driver || !_doParse || _pause || !_driver->isReady(_source))
+		return;
+
+	_abortParse = false;
+	endTime = _position._playTime + _timerRate;
+
+	expireHangingNotes();
 
 	bool loopEvent = false;
 	while (!_abortParse) {
@@ -280,18 +300,7 @@ void MidiParser::onTimer() {
 		loopEvent |= info.loop;
 
 		if (!_abortParse) {
-			_position._playTime = eventTime;
-			_position._lastEventTime = eventTime;
-			_position._subtracks[subtrack]._lastEventTime = eventTime;
-
-			_position._playTick = eventTick;
-			_position._lastEventTick = eventTick;
-			_position._subtracks[subtrack]._lastEventTick = eventTick;
-
-			if (_position.isTracking(subtrack)) {
-				parseNextEvent(_nextSubtrackEvents[subtrack]);
-			}
-			determineNextEvent();
+			advanceTracking(subtrack, eventTick, eventTime);
 		}
 	}
 
@@ -573,6 +582,17 @@ void MidiParser::resumePlaying() {
 	_pause = false;
 }
 
+void MidiParser::sendRemainingNoteOffs(const uint16 *tempActive) {
+	for (int i = 0; i < 128; ++i) {
+		for (int j = 0; j < 16; ++j) {
+			if (tempActive[i] & (1 << j)) {
+				activeNote(j, i, false);
+				sendToDriver(0x80 | j, i, 0);
+			}
+		}
+	}
+}
+
 void MidiParser::hangAllActiveNotes() {
 	// Search for note off events until we have
 	// accounted for every active note.
@@ -603,14 +623,7 @@ void MidiParser::hangAllActiveNotes() {
 			_position.stopTracking(subtrack);
 			if (!_position.isTracking()) {
 				// warning("MidiParser::hangAllActiveNotes(): Hit End of Track with active notes left");
-				for (i = 0; i < 128; ++i) {
-					for (int j = 0; j < 16; ++j) {
-						if (tempActive[i] & (1 << j)) {
-							activeNote(j, i, false);
-							sendToDriver(0x80 | j, i, 0);
-						}
-					}
-				}
+				sendRemainingNoteOffs(tempActive);
 				break;
 			}
 		}
@@ -675,18 +688,7 @@ bool MidiParser::jumpToTick(uint32 tick, bool fireEvents, bool stopNotes, bool d
 			}
 
 			uint32 eventTime = _position._lastEventTime + (eventTick - _position._lastEventTick) * _psecPerTick;
-			_position._playTime = eventTime;
-			_position._lastEventTime = eventTime;
-			_position._subtracks[subtrack]._lastEventTime = eventTime;
-
-			_position._playTick = eventTick;
-			_position._lastEventTick = eventTick;
-			_position._subtracks[subtrack]._lastEventTick = eventTick;
-
-			if (_position.isTracking(subtrack)) {
-				parseNextEvent(_nextSubtrackEvents[subtrack]);
-			}
-			determineNextEvent();
+			advanceTracking(subtrack, eventTick, eventTime);
 		}
 	}
 

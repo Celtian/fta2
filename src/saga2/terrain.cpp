@@ -624,58 +624,46 @@ int16 tileSlopeHeight(
 			if ((p = metaPtr->fetchPlatform(mapNum, i)) == nullptr)
 				continue;
 
-			if (p->flags & kPlVisible) {
-				TileInfo        *ti;
-				StandingTileInfo sti;
+			if (!(p->flags & kPlVisible))
+				continue;
 
-				//  Get the tile, and its base height
-				ti =    p->fetchTAGInstance(
-				            mapNum,
-				            coords,
-				            origin,
-				            sti);
+			TileInfo *ti;
+			StandingTileInfo sti;
 
-				if (ti) {
-					int16   tileBase = sti.surfaceHeight;
-					int32 subTileTerrain =
-					    ti->attrs.testTerrain(calcSubTileMask(subTile.u,
-					                          subTile.v));
-					if (subTileTerrain & kTerrainInsubstantial)
-						continue;
-					else if (subTileTerrain & kTerrainSupportingRaised)
-						// calculate height of raised surface
-						supportHeight = sti.surfaceHeight +
-						                ti->attrs.terrainHeight;
-					else if (subTileTerrain & kTerrainWater) {
-						// calculate depth of water
-						supportHeight = sti.surfaceHeight -
-						                ti->attrs.terrainHeight;
-						tileBase =  supportHeight;
-					} else
-						// calculate height of unraised surface
-						supportHeight = sti.surfaceHeight +
-						                ptHeight(TilePoint(pt.u & kTileUVMask,
-						                                   pt.v & kTileUVMask,
-						                                   0),
-						                         ti->attrs.cornerHeight);
+			//  Get the tile, and its base height
+			ti = p->fetchTAGInstance(mapNum, coords, origin, sti);
 
-					//  See if the tile is a potential supporting surface
-					if (tileBase < pt.z + objectHeight
-					        &&  supportHeight >= highestSupportHeight
-					        && (ti->combinedTerrainMask() &
-					            (kTerrainSurface | kTerrainRaised))) {
-						highestTile = sti;
-						highestSupportHeight = supportHeight;
-						highestSupportPlatform = i;
-					} else if (highestTile.surfaceTile == nullptr &&
-					           supportHeight <= lowestSupportHeight &&
-					           (ti->combinedTerrainMask() &
-					            (kTerrainSurface | kTerrainRaised))) {
-						lowestTile = sti;
-						lowestSupportHeight = supportHeight;
-						lowestSupportPlatform = i;
-					}
-				}
+			if (!ti)
+				continue;
+
+			int16 tileBase = sti.surfaceHeight;
+			int32 subTileTerrain = ti->attrs.testTerrain(calcSubTileMask(subTile.u, subTile.v));
+			if (subTileTerrain & kTerrainInsubstantial)
+				continue;
+			else if (subTileTerrain & kTerrainSupportingRaised)
+				// calculate height of raised surface
+				supportHeight = sti.surfaceHeight + ti->attrs.terrainHeight;
+			else if (subTileTerrain & kTerrainWater) {
+				// calculate depth of water
+				supportHeight = sti.surfaceHeight - ti->attrs.terrainHeight;
+				tileBase = supportHeight;
+			} else
+				// calculate height of unraised surface
+				supportHeight = sti.surfaceHeight +
+								ptHeight(TilePoint(pt.u & kTileUVMask, pt.v & kTileUVMask, 0),
+										 ti->attrs.cornerHeight);
+
+			//  See if the tile is a potential supporting surface
+			if (tileBase < pt.z + objectHeight && supportHeight >= highestSupportHeight &&
+				(ti->combinedTerrainMask() & (kTerrainSurface | kTerrainRaised))) {
+				highestTile = sti;
+				highestSupportHeight = supportHeight;
+				highestSupportPlatform = i;
+			} else if (highestTile.surfaceTile == nullptr && supportHeight <= lowestSupportHeight &&
+					   (ti->combinedTerrainMask() & (kTerrainSurface | kTerrainRaised))) {
+				lowestTile = sti;
+				lowestSupportHeight = supportHeight;
+				lowestSupportPlatform = i;
 			}
 		}
 

@@ -607,25 +607,30 @@ bool ContainerView::pointerHit(gPanelMessage &msg) {
 	return activate(kEventMouseDown);
 }
 
+void ContainerView::reorderSpellAt(Point16 position) {
+
+	const auto target = pickObjectSlot(position);
+	auto source = GameObject::objectAddress(_spellDragObject);
+	auto other = getObject(target);
+	// Only slot coordinates change: no aliases, insertion scripts or spell actions.
+	if (other != source) {
+		if (other) {
+			auto location = other->getLocation();
+			location.u = _spellDragSlot.u;
+			location.v = _spellDragSlot.v;
+			other->setLocation(location);
+		}
+		auto location = source->getLocation();
+		location.u = target.u;
+		location.v = target.v;
+		source->setLocation(location);
+	}
+}
+
 void ContainerView::pointerRelease(gPanelMessage &msg) {
 	if (_spellDragging) {
 		if (validSpellDrag() && gridDropInside(msg._pickPos)) {
-			const auto target = pickObjectSlot(msg._pickPos);
-			auto source = GameObject::objectAddress(_spellDragObject);
-			auto other = getObject(target);
-			// Only slot coordinates change: no aliases, insertion scripts or spell actions.
-			if (other != source) {
-				if (other) {
-					auto location = other->getLocation();
-					location.u = _spellDragSlot.u;
-					location.v = _spellDragSlot.v;
-					other->setLocation(location);
-				}
-				auto location = source->getLocation();
-				location.u = target.u;
-				location.v = target.v;
-				source->setLocation(location);
-			}
+			reorderSpellAt(msg._pickPos);
 		}
 		cancelSpellDrag();
 		_wheelRemainder = 0;
@@ -773,6 +778,19 @@ static bool collectSwapStack(GameObject *container, const PhysicalSwap &swap,
 }
 
 // Reordering is local to one physical container; normal drop actions retain priority.
+bool ContainerView::validPhysicalSwap(GameObject *source, GameObject *target, TilePoint slot,
+									  int16 count) {
+	if (!target || target == source || target->parent() != _containerObject)
+		return false;
+	if (source->isMoving() || target->isMoving())
+		return false;
+	if (getObject(slot) != target || !isSwapTarget(source, target))
+		return false;
+	if (!isWholeSwapSource(source, count))
+		return false;
+	return true;
+}
+
 bool ContainerView::trySwapPhysical(Point16 position, GameObject *source, GameObject *target, int16 count) {
 	if (_node.getType() != ContainerNode::kPhysicalType ||
 	    !_node.isAccessable(getCenterActorID()) || !gridDropInside(position) ||
@@ -782,9 +800,7 @@ bool ContainerView::trySwapPhysical(Point16 position, GameObject *source, GameOb
 	if (from.u < 0 || from.u >= _totalRows || from.v < 0 || from.v >= _visibleCols)
 		return false;
 	if (from.u == to.u && from.v == to.v) return true;
-	if (!target || target == source || target->parent() != _containerObject || source->isMoving() ||
-	    target->isMoving() || getObject(to) != target || !isSwapTarget(source, target) ||
-	    !isWholeSwapSource(source, count))
+	if (!validPhysicalSwap(source, target, to, count))
 		return false;
 
 	// A picked item may leave a stack behind. Never overwrite that source slot.

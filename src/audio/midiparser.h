@@ -353,6 +353,9 @@ struct NoteTimer {
  */
 class MidiParser {
 protected:
+	void expireHangingNotes();
+	void advanceTracking(uint8 subtrack, uint32 eventTick, uint32 eventTime);
+	void sendRemainingNoteOffs(const uint16 *active);
 	static const uint8 MAXIMUM_TRACKS = 120;
 	static const uint8 MAXIMUM_SUBTRACKS = AUDIO_MIDIPARSER_MAXIMUM_SUBTRACKS;
 

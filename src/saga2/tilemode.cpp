@@ -95,6 +95,7 @@ extern int32                lastUpdateTime;         // time of last display upda
 
 //Prototypes For Tile Mode GameMode Object Init
 void TileModeHandleTask();
+
 void TileModeHandleKey(int16 key, int16 qual);
 
 void initTileBanks();
@@ -467,59 +468,42 @@ static void evaluateDraggedMouse(GameObject *obj, Actor *a, bool interruptable) 
 
 static void evaluateHoverMouse(GameObject *obj, Actor *a, bool interruptable) {
 	//  Determine if mouse is pointing at an object
-	if (pickedObject != Nothing) {
-		//  Determine if the center actor is aggressive
-		if (isCenterActorAggressive()
-		        &&  !isPlayerActor(pickedObject)) {
-			//  If center actor is in attack range of
-			//  the picked object, set the intention to
-			//  attack, else set the intention to walk
-			//  to the object
-			if (canAttackPickedObject(a, obj)) {
-				g_vm->_mouseInfo->setIntent(GrabInfo::kIntAttack);
-				g_vm->_mouseInfo->setDoable(true);
-			} else {
-				g_vm->_mouseInfo->setIntent(GrabInfo::kIntWalkTo);
-				walkToPos.set(obj->getLocation().u,
-				              obj->getLocation().v,
-				              obj->getLocation().z);
-			}
-		} else
-			//  Center actor is not aggressive
-		{
-			//  If pointing at an actor, set the
-			//  intention to walk to the actor, else
-			//  set the intention to pick up the object
-			if (isActor(pickedObject)) {
-				a = (Actor *)obj;
+	if (pickedObject == Nothing) {
+		walkMouseToTile();
+		return;
+	}
 
-				g_vm->_mouseInfo->setIntent(
-				    !a->isDead()
-				    ?   GrabInfo::kIntWalkTo
-				    :   GrabInfo::kIntOpen);
-				walkToPos.set(obj->getLocation().u,
-				              obj->getLocation().v,
-				              obj->getLocation().z);
-			} else {
-				g_vm->_mouseInfo->setIntent(obj->isCarryable()
-				                    ? GrabInfo::kIntPickUp
-				                    : GrabInfo::kIntOpen);
-				g_vm->_mouseInfo->setDoable(
-				    interruptable
-				    &&  a->inReach(obj->getLocation())
-				    && (a->inRange(obj->getLocation(), 8)
-				        ||  lineOfSight(a, obj, kTerrainTransparent)));
-			}
+	//  Determine if the center actor is aggressive
+	if (isCenterActorAggressive() && !isPlayerActor(pickedObject)) {
+		//  If center actor is in attack range of
+		//  the picked object, set the intention to
+		//  attack, else set the intention to walk
+		//  to the object
+		if (canAttackPickedObject(a, obj)) {
+			g_vm->_mouseInfo->setIntent(GrabInfo::kIntAttack);
+			g_vm->_mouseInfo->setDoable(true);
+		} else {
+			g_vm->_mouseInfo->setIntent(GrabInfo::kIntWalkTo);
+			walkToPos.set(obj->getLocation().u, obj->getLocation().v, obj->getLocation().z);
 		}
 	} else
-		//  The mouse is not pointing at an object
+	//  Center actor is not aggressive
 	{
-		//  Simply set the intention to walk to the mouse
-		//  pointer
-		g_vm->_mouseInfo->setIntent(GrabInfo::kIntWalkTo);
-		if (tileMapControl->isSticky())
-			setMouseImage(kMouseAutoWalkImage, -8, -8);
-		walkToPos = tilePickPos;
+		//  If pointing at an actor, set the
+		//  intention to walk to the actor, else
+		//  set the intention to pick up the object
+		if (isActor(pickedObject)) {
+			a = (Actor *)obj;
+
+			g_vm->_mouseInfo->setIntent(!a->isDead() ? GrabInfo::kIntWalkTo : GrabInfo::kIntOpen);
+			walkToPos.set(obj->getLocation().u, obj->getLocation().v, obj->getLocation().z);
+		} else {
+			g_vm->_mouseInfo->setIntent(obj->isCarryable() ? GrabInfo::kIntPickUp
+														   : GrabInfo::kIntOpen);
+			g_vm->_mouseInfo->setDoable(
+				interruptable && a->inReach(obj->getLocation()) &&
+				(a->inRange(obj->getLocation(), 8) || lineOfSight(a, obj, kTerrainTransparent)));
+		}
 	}
 }
 
@@ -717,17 +701,18 @@ void CheckCombat() {
 		}
 	}
 
-	if (inCombat) {
-		if (!a->isMoving() && a->isInterruptable() && lockUINest == 0) {
-			if (!combatPaused) {
-				combatPaused = true;
-				pauseCombat();
-			}
-		} else {
-			if (combatPaused) {
-				combatPaused = false;
-				resumeCombat();
-			}
+	if (!inCombat)
+		return;
+
+	if (!a->isMoving() && a->isInterruptable() && lockUINest == 0) {
+		if (!combatPaused) {
+			combatPaused = true;
+			pauseCombat();
+		}
+	} else {
+		if (combatPaused) {
+			combatPaused = false;
+			resumeCombat();
 		}
 	}
 }
@@ -903,9 +888,18 @@ extern void toggleAgression(PlayerActorID bro, bool all);
 extern void toggleBanding(PlayerActorID bro, bool all);
 extern void toggleIndivMode();
 
+static bool mapShortcutAvailable(int16 qualifiers) {
+	if (!uiKeysEnabled)
+		return false;
+	if (qualifiers & (kQualifierControl | kQualifierAlt))
+		return false;
+	if (g_vm->_mouseInfo->getObject())
+		return false;
+	return !leftButtonState() && !rightButtonState();
+}
+
 static void useCarriedMap(Actor *a, int16 qual) {
-	if (!uiKeysEnabled || (qual & (kQualifierControl | kQualifierAlt))
-	        || g_vm->_mouseInfo->getObject() || leftButtonState() || rightButtonState())
+	if (!mapShortcutAvailable(qual))
 		return;
 
 	// Supported DOS profile: LIST/PRO\0 entry 320, inventory script 1149.
@@ -945,6 +939,17 @@ static void closeMapOverlay() {
 	}
 }
 
+static void waitOnMap(Actor *a) {
+
+	if (tileMapControl->isSticky()) {
+		tileMapControl->setSticky(false);
+		mousePressed = false;
+		setMouseImage(kMouseArrowImage, 0, 0);
+		evalMouseState();
+	}
+	MotionTask::wait(*a);
+}
+
 void TileModeHandleKey(int16 key, int16 qual) {
 	TilePoint Pos, ActorTP;
 	Actor   *a = getCenterActor();
@@ -970,48 +975,39 @@ void TileModeHandleKey(int16 key, int16 qual) {
 
 	//-----------------------------------------------------------------------
 
-	switch (tolower(key)) {
+	const int action = tolower(key);
+	if (!uiKeysEnabled && action != ' ' && action != 'm')
+		return;
+
+	switch (action) {
 
 	case ' ':
 		abortSpeech();
 		if (uiKeysEnabled) {
-			if (tileMapControl->isSticky()) {
-				tileMapControl->setSticky(false);
-				mousePressed = false;
-				setMouseImage(kMouseArrowImage, 0, 0);
-				evalMouseState();
-			}
-			MotionTask::wait(*a);
+			waitOnMap(a);
 		}
 		break;
 
 	case 'a':
-		if (uiKeysEnabled)
-			toggleAgression(getCenterActorPlayerID(), qual & kQualifierShift);
+		toggleAgression(getCenterActorPlayerID(), qual & kQualifierShift);
 		break;
 	case 'b':
-		if (uiKeysEnabled)
-			toggleBanding(getCenterActorPlayerID(), qual & kQualifierShift);
+		toggleBanding(getCenterActorPlayerID(), qual & kQualifierShift);
 		break;
 	case '\t':
-		if (uiKeysEnabled)
-			toggleIndivMode();
+		toggleIndivMode();
 		break;
 	case '1':
-		if (uiKeysEnabled)
-			setCenterBrother(FTA_JULIAN);
+		setCenterBrother(FTA_JULIAN);
 		break;
 	case '2':
-		if (uiKeysEnabled)
-			setCenterBrother(FTA_PHILIP);
+		setCenterBrother(FTA_PHILIP);
 		break;
 	case '3':
-		if (uiKeysEnabled)
-			setCenterBrother(FTA_KEVIN);
+		setCenterBrother(FTA_KEVIN);
 		break;
 	case 'o':
-		if (uiKeysEnabled)
-			OptionsDialog();
+		OptionsDialog();
 		break;
 	case 'g': {
 		useCarriedMap(a, qual);
@@ -1020,16 +1016,13 @@ void TileModeHandleKey(int16 key, int16 qual) {
 
 	//  Keyboard equivalents for mental containers
 	case 'i':
-		if (uiKeysEnabled)
-			OpenMindContainer(getCenterActorPlayerID(), true, 0);
+		OpenMindContainer(getCenterActorPlayerID(), true, 0);
 		break;
 	case 's':
-		if (uiKeysEnabled)
-			OpenMindContainer(getCenterActorPlayerID(), true, 1);
+		OpenMindContainer(getCenterActorPlayerID(), true, 1);
 		break;
 	case 'k':
-		if (uiKeysEnabled)
-			OpenMindContainer(getCenterActorPlayerID(), true, 2);
+		OpenMindContainer(getCenterActorPlayerID(), true, 2);
 		break;
 
 	case 'm':
@@ -1041,9 +1034,7 @@ void TileModeHandleKey(int16 key, int16 qual) {
 		break;
 
 	default:
-		if (uiKeysEnabled)
-			lastUnusedKey = key;
-
+		lastUnusedKey = key;
 	}
 }
 
@@ -1249,6 +1240,25 @@ static void releaseMapMouse(bool &dblClick) {
 		navigateDirect(walkToPos, false);
 }
 
+static void doubleClickMapObject(GameObject *obj) {
+	if (!g_vm->_mouseInfo->getDoable())
+		return;
+
+	//  Double-click on an actor is the same as "greet".
+	if (isActor(pickedObject) && !((Actor *)obj)->isDead() && !isCenterActorAggressive()) {
+		ActorProto *proto = (ActorProto *)obj->proto();
+
+		proto->greetActor(pickedObject, getCenterActorID());
+	} else if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntPickUp ||
+			   g_vm->_mouseInfo->getIntent() == GrabInfo::kIntOpen ||
+			   (isActor(pickedObject) && ((Actor *)obj)->isDead())) {
+		GameObject *pickedObjPtr = GameObject::objectAddress(pickedObject);
+
+		MotionTask::useObject(*getCenterActor(), *pickedObjPtr);
+		clickActionDone = true;
+	}
+}
+
 static void doubleClickMap(bool &dblClick) {
 	dblClick = true;
 
@@ -1260,24 +1270,7 @@ static void doubleClickMap(bool &dblClick) {
 	} else if (pickedObject != Nothing) {
 		GameObject      *obj = GameObject::objectAddress(pickedObject);
 
-		if (g_vm->_mouseInfo->getDoable()) {
-			//  Double-click on an actor is the same as "greet".
-			if (isActor(pickedObject)
-			        &&  !((Actor *)obj)->isDead()
-			        &&  !isCenterActorAggressive()) {
-				ActorProto  *proto = (ActorProto *)obj->proto();
-
-				proto->greetActor(pickedObject, getCenterActorID());
-			} else if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntPickUp
-			           ||  g_vm->_mouseInfo->getIntent() == GrabInfo::kIntOpen
-			           || (isActor(pickedObject) && ((Actor *)obj)->isDead())) {
-				GameObject  *pickedObjPtr =
-				    GameObject::objectAddress(pickedObject);
-
-				MotionTask::useObject(*getCenterActor(), *pickedObjPtr);
-				clickActionDone = true;
-			}
-		}
+		doubleClickMapObject(obj);
 	} else if (pickedTAI != nullptr) {
 		Actor       *a = getCenterActor();
 		TilePoint   TAILoc;
@@ -1295,6 +1288,27 @@ static void doubleClickMap(bool &dblClick) {
 	}
 }
 
+static void rightClickMap() {
+#if CHEATMOVE
+	selectedObject = pickedObject;
+#endif
+	if (g_vm->_teleportOnClick) {
+		if (g_vm->getEventManager()->getModifierState() & Native::KBD_SHIFT) {
+			for (ObjectID pid = ActorBaseID; pid < ActorBaseID + kPlayerActors; ++pid) {
+				Actor *p = (Actor *)GameObject::objectAddress(pid);
+				p->setLocation(walkToPos);
+			}
+		} else {
+			getCenterActor()->setLocation(walkToPos);
+		}
+	} else if (isActor(pickedObject)) {
+		PlayerActorID playerID;
+
+		if (actorIDToPlayerID(pickedObject, playerID))
+			setAggression(playerID, !isAggressive(playerID));
+	}
+}
+
 static APPFUNC(cmdClickTileMap) {
 
 	static bool dblClick = false;
@@ -1309,24 +1323,7 @@ static APPFUNC(cmdClickTileMap) {
 	switch (ev.eventType) {
 	case kEventRMouseDown:
 
-#if CHEATMOVE
-		selectedObject = pickedObject;
-#endif
-		if (g_vm->_teleportOnClick) {
-			if (g_vm->getEventManager()->getModifierState() & Native::KBD_SHIFT) {
-				for (ObjectID pid = ActorBaseID; pid < ActorBaseID + kPlayerActors; ++pid) {
-					Actor *p = (Actor *)GameObject::objectAddress(pid);
-					p->setLocation(walkToPos);
-				}
-			} else {
-				getCenterActor()->setLocation(walkToPos);
-			}
-		} else if (isActor(pickedObject)) {
-			PlayerActorID       playerID;
-
-			if (actorIDToPlayerID(pickedObject, playerID))
-				setAggression(playerID, !isAggressive(playerID));
-		}
+		rightClickMap();
 		break;
 
 	case kEventMouseMove:

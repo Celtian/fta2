@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise live widescreen switching with immutable local original game data."""
 import argparse
+from itertools import product
 import json
 import os
 from pathlib import Path
@@ -21,28 +22,24 @@ def validate_mental_owners(output):
                       "edge_checks": 576, "passive_clicks": 72, "escape_closes": 24,
                       "save_load_checks": 24, "captures": 72, "fixture_restored": True}
     diamonds = {}
-    for wide, width in ((0, 640), (1, 854)):
-        for sidebar in range(2):
-            for group in range(2):
-                for brother in range(3):
-                    for part in range(3):
-                        name = f"mental-owner-{wide}-{sidebar}-{group}-{brother}-{part}.ppm"
-                        image = (output / name).read_bytes()
-                        header = f"P6\n{width} 480\n255\n".encode()
-                        assert image.startswith(header) and len(image) == len(header) + width * 480 * 3
-                        pixels = image[len(header):]
-                        # The diamond overlays the head; compare its opaque pixels only.
-                        diamond = tuple(pixels[((112 + y) * width + 106 + x) * 3:][:3]
-                                        for y in range(21) for x in range(25)
-                                        if abs(x - 12) * 10 + abs(y - 10) * 12 <= 120)
-                        if brother in diamonds:
-                            assert diamonds[brother] == diamond, name
-                        else:
-                            diamonds[brother] = diamond
-                        glyph = tuple(pixels[((120 + y) * width + 110 + x) * 3:][:3]
-                                      == bytes((196, 192, 180))
-                                      for y in range(9) for x in range(13))
-                        assert sum(glyph) == (10, 15, 14)[brother], name
+    for (wide, width), sidebar, group, brother, part in product(((0, 640), (1, 854)), range(2), range(2), range(3), range(3)):
+        name = f"mental-owner-{wide}-{sidebar}-{group}-{brother}-{part}.ppm"
+        image = (output / name).read_bytes()
+        header = f"P6\n{width} 480\n255\n".encode()
+        assert image.startswith(header) and len(image) == len(header) + width * 480 * 3
+        pixels = image[len(header):]
+        # The diamond overlays the head; compare its opaque pixels only.
+        diamond = tuple(pixels[((112 + y) * width + 106 + x) * 3:][:3]
+                        for y in range(21) for x in range(25)
+                        if abs(x - 12) * 10 + abs(y - 10) * 12 <= 120)
+        if brother in diamonds:
+            assert diamonds[brother] == diamond, name
+        else:
+            diamonds[brother] = diamond
+        glyph = tuple(pixels[((120 + y) * width + 110 + x) * 3:][:3]
+                      == bytes((196, 192, 180))
+                      for y in range(9) for x in range(13))
+        assert sum(glyph) == (10, 15, 14)[brother], name
     assert len(set(diamonds.values())) == 3
     return result
 
@@ -56,15 +53,11 @@ def validate_mental_scrolling(output):
     assert result["category_checks"] == 216 and result["save_load_checks"] == 24
     assert result["placeholder_checks"] == 216 and result["redraw_checks"] == 504
     assert result["wheel_checks"] == 1680
-    for wide, width in ((0, 640), (1, 854)):
-        for sidebar in range(2):
-            for group in range(2):
-                for brother in range(3):
-                    for part in range(3):
-                        name = f"mental-scroll-{wide}-{sidebar}-{group}-{brother}-{part}.ppm"
-                        image = (output / name).read_bytes()
-                        header = f"P6\n{width} 480\n255\n".encode()
-                        assert image.startswith(header) and len(image) == len(header) + width * 480 * 3
+    for (wide, width), sidebar, group, brother, part in product(((0, 640), (1, 854)), range(2), range(2), range(3), range(3)):
+        name = f"mental-scroll-{wide}-{sidebar}-{group}-{brother}-{part}.ppm"
+        image = (output / name).read_bytes()
+        header = f"P6\n{width} 480\n255\n".encode()
+        assert image.startswith(header) and len(image) == len(header) + width * 480 * 3
     return result
 
 
@@ -75,13 +68,10 @@ def validate_spell_ordering(output):
                       "moves": 96, "swaps": 24, "cancels": 288, "wheel_checks": 168,
                       "redraw_checks": 264, "click_checks": 72, "save_load_checks": 24,
                       "captures": 24, "fixture_restored": True}
-    for wide, width in ((0, 640), (1, 854)):
-        for sidebar in range(2):
-            for group in range(2):
-                for brother in range(3):
-                    image = (output / f"spell-order-{wide}-{sidebar}-{group}-{brother}.ppm").read_bytes()
-                    header = f"P6\n{width} 480\n255\n".encode()
-                    assert image.startswith(header) and len(image) == len(header) + width * 480 * 3
+    for (wide, width), sidebar, group, brother in product(((0, 640), (1, 854)), range(2), range(2), range(3)):
+        image = (output / f"spell-order-{wide}-{sidebar}-{group}-{brother}.ppm").read_bytes()
+        header = f"P6\n{width} 480\n255\n".encode()
+        assert image.startswith(header) and len(image) == len(header) + width * 480 * 3
     return result
 
 
@@ -92,12 +82,10 @@ def validate_physical_ordering(output):
                       "priority_checks": 72, "guard_checks": 60,
                       "redraw_checks": 60, "save_load_checks": 12,
                       "fixture_restored": True}
-    for wide, width in ((0, 640), (1, 854)):
-        for sidebar in range(2):
-            for brother in range(3):
-                image = (output / f"physical-order-{wide}-{sidebar}-{brother}.ppm").read_bytes()
-                header = f"P6\n{width} 480\n255\n".encode()
-                assert image.startswith(header) and len(image) == len(header) + width * 480 * 3
+    for (wide, width), sidebar, brother in product(((0, 640), (1, 854)), range(2), range(3)):
+        image = (output / f"physical-order-{wide}-{sidebar}-{brother}.ppm").read_bytes()
+        header = f"P6\n{width} 480\n255\n".encode()
+        assert image.startswith(header) and len(image) == len(header) + width * 480 * 3
     return result
 
 
@@ -108,12 +96,10 @@ def validate_carried_storage(output):
                       "guard_checks": 96, "script_checks": 48,
                       "ui_transfer_checks": 36, "redraw_checks": 24,
                       "save_load_checks": 12, "fixture_restored": True}
-    for wide, width in ((0, 640), (1, 854)):
-        for sidebar in range(2):
-            for brother in range(3):
-                image = (output / f"carried-storage-{wide}-{sidebar}-{brother}.ppm").read_bytes()
-                header = f"P6\n{width} 480\n255\n".encode()
-                assert image.startswith(header) and len(image) == len(header) + width * 480 * 3
+    for (wide, width), sidebar, brother in product(((0, 640), (1, 854)), range(2), range(3)):
+        image = (output / f"carried-storage-{wide}-{sidebar}-{brother}.ppm").read_bytes()
+        header = f"P6\n{width} 480\n255\n".encode()
+        assert image.startswith(header) and len(image) == len(header) + width * 480 * 3
     return result
 
 
@@ -124,15 +110,13 @@ def validate_inventory_ui(output):
                       "wheel_checks": 384, "placeholder_checks": 48,
                       "redraw_checks": 80, "options_checks": 8, "clock_checks": 12,
                       "save_load_checks": 4, "fixture_restored": True}
-    for wide, width in ((0, 640), (1, 854)):
-        for sidebar in range(2):
-            for kind, count in (("inventory", 4), ("clock", 3), ("clock-options", 2), ("hotkeys", 2)):
-                for sample in range(count):
-                    name = f"{kind}-{wide}-{sidebar}-{sample}.ppm"
-                    image = (output / name).read_bytes()
-                    header = f"P6\n{width} 480\n255\n".encode()
-                    assert image.startswith(header)
-                    assert len(image) == len(header) + width * 480 * 3, name
+    for (wide, width), sidebar, (kind, count) in product(((0, 640), (1, 854)), range(2), (("inventory", 4), ("clock", 3), ("clock-options", 2), ("hotkeys", 2))):
+        for sample in range(count):
+            name = f"{kind}-{wide}-{sidebar}-{sample}.ppm"
+            image = (output / name).read_bytes()
+            header = f"P6\n{width} 480\n255\n".encode()
+            assert image.startswith(header)
+            assert len(image) == len(header) + width * 480 * 3, name
     return result
 
 
@@ -145,32 +129,29 @@ def validate_container_owners(output):
                       "save_load_checks": 4, "captures": 48, "fixture_restored": True}
     colors = {}
     initials = {}
-    for wide, width in ((0, 640), (1, 854)):
-        for sidebar in range(2):
-            for decoration in range(4):
-                for brother in range(3):
-                    image = (output / f"owner-{wide}-{sidebar}-{decoration}-{brother}.ppm").read_bytes()
-                    header = f"P6\n{width} 480\n255\n".encode()
-                    assert image.startswith(header) and len(image) == len(header) + width * 480 * 3
-                    # Captured after transferring the outer bag to the next brother.
-                    carrier = (brother + 1) % 3
-                    # Sample the left facet, clear of the cursor's opaque hotspot.
-                    x, y = 30 + decoration * 8 + 125, 70 + 76
-                    pixel = image[len(header) + (y * width + x) * 3:][:3]
-                    if carrier in colors:
-                        assert pixel == colors[carrier], (wide, sidebar, decoration, brother)
-                    else:
-                        colors[carrier] = pixel
-                    # Original ThinFix8 initials must remain visible and identical across layouts.
-                    glyph = tuple(image[len(header) + (row * width + 30 + decoration * 8 + col) * 3:][:3]
-                                  == bytes((196, 192, 180))
-                                  for row in range(144, 153) for col in range(125, 138))
-                    # Keep every original-font pixel, including beneath oversized chest sprites.
-                    assert sum(glyph) == (10, 15, 14)[carrier], (wide, sidebar, decoration, brother)
-                    if carrier in initials:
-                        assert glyph == initials[carrier], (wide, sidebar, decoration, brother)
-                    else:
-                        initials[carrier] = glyph
+    for (wide, width), sidebar, decoration, brother in product(((0, 640), (1, 854)), range(2), range(4), range(3)):
+        image = (output / f"owner-{wide}-{sidebar}-{decoration}-{brother}.ppm").read_bytes()
+        header = f"P6\n{width} 480\n255\n".encode()
+        assert image.startswith(header) and len(image) == len(header) + width * 480 * 3
+        # Captured after transferring the outer bag to the next brother.
+        carrier = (brother + 1) % 3
+        # Sample the left facet, clear of the cursor's opaque hotspot.
+        x, y = 30 + decoration * 8 + 125, 70 + 76
+        pixel = image[len(header) + (y * width + x) * 3:][:3]
+        if carrier in colors:
+            assert pixel == colors[carrier], (wide, sidebar, decoration, brother)
+        else:
+            colors[carrier] = pixel
+        # Original ThinFix8 initials must remain visible and identical across layouts.
+        glyph = tuple(image[len(header) + (row * width + 30 + decoration * 8 + col) * 3:][:3]
+                      == bytes((196, 192, 180))
+                      for row in range(144, 153) for col in range(125, 138))
+        # Keep every original-font pixel, including beneath oversized chest sprites.
+        assert sum(glyph) == (10, 15, 14)[carrier], (wide, sidebar, decoration, brother)
+        if carrier in initials:
+            assert glyph == initials[carrier], (wide, sidebar, decoration, brother)
+        else:
+            initials[carrier] = glyph
     red, blue, yellow = (colors[i] for i in range(3))
     assert red[0] > red[1] and red[0] > red[2]
     assert blue[2] > blue[0] and blue[2] > blue[1]
@@ -182,14 +163,12 @@ def validate_container_owners(output):
     validate_spell_ordering(output)
     validate_physical_ordering(output)
     validate_carried_storage(output)
-    for wide in range(2):
-        for sidebar in range(2):
-            for pregame in range(2):
-                audio = json.loads((output / f"options-audio-{wide}-{sidebar}-{pregame}.json").read_text())
-                assert audio["status"] == "passed" and audio["preference_saved"]
-                assert audio["night_bounds"] == [14, 206, 18, 17]
-                low, middle, high = audio["speech_levels"]
-                assert low == 0 and 0 < middle < high == 255
+    for wide, sidebar, pregame in product(range(2), range(2), range(2)):
+        audio = json.loads((output / f"options-audio-{wide}-{sidebar}-{pregame}.json").read_text())
+        assert audio["status"] == "passed" and audio["preference_saved"]
+        assert audio["night_bounds"] == [14, 206, 18, 17]
+        low, middle, high = audio["speech_levels"]
+        assert low == 0 and 0 < middle < high == 255
     return result
 
 
@@ -203,35 +182,33 @@ def validate_exploration(output, saves):
     assert exploration["shared_world_exploration"] and exploration["fixture_restored"]
     assert exploration["radius_metatiles"] == 2 and exploration["corners_excluded"]
     assert len(exploration["samples"]) == 30
-    for mode in ("classic", "wide"):
-        for brother in range(3):
-            samples = [s for s in exploration["samples"]
-                       if s["mode"] == mode and s["brother"] == brother]
-            assert [s["step"] for s in samples] == list(range(5))
-            assert samples[-1]["u"] - samples[0]["u"] == 128
-            assert samples[-1]["v"] - samples[0]["v"] == 128
-            if mode == "wide":
-                assert all(s["side_pixels"] == 214 * 420 for s in samples)
+    for mode, brother in product(("classic", "wide"), range(3)):
+        samples = [s for s in exploration["samples"]
+                   if s["mode"] == mode and s["brother"] == brother]
+        assert [s["step"] for s in samples] == list(range(5))
+        assert samples[-1]["u"] - samples[0]["u"] == 128
+        assert samples[-1]["v"] - samples[0]["v"] == 128
+        if mode == "wide":
+            assert all(s["side_pixels"] == 214 * 420 for s in samples)
     before_fixture, restored_fixture = chunks(saves / "fta2.003"), chunks(saves / "fta2.004")
     for tag in (b"AMAP", b"NRNG"):
         assert before_fixture[tag] == restored_fixture[tag], tag
     maps = {}
-    for mode, width, origin_x in (("classic", 640, 52), ("wide", 854, 155)):
-        for brother in range(3):
-            for step in ((0, 4, 5) if brother == 2 else (0, 4)):
-                image = (output / f"exploration-{mode}-{brother}-{step}.ppm").read_bytes()
-                header = f"P6\n{width} 480\n255\n".encode()
-                assert image.startswith(header) and len(image) == len(header) + width * 480 * 3
-                pixels = image[len(header):]
-                # Compare the opaque 524 x 298 map interior, excluding its shadow.
-                # Classic retains the original (52,54) dialog position; wide centers at (155,54).
-                crop = b"".join(pixels[(y * width + origin_x + 10) * 3:
-                                       (y * width + origin_x + 534) * 3]
-                                for y in range(64, 362))
-                if mode == "classic":
-                    maps[brother, step] = crop
-                else:
-                    assert crop == maps[brother, step], (brother, step)
+    for (mode, width, origin_x), brother in product((("classic", 640, 52), ("wide", 854, 155)), range(3)):
+        for step in ((0, 4, 5) if brother == 2 else (0, 4)):
+            image = (output / f"exploration-{mode}-{brother}-{step}.ppm").read_bytes()
+            header = f"P6\n{width} 480\n255\n".encode()
+            assert image.startswith(header) and len(image) == len(header) + width * 480 * 3
+            pixels = image[len(header):]
+            # Compare the opaque 524 x 298 map interior, excluding its shadow.
+            # Classic retains the original (52,54) dialog position; wide centers at (155,54).
+            crop = b"".join(pixels[(y * width + origin_x + 10) * 3:
+                                   (y * width + origin_x + 534) * 3]
+                            for y in range(64, 362))
+            if mode == "classic":
+                maps[brother, step] = crop
+            else:
+                assert crop == maps[brother, step], (brother, step)
     return dict(exploration, map_interior_parity=True, map_interiors_compared=7)
 
 
@@ -243,26 +220,23 @@ def validate_buttons(output):
                       "portrait_changes": 48, "layouts": 4, "repetitions": 2,
                       "captures": 24, "fixture_restored": True}
     center_images = {}
-    for mode, width, shift in (("classic", 640, 0), ("wide", 854, 214)):
-        for panel in ("group", "individual"):
-            for method in ("mouse", "key"):
-                for brother in range(3):
-                    name = f"buttons-{mode}-{panel}-{method}-{brother}.ppm"
-                    image = (output / name).read_bytes()
-                    header = f"P6\n{width} 480\n255\n".encode()
-                    assert image.startswith(header) and len(image) == len(header) + width * 480 * 3
-                    pixels = image[len(header):]
-                    for slot in range(3 if panel == "group" else 1):
-                        # The compressed image has transparent corners over different panel backgrounds.
-                        x, y = 561 + shift, 58 + 150 * slot
-                        crop = b"".join(pixels[(row * width + x) * 3:
-                                               (row * width + x + 24) * 3]
-                                        for row in range(y, y + 23))
-                        selected = panel == "individual" or slot == brother
-                        if selected in center_images:
-                            assert crop == center_images[selected], name
-                        else:
-                            center_images[selected] = crop
+    for (mode, width, shift), panel, method, brother in product((("classic", 640, 0), ("wide", 854, 214)), ("group", "individual"), ("mouse", "key"), range(3)):
+        name = f"buttons-{mode}-{panel}-{method}-{brother}.ppm"
+        image = (output / name).read_bytes()
+        header = f"P6\n{width} 480\n255\n".encode()
+        assert image.startswith(header) and len(image) == len(header) + width * 480 * 3
+        pixels = image[len(header):]
+        for slot in range(3 if panel == "group" else 1):
+            # The compressed image has transparent corners over different panel backgrounds.
+            x, y = 561 + shift, 58 + 150 * slot
+            crop = b"".join(pixels[(row * width + x) * 3:
+                                   (row * width + x + 24) * 3]
+                            for row in range(y, y + 23))
+            selected = panel == "individual" or slot == brother
+            if selected in center_images:
+                assert crop == center_images[selected], name
+            else:
+                center_images[selected] = crop
     assert center_images[True] != center_images[False]
     return dict(result, center_images_match_across_modes_and_input=True)
 
@@ -329,32 +303,29 @@ def validate_sidebar(output, saves, initial):
                 panels["group", brother] = panel
             else:
                 assert panels["group", brother] == panel, (mode, brother)
-        for kind in ("group", "individual"):
-            for brother in range(3):
-                image = (output / f"mental-position-{mode}-{kind}-{brother}.ppm").read_bytes()
-                header = f"P6\n{width} 480\n255\n".encode()
-                assert image.startswith(header) and len(image) == len(header) + width * 480 * 3
-                pixels = image[len(header):]
-                window = b"".join(pixels[(y * width + 478 + shift) * 3:
-                                          (y * width + 636 + shift) * 3]
-                                  for y in range(114, 329))
-                if mode == "classic":
-                    panels["mental", kind, brother] = window
-                else:
-                    assert panels["mental", kind, brother] == window, (mode, kind, brother)
-        for kind in ("group", "individual"):
-            for brother in range(3):
-                captures = [(output / f"tooltip-{when}-close-{mode}-{kind}-{brother}.ppm").read_bytes()
-                            for when in ("before", "after")]
-                header = f"P6\n{width} 480\n255\n".encode()
-                assert all(image.startswith(header) and len(image) == len(header) + width * 480 * 3
-                           for image in captures)
-                assert captures[0] != captures[1], "Escape did not change the tooltip/window capture"
+        for kind, brother in product(("group", "individual"), range(3)):
+            image = (output / f"mental-position-{mode}-{kind}-{brother}.ppm").read_bytes()
+            header = f"P6\n{width} 480\n255\n".encode()
+            assert image.startswith(header) and len(image) == len(header) + width * 480 * 3
+            pixels = image[len(header):]
+            window = b"".join(pixels[(y * width + 478 + shift) * 3:
+                                      (y * width + 636 + shift) * 3]
+                              for y in range(114, 329))
+            if mode == "classic":
+                panels["mental", kind, brother] = window
+            else:
+                assert panels["mental", kind, brother] == window, (mode, kind, brother)
+        for kind, brother in product(("group", "individual"), range(3)):
+            captures = [(output / f"tooltip-{when}-close-{mode}-{kind}-{brother}.ppm").read_bytes()
+                        for when in ("before", "after")]
+            header = f"P6\n{width} 480\n255\n".encode()
+            assert all(image.startswith(header) and len(image) == len(header) + width * 480 * 3
+                       for image in captures)
+            assert captures[0] != captures[1], "Escape did not change the tooltip/window capture"
         assert (output / f"sidebar-zero-{mode}.ppm").exists()
-        for menu in ("game", "pregame"):
-            for state in ("on", "off"):
-                image = (output / f"sidebar-options-{mode}-{menu}-{state}.ppm").read_bytes()
-                assert image.startswith(f"P6\n{width} 480\n255\n".encode())
+        for menu, state in product(("game", "pregame"), ("on", "off")):
+            image = (output / f"sidebar-options-{mode}-{menu}-{state}.ppm").read_bytes()
+            assert image.startswith(f"P6\n{width} 480\n255\n".encode())
     return dict(result, persisted_startup_checked=True, checkpoint_chunks_identical=len(before.keys() - transient),
                 inventory_objects_restored=True,
                 mental_window_images_match_across_modes=True,
@@ -413,13 +384,11 @@ def main():
             image = (output / name).read_bytes()
             header = b"P6\n854 480\n255\n"
             assert image.startswith(header) and len(image) == len(header) + 854 * 480 * 3
-        for mode, width in (("classic", 640), ("wide", 854)):
-            for menu in ("game", "pregame"):
-                # The selected checkbox now always agrees with the live framebuffer.
-                state = "checked" if mode == "wide" else "unchecked"
-                image = (output / f"options-{mode}-{menu}-{state}.ppm").read_bytes()
-                header = f"P6\n{width} 480\n255\n".encode()
-                assert image.startswith(header) and len(image) == len(header) + width * 480 * 3
+        for (mode, width), menu in product((("classic", 640), ("wide", 854)), ("game", "pregame")):
+            state = "checked" if mode == "wide" else "unchecked"
+            image = (output / f"options-{mode}-{menu}-{state}.ppm").read_bytes()
+            header = f"P6\n{width} 480\n255\n".encode()
+            assert image.startswith(header) and len(image) == len(header) + width * 480 * 3
         results.append({"startup": startup, "checks": result, "map_panning": panning, "exploration": exploration, "buttons": buttons, "sidebar": sidebar, "container_owners": owners})
     after = {str(p.relative_to(game)): sha256(p.read_bytes())
              for p in game.rglob("*") if p.is_file()}

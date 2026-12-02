@@ -360,6 +360,157 @@ static void updateObjectSight(GameObject *object, Sense sense) {
 	object->_data.sightCtr = 5;
 }
 
+struct ActorSpriteOrder {
+	int16 body = 0, left = -2, right = -2, count = 1;
+};
+
+static ActorSpriteOrder actorSpriteOrder(const Actor &actor, int16 poseFlags) {
+	ActorSpriteOrder order;
+	if (actor._leftHandObject != Nothing) {
+		order.count++;
+
+		if (poseFlags & ActorPose::kLeftObjectInFront) {
+			order.left = 1;
+		} else {
+			order.left = 0;
+			order.body = 1;
+		}
+	}
+
+	if (actor._rightHandObject != Nothing) {
+		order.count++;
+
+		if (poseFlags & ActorPose::kRightObjectInFront) {
+			if (order.left == 1 && poseFlags & ActorPose::kLeftOverRight) {
+				order.left = 2;
+				order.right = 1;
+			} else {
+				order.right = order.count - 1;
+			}
+		} else {
+			if (order.left == 0 && poseFlags & ActorPose::kLeftOverRight) {
+				order.right = 0;
+				order.left = 1;
+				order.body = 2;
+			} else {
+				order.right = 0;
+				order.body++;
+				if (order.left != -2)
+					order.left++;
+			}
+		}
+	}
+	return order;
+}
+
+static bool prepareActorPose(Actor *a, ActorAppearance *aa) {
+	ActorAnimation *anim;
+	ActorPose *pose;
+	if (aa == nullptr)
+		return false;
+
+	//  Fetch the animation series, and determine which
+	//  pose in the series is the current one.
+	anim = aa->animation(a->_currentAnimation);
+	pose = aa->pose(anim, a->_currentFacing, a->_currentPose);
+
+	if (anim == nullptr)
+		return false;
+
+	assert(anim->start[0] < 10000);
+	assert(anim->start[1] < 10000);
+	assert(anim->start[2] < 10000);
+
+	assert(pose->rightObjectOffset.x < 1000);
+	assert(pose->rightObjectOffset.x > -1000);
+	assert(pose->rightObjectOffset.y < 1000);
+	assert(pose->rightObjectOffset.y > -1000);
+
+	assert(pose->leftObjectOffset.x < 1000);
+	assert(pose->leftObjectOffset.x > -1000);
+	assert(pose->leftObjectOffset.y < 1000);
+	assert(pose->leftObjectOffset.y > -1000);
+
+	//          washHandle( aa->spriteBanks[pose->actorFrameBank] );
+
+	//  If the new sprite is loaded, then we can go
+	//  ahead and show it. If it's not, then we can
+	//  pause for a frame or two until it is loaded.
+	//  However, if the previous frame isn't loaded
+	//  either, then we need to go ahead and force
+	//  the new frame to finish loaded (handled by
+	//  lockResource())
+	if (aa->isBankLoaded(pose->actorFrameBank) || !aa->isBankLoaded(a->_poseInfo.actorFrameBank)) {
+		ActorPose pTemp = *pose;
+
+		//  Initiate a load of the sprite bank needed.
+		/*  if (!RHandleLoading(
+					(RHANDLE)(aa->spriteBanks[pose->actorFrameBank]) ))
+			{
+				aa->loadSpriteBanks( (1<<pose->actorFrameBank) );
+			} */
+
+		aa->requestBank(pose->actorFrameBank);
+
+		//  Indicate that animation is OK.
+		a->_animationFlags &= ~kAnimateNotLoaded;
+
+		//  Set up which bank and frame to use.
+		a->_poseInfo = pTemp;
+	} else {
+		//  Indicate that animation isn't loaded
+		a->_animationFlags |= kAnimateNotLoaded;
+
+		//  Initiate a load of the sprite bank needed.
+		/*  if (!RHandleLoading(
+					(RHANDLE)(aa->spriteBanks[pose->actorFrameBank]) ))
+			{
+				aa->loadSpriteBanks( (1<<pose->actorFrameBank) );
+			}
+			*/
+		aa->requestBank(pose->actorFrameBank);
+	}
+	return true;
+}
+
+struct HeldSpriteSide {
+	bool right;
+	int16 poseFlags;
+};
+
+static void prepareHeldSprite(SpriteComponent &component, Actor &actor, uint8 *colors,
+							  HeldSpriteSide side) {
+	const bool right = side.right;
+	GameObject *object =
+		GameObject::objectAddress(right ? actor._rightHandObject : actor._leftHandObject);
+	ProtoObj *proto = object->proto();
+	object->getColorTranslation(colors);
+	component.sp = proto->getOrientedSprite(object, right ? actor._poseInfo.rightObjectIndex
+														  : actor._poseInfo.leftObjectIndex);
+	assert(component.sp != nullptr);
+	if (right) {
+		assert(component.sp->size.x > 0);
+		assert(component.sp->size.y > 0);
+		assert(component.sp->size.x < 255);
+		assert(component.sp->size.y < 255);
+	}
+	component.offset = right ? actor._poseInfo.rightObjectOffset : actor._poseInfo.leftObjectOffset;
+	assert(component.offset.x < 1000);
+	assert(component.offset.x > -1000);
+	assert(component.offset.y < 1000);
+	assert(component.offset.y > -1000);
+	component.colorTable = colors;
+	component.flipped =
+		side.poseFlags & (right ? ActorPose::kRightObjectFlipped : ActorPose::kLeftObjectFlipped);
+}
+
+static bool spriteOutsideViewport(const Point16 &position, int width, int baseline, int height) {
+	return position.x < -width ||
+		   position.x > kTileRectX + Native::displayLayout().mapWidth + width ||
+		   position.y < -baseline ||
+		   position.y > kTileRectY + Native::displayLayout().mapHeight + height;
+}
+
 void DisplayNode::drawObject() {
 	const int maxSpriteWidth = (g_vm->getGameId() == GID_FTA2) ? 32 : 320;
 	const int maxSpriteHeight = (g_vm->getGameId() == GID_FTA2) ? 120 : 320;
@@ -421,10 +572,7 @@ void DisplayNode::drawObject() {
 		ObjectSpriteInfo    sprInfo;
 
 		//  Reject any sprites which fall off the edge of the screen.
-		if (drawPos.x < -32
-		        || drawPos.x > kTileRectX + Native::displayLayout().mapWidth + 32
-		        || drawPos.y < -32
-		        || drawPos.y > kTileRectY + Native::displayLayout().mapHeight + 100) {
+		if (spriteOutsideViewport(drawPos, 32, 32, 100)) {
 			//  Disable hit-test on the object's box
 			_hitBox.width = -1;
 			_hitBox.height = -1;
@@ -458,8 +606,6 @@ void DisplayNode::drawObject() {
 
 	} else {
 		Actor           *a = (Actor *)obj;
-		ActorAnimation  *anim;
-		ActorPose       *pose;
 		int16           poseFlags;
 
 		if (!a->isDead() && objCoords.z < -proto->height - 8) {
@@ -472,10 +618,8 @@ void DisplayNode::drawObject() {
 			_hitBox.height = -1;
 
 			//  Reject any sprites which fall off the edge of the screen.
-			if (drawPos.x < -maxSpriteWidth
-			        || drawPos.x > kTileRectX + Native::displayLayout().mapWidth + maxSpriteWidth
-			        || drawPos.y < -maxSpriteBaseLine
-			        || drawPos.y > kTileRectY + Native::displayLayout().mapHeight + maxSpriteHeight) {
+			if (spriteOutsideViewport(drawPos, maxSpriteWidth, maxSpriteBaseLine,
+									  maxSpriteHeight)) {
 				//  Mark as being off screen
 				a->setOnScreen(false);
 				a->setObscured(false);
@@ -501,10 +645,8 @@ void DisplayNode::drawObject() {
 			bodyIndex = 0;
 		} else {
 			//  Reject any sprites which fall off the edge of the screen.
-			if (drawPos.x < -maxSpriteWidth
-			        || drawPos.x > kTileRectX + Native::displayLayout().mapWidth + maxSpriteWidth
-			        || drawPos.y < -maxSpriteBaseLine
-			        || drawPos.y > kTileRectY + Native::displayLayout().mapHeight + maxSpriteHeight) {
+			if (spriteOutsideViewport(drawPos, maxSpriteWidth, maxSpriteBaseLine,
+									  maxSpriteHeight)) {
 				//  Disable hit-test on the object's box
 				_hitBox.width = -1;
 				_hitBox.height = -1;
@@ -531,78 +673,12 @@ void DisplayNode::drawObject() {
 
 			aa = a->_appearance;
 
-			if (aa == nullptr)
+			if (!prepareActorPose(a, aa))
 				return;
-
-			//  Fetch the animation series, and determine which
-			//  pose in the series is the current one.
-			anim = aa->animation(a->_currentAnimation);
-			pose = aa->pose(anim, a->_currentFacing, a->_currentPose);
-
-			if (anim == nullptr)
-				return;
-
-			assert(anim->start[0] <  10000);
-			assert(anim->start[1] <  10000);
-			assert(anim->start[2] <  10000);
-
-			assert(pose->rightObjectOffset.x < 1000);
-			assert(pose->rightObjectOffset.x > -1000);
-			assert(pose->rightObjectOffset.y < 1000);
-			assert(pose->rightObjectOffset.y > -1000);
-
-			assert(pose->leftObjectOffset.x < 1000);
-			assert(pose->leftObjectOffset.x > -1000);
-			assert(pose->leftObjectOffset.y < 1000);
-			assert(pose->leftObjectOffset.y > -1000);
-
-			//          washHandle( aa->spriteBanks[pose->actorFrameBank] );
-
-			//  If the new sprite is loaded, then we can go
-			//  ahead and show it. If it's not, then we can
-			//  pause for a frame or two until it is loaded.
-			//  However, if the previous frame isn't loaded
-			//  either, then we need to go ahead and force
-			//  the new frame to finish loaded (handled by
-			//  lockResource())
-			if (aa->isBankLoaded(pose->actorFrameBank)
-			        || !aa->isBankLoaded(a->_poseInfo.actorFrameBank)) {
-				ActorPose   pTemp = *pose;
-
-				//  Initiate a load of the sprite bank needed.
-				/*  if (!RHandleLoading(
-				            (RHANDLE)(aa->spriteBanks[pose->actorFrameBank]) ))
-				    {
-				        aa->loadSpriteBanks( (1<<pose->actorFrameBank) );
-				    } */
-
-				aa->requestBank(pose->actorFrameBank);
-
-				//  Indicate that animation is OK.
-				a->_animationFlags &= ~kAnimateNotLoaded;
-
-				//  Set up which bank and frame to use.
-				a->_poseInfo = pTemp;
-			} else {
-				//  Indicate that animation isn't loaded
-				a->_animationFlags |= kAnimateNotLoaded;
-
-				//  Initiate a load of the sprite bank needed.
-				/*  if (!RHandleLoading(
-				            (RHANDLE)(aa->spriteBanks[pose->actorFrameBank]) ))
-				    {
-				        aa->loadSpriteBanks( (1<<pose->actorFrameBank) );
-				    }
-				    */
-				aa->requestBank(pose->actorFrameBank);
-			}
 
 			//  For actors, start by assuming that the actor has
 			//  nothing in either hand.
 
-			bodyIndex = 0;
-			rightIndex = leftIndex = -2;
-			partCount = 1;
 			poseFlags = a->_poseInfo.flags;
 
 			a->getColorTranslation(mainColors);
@@ -611,42 +687,11 @@ void DisplayNode::drawObject() {
 			//  carrying in each hand, and what drawing
 			//  order should be used for these objects.
 
-			if (a->_leftHandObject != Nothing) {
-				partCount++;
-
-				if (poseFlags & ActorPose::kLeftObjectInFront) {
-					leftIndex = 1;
-				} else {
-					leftIndex = 0;
-					bodyIndex = 1;
-				}
-			}
-
-			if (a->_rightHandObject != Nothing) {
-				partCount++;
-
-				if (poseFlags & ActorPose::kRightObjectInFront) {
-					if (leftIndex == 1
-					        &&  poseFlags & ActorPose::kLeftOverRight) {
-						leftIndex = 2;
-						rightIndex = 1;
-					} else {
-						rightIndex = partCount - 1;
-					}
-				} else {
-					if (leftIndex == 0
-					        &&  poseFlags & ActorPose::kLeftOverRight) {
-						rightIndex = 0;
-						leftIndex = 1;
-						bodyIndex = 2;
-					} else {
-						rightIndex = 0;
-						bodyIndex++;
-						if (leftIndex != -2) leftIndex++;
-					}
-				}
-			}
-
+			const auto order = actorSpriteOrder(*a, poseFlags);
+			bodyIndex = order.body;
+			leftIndex = order.left;
+			rightIndex = order.right;
+			partCount = order.count;
 
 			//  REM: Locking bug...
 
@@ -675,49 +720,13 @@ void DisplayNode::drawObject() {
 			//  If we were carrying something in the left hand,
 			//  then fill in the component structure for it.
 			if (leftIndex >= 0) {
-				GameObject *ob = GameObject::objectAddress(a->_leftHandObject);
-				ProtoObj *prot = ob->proto();
-
-				ob->getColorTranslation(leftColors);
-
-				sc = &scList[leftIndex];
-				sc->sp =    prot->getOrientedSprite(
-				                ob,
-				                a->_poseInfo.leftObjectIndex);
-				assert(sc->sp != nullptr);
-				sc->offset = a->_poseInfo.leftObjectOffset;
-				assert(sc->offset.x < 1000);
-				assert(sc->offset.x > -1000);
-				assert(sc->offset.y < 1000);
-				assert(sc->offset.y > -1000);
-				sc->colorTable = leftColors;
-				sc->flipped = (poseFlags & ActorPose::kLeftObjectFlipped);
+				prepareHeldSprite(scList[leftIndex], *a, leftColors, {false, poseFlags});
 			}
 
 			//  If we were carrying something in the right hand,
 			//  then fill in the component structure for it.
 			if (rightIndex >= 0) {
-				GameObject *ob = GameObject::objectAddress(a->_rightHandObject);
-				ProtoObj *prot = ob->proto();
-
-				ob->getColorTranslation(rightColors);
-
-				sc = &scList[rightIndex];
-				sc->sp =    prot->getOrientedSprite(
-				                ob,
-				                a->_poseInfo.rightObjectIndex);
-				assert(sc->sp != nullptr);
-				assert(sc->sp->size.x > 0);
-				assert(sc->sp->size.y > 0);
-				assert(sc->sp->size.x < 255);
-				assert(sc->sp->size.y < 255);
-				sc->offset = a->_poseInfo.rightObjectOffset;
-				assert(sc->offset.x < 1000);
-				assert(sc->offset.x > -1000);
-				assert(sc->offset.y < 1000);
-				assert(sc->offset.y > -1000);
-				sc->colorTable = rightColors;
-				sc->flipped = (poseFlags & ActorPose::kRightObjectFlipped);
+				prepareHeldSprite(scList[rightIndex], *a, rightColors, {true, poseFlags});
 			}
 		}
 	}
@@ -785,77 +794,80 @@ ObjectID pickObject(const StaticPoint32 &mouse, StaticTilePoint &objPos) {
 		error("Object sprites have been dumped!");
 
 	for (dn = DisplayNodeList::_head; dn; dn = dn->_nextDisplayed) {
-		if (dn->_type == kNodeTypeObject) {
-			GameObject  *obj = dn->_object;
+		if (dn->_type != kNodeTypeObject)
+			continue;
 
-			if (obj->parent() == currentWorld && dn->_hitBox.ptInside(mouse.x, mouse.y)) {
-				TilePoint   loc = obj->getLocation();
-				int32       newDist = loc.u + loc.v;
+		GameObject *obj = dn->_object;
 
-				if (newDist < dist) {
-					Point16     testPoint;
-					SpriteSet   *ss;
-					Sprite      *spr;
-					ActorAppearance *aa = nullptr;
-					SpriteSet   *sprPtr = nullptr;
-					bool        flipped = true;
+		if (obj->parent() != currentWorld || !dn->_hitBox.ptInside(mouse.x, mouse.y))
+			continue;
 
-					testPoint.x = mouse.x - dn->_hitBox.x;
-					testPoint.y = mouse.y - dn->_hitBox.y;
+		TilePoint loc = obj->getLocation();
+		int32 newDist = loc.u + loc.v;
 
-					//  If it's an object, then the test is fairly straight
-					//  forward.
-					if (isObject(obj)) {
-						ObjectSpriteInfo    sprInfo;
+		if (newDist >= dist)
+			continue;
 
-						sprInfo = obj->proto()->getSprite(obj, ProtoObj::kObjOnGround);
-						spr = sprInfo.sp;
-						flipped = sprInfo.flipped;
-					} else {
-						Actor   *a = (Actor *)obj;
+		Point16 testPoint;
+		SpriteSet *ss;
+		Sprite *spr;
+		ActorAppearance *aa = nullptr;
+		SpriteSet *sprPtr = nullptr;
+		bool flipped = true;
 
-						aa = a->_appearance;
+		testPoint.x = mouse.x - dn->_hitBox.x;
+		testPoint.y = mouse.y - dn->_hitBox.y;
 
-						if (aa == nullptr) continue;
+		//  If it's an object, then the test is fairly straight
+		//  forward.
+		if (isObject(obj)) {
+			ObjectSpriteInfo sprInfo;
 
-						sprPtr = aa->_spriteBanks[a->_poseInfo.actorFrameBank];
-						ss = sprPtr;
-						if (ss == nullptr)
-							continue;
+			sprInfo = obj->proto()->getSprite(obj, ProtoObj::kObjOnGround);
+			spr = sprInfo.sp;
+			flipped = sprInfo.flipped;
+		} else {
+			Actor *a = (Actor *)obj;
 
-						spr = ss->sprite(a->_poseInfo.actorFrameIndex);
-						flipped =
-						    (a->_poseInfo.flags & ActorPose::kActorFlipped) ? 1 : 0;
-					}
+			aa = a->_appearance;
 
-					if (GetSpritePixel(spr, flipped, testPoint)) {
-						dist = newDist;
-						result = obj->thisID();
-						objPos.set(loc.u, loc.v, loc.z);
-						objPos.z += MAX(-spr->offset.y - testPoint.y, 0);
-					} else if (result == Nothing) { //  If no object found yet
-						Point16     testPoint2;
-						int16       minX, maxX;
+			if (aa == nullptr)
+				continue;
 
-						//  Try checking a wider area for mouse hit
+			sprPtr = aa->_spriteBanks[a->_poseInfo.actorFrameBank];
+			ss = sprPtr;
+			if (ss == nullptr)
+				continue;
 
-						testPoint2.y = testPoint.y;
-						minX = MAX(0, testPoint.x - 6);
-						maxX = MIN(dn->_hitBox.width - 1, testPoint.x + 6);
+			spr = ss->sprite(a->_poseInfo.actorFrameIndex);
+			flipped = (a->_poseInfo.flags & ActorPose::kActorFlipped) ? 1 : 0;
+		}
 
-						//  scan a horizontal strip of the character for a hit.
-						//  If we find a hit, go ahead and set result anyway
-						//  If we later find a real hit, then it will overwrite
-						//  the results of this one.
-						for (testPoint2.x = minX; testPoint2.x <= maxX; testPoint2.x++) {
-							if (GetSpritePixel(spr, flipped, testPoint2)) {
-								result = obj->thisID();
-								objPos.set(loc.u, loc.v, loc.z);
-								objPos.z += MAX(-spr->offset.y - testPoint.y, 0);
-								break;
-							}
-						}
-					}
+		if (GetSpritePixel(spr, flipped, testPoint)) {
+			dist = newDist;
+			result = obj->thisID();
+			objPos.set(loc.u, loc.v, loc.z);
+			objPos.z += MAX(-spr->offset.y - testPoint.y, 0);
+		} else if (result == Nothing) { //  If no object found yet
+			Point16 testPoint2;
+			int16 minX, maxX;
+
+			//  Try checking a wider area for mouse hit
+
+			testPoint2.y = testPoint.y;
+			minX = MAX(0, testPoint.x - 6);
+			maxX = MIN(dn->_hitBox.width - 1, testPoint.x + 6);
+
+			//  scan a horizontal strip of the character for a hit.
+			//  If we find a hit, go ahead and set result anyway
+			//  If we later find a real hit, then it will overwrite
+			//  the results of this one.
+			for (testPoint2.x = minX; testPoint2.x <= maxX; testPoint2.x++) {
+				if (GetSpritePixel(spr, flipped, testPoint2)) {
+					result = obj->thisID();
+					objPos.set(loc.u, loc.v, loc.z);
+					objPos.z += MAX(-spr->offset.y - testPoint.y, 0);
+					break;
 				}
 			}
 		}
