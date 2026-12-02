@@ -11,6 +11,18 @@ The product is GPL-3.0-or-later. Original game data is neither relicensed nor in
 
 ## Changes to imported code
 
+The 2026-12-02 Code Health pass separates task navigation, hunting/combat and
+band/patrol behavior from task persistence; object inventory placement from
+lifecycle; container grid input/rendering from windows; and reusable HUD indicators
+from control wiring. Shared sensing and combat-target selection replace repeated
+branches, retaining candidate order, integer score conversions and short-circuit
+sensing. Actor knowledge selection uses early exits without changing script or RNG
+order. The Nuked adaptation separates left mixing, timer updates and output sums,
+retaining per-addition 16-bit conversion and the delayed right-mix/register-write
+order. Imported file headers and the upstream revision are preserved; no new
+upstream code or dependencies are imported. Evidence is recorded in
+[`research/code-health-4-validation.json`](../research/code-health-4-validation.json).
+
 The 2026-12-01 Code Health refactoring separates motion dispatch and walking phases,
 actor goals and idle animations, path-search candidates and active tile groups,
 tile hit-test phases, and inventory input/rendering responsibilities. Object

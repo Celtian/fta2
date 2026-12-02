@@ -1205,6 +1205,16 @@ static inline void OPL3_ProcessChannelSlots(opl3_channel *channel)
 
 /* Right-channel mix over the out_right pointer lists, into mixbuff[1] and
  * mixbuff[3]. */
+static int16_t OPL3_SumOutputs(int16_t **out, uint8_t count)
+{
+    int16_t accm = *out[0];
+    for (uint8_t index = 1; index < count; index++)
+    {
+        accm += *out[index];
+    }
+    return accm;
+}
+
 static void OPL3_MixRight(opl3_chip *chip)
 {
     int32_t mix0 = 0;
@@ -1224,19 +1234,7 @@ static void OPL3_MixRight(opl3_chip *chip)
 #else
         out = channel->out;
 #endif
-        accm = *out[0];
-        if (channel->out_cnt > 1)
-        {
-            accm += *out[1];
-            if (channel->out_cnt > 2)
-            {
-                accm += *out[2];
-                if (channel->out_cnt > 3)
-                {
-                    accm += *out[3];
-                }
-            }
-        }
+        accm = OPL3_SumOutputs(out, channel->out_cnt);
 #if OPL_ENABLE_STEREOEXT
         mix0 += (int16_t)((accm * channel->rightpan) >> 16);
 #else
@@ -1248,94 +1246,10 @@ static void OPL3_MixRight(opl3_chip *chip)
     chip->mixbuff[3] = mix1;
 }
 
-inline void OPL3_Generate4Ch(opl3_chip *chip, int16_t *buf4)
+static void OPL3_AdvanceTimers(opl3_chip *chip)
 {
-    opl3_channel *channel;
-    opl3_writebuf *writebuf;
-    int16_t **out;
-    int32_t mix[2];
-    uint8_t ii;
-    int16_t accm;
     uint8_t shift = 0;
     uint8_t update_tremolo;
-
-    buf4[1] = OPL3_ClipSample(chip->mixbuff[1]);
-    buf4[3] = OPL3_ClipSample(chip->mixbuff[3]);
-
-    /* Advance the noise LFSR for the whole sample up front (36 steps, one per
-     * slot), capturing the bits the hh (slot 13) and sd (slot 16) operators
-     * read. This way slot processing does not touch the LFSR so it doesn't need
-     * to run in strict slot order.
-     *
-     * The 36 feedback bits are computable word-parallel as:
-     * fb_i = s_i ^ s_{i+14} for i in [0,8],
-     * fb_i = s_i ^ fb_{i-9} for i in [9,22],
-     * fb_i = fb_{i-23} ^ fb_{i-9} for i >= 23,
-     * and the state after 36 steps is fb_13..fb_35. The hh/sd taps only read
-     * bit 0 of the intermediate state, which is s_13 / s_16. */
-    {
-        uint32_t s = chip->noise;
-        uint32_t f0_8   = (s ^ (s >> 14)) & 0x1ffu;          /* fb 0..8   */
-        uint32_t f9_17  = ((s >> 9) ^ f0_8) & 0x1ffu;        /* fb 9..17  */
-        uint32_t f18_22 = ((s >> 18) ^ f9_17) & 0x1fu;       /* fb 18..22 */
-        uint32_t f23_31 = f0_8 ^ ((f9_17 >> 5) | (f18_22 << 4)); /* fb 23..31 */
-        uint32_t f32_35 = (f9_17 ^ f23_31) & 0x0fu;          /* fb 32..35 */
-        chip->noise_hh = (s >> 13) & 1u;
-        chip->noise_sd = (s >> 16) & 1u;
-        chip->noise = ((f9_17 >> 4) & 0x1fu)
-                    | (f18_22 << 5)
-                    | (f23_31 << 10)
-                    | (f32_35 << 19);
-    }
-
-    /* Process all 36 slots (channel-grouped pairs) before either mix pass.
-     * The mixes read the delayed slots' previous-sample out through prout
-     * via the out_left/out_right pointer lists. */
-    for (ii = 0; ii < 18; ii++)
-    {
-        OPL3_ProcessChannelSlots(&chip->channel[ii]);
-    }
-
-    mix[0] = mix[1] = 0;
-    for (ii = 0; ii < 18; ii++)
-    {
-        channel = &chip->channel[ii];
-        if (!channel->out_cnt) continue;
-#if OPL_ENABLE_STEREOEXT
-        if (!(channel->leftpan | channel->chc)) continue;
-#else
-        if (!(channel->cha | channel->chc)) continue;
-#endif
-#if OPL_QUIRK_CHANNELSAMPLEDELAY
-        out = channel->out_left;
-#else
-        out = channel->out;
-#endif
-        accm = *out[0];
-        if (channel->out_cnt > 1)
-        {
-            accm += *out[1];
-            if (channel->out_cnt > 2)
-            {
-                accm += *out[2];
-                if (channel->out_cnt > 3) accm += *out[3];
-            }
-        }
-#if OPL_ENABLE_STEREOEXT
-        mix[0] += (int16_t)((accm * channel->leftpan) >> 16);
-#else
-        mix[0] += (int16_t)(accm & channel->cha);
-#endif
-        mix[1] += (int16_t)(accm & channel->chc);
-    }
-    chip->mixbuff[0] = mix[0];
-    chip->mixbuff[2] = mix[1];
-
-    buf4[0] = OPL3_ClipSample(chip->mixbuff[0]);
-    buf4[2] = OPL3_ClipSample(chip->mixbuff[2]);
-
-    /* The right mix (OPL3_MixRight) runs after the housekeeping below */
-
     update_tremolo = chip->tremolo_dirty;
     if ((chip->timer & 0x3f) == 0x3f)
     {
@@ -1403,6 +1317,94 @@ inline void OPL3_Generate4Ch(opl3_chip *chip, int16_t *buf4)
     }
 
     chip->eg_state ^= 1;
+
+}
+
+static void OPL3_MixLeft(opl3_chip *chip)
+{
+    opl3_channel *channel;
+    int16_t **out;
+    int32_t mix[2];
+    uint8_t ii;
+    int16_t accm;
+    mix[0] = mix[1] = 0;
+    for (ii = 0; ii < 18; ii++)
+    {
+        channel = &chip->channel[ii];
+        if (!channel->out_cnt) continue;
+#if OPL_ENABLE_STEREOEXT
+        if (!(channel->leftpan | channel->chc)) continue;
+#else
+        if (!(channel->cha | channel->chc)) continue;
+#endif
+#if OPL_QUIRK_CHANNELSAMPLEDELAY
+        out = channel->out_left;
+#else
+        out = channel->out;
+#endif
+        accm = OPL3_SumOutputs(out, channel->out_cnt);
+#if OPL_ENABLE_STEREOEXT
+        mix[0] += (int16_t)((accm * channel->leftpan) >> 16);
+#else
+        mix[0] += (int16_t)(accm & channel->cha);
+#endif
+        mix[1] += (int16_t)(accm & channel->chc);
+    }
+    chip->mixbuff[0] = mix[0];
+    chip->mixbuff[2] = mix[1];
+
+}
+
+inline void OPL3_Generate4Ch(opl3_chip *chip, int16_t *buf4)
+{
+    opl3_writebuf *writebuf;
+    uint8_t ii;
+
+    buf4[1] = OPL3_ClipSample(chip->mixbuff[1]);
+    buf4[3] = OPL3_ClipSample(chip->mixbuff[3]);
+
+    /* Advance the noise LFSR for the whole sample up front (36 steps, one per
+     * slot), capturing the bits the hh (slot 13) and sd (slot 16) operators
+     * read. This way slot processing does not touch the LFSR so it doesn't need
+     * to run in strict slot order.
+     *
+     * The 36 feedback bits are computable word-parallel as:
+     * fb_i = s_i ^ s_{i+14} for i in [0,8],
+     * fb_i = s_i ^ fb_{i-9} for i in [9,22],
+     * fb_i = fb_{i-23} ^ fb_{i-9} for i >= 23,
+     * and the state after 36 steps is fb_13..fb_35. The hh/sd taps only read
+     * bit 0 of the intermediate state, which is s_13 / s_16. */
+    {
+        uint32_t s = chip->noise;
+        uint32_t f0_8   = (s ^ (s >> 14)) & 0x1ffu;          /* fb 0..8   */
+        uint32_t f9_17  = ((s >> 9) ^ f0_8) & 0x1ffu;        /* fb 9..17  */
+        uint32_t f18_22 = ((s >> 18) ^ f9_17) & 0x1fu;       /* fb 18..22 */
+        uint32_t f23_31 = f0_8 ^ ((f9_17 >> 5) | (f18_22 << 4)); /* fb 23..31 */
+        uint32_t f32_35 = (f9_17 ^ f23_31) & 0x0fu;          /* fb 32..35 */
+        chip->noise_hh = (s >> 13) & 1u;
+        chip->noise_sd = (s >> 16) & 1u;
+        chip->noise = ((f9_17 >> 4) & 0x1fu)
+                    | (f18_22 << 5)
+                    | (f23_31 << 10)
+                    | (f32_35 << 19);
+    }
+
+    /* Process all 36 slots (channel-grouped pairs) before either mix pass.
+     * The mixes read the delayed slots' previous-sample out through prout
+     * via the out_left/out_right pointer lists. */
+    for (ii = 0; ii < 18; ii++)
+    {
+        OPL3_ProcessChannelSlots(&chip->channel[ii]);
+    }
+
+    OPL3_MixLeft(chip);
+
+    buf4[0] = OPL3_ClipSample(chip->mixbuff[0]);
+    buf4[2] = OPL3_ClipSample(chip->mixbuff[2]);
+
+    /* The right mix (OPL3_MixRight) runs after the housekeeping below */
+
+    OPL3_AdvanceTimers(chip);
 
     /* The right mix reads channel state the register writes below may
      * mutate, so it must complete first. */

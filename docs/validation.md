@@ -4,6 +4,37 @@ The result is a standalone C++20 engine using SDL 3.4.18. It was built and run o
 
 The reference is a separate SAGA2 build at revision `1a3e816afd5ddc41cc2a5c51a5da292e6d61758c`, modified only by the supplied reference patches. Successful startup with DOS resources was verified before separating the engine. The missing `FTA2WIN.EXE` dependency was resolved by extracting the actual DOS resources.
 
+## Code Health minimum 4.0 (2026-12-02)
+
+Results are recorded in [`research/code-health-4-validation.json`](../research/code-health-4-validation.json).
+A fresh scan attempted all 294 C++ implementation/header and Python files under
+`src/`, `tests/` and `tools/`: 243 received scores, while 51 headers returned no
+score. Every scored file reaches 4.0; the minimum is 4.01. All ten previously
+sub-4.0 files and every newly extracted implementation were measured. No rules,
+thresholds or dependencies were changed. Scores are file-level measurements.
+
+Linux Release and ASan/LSan builds pass, with 12/12 public tests in each. Both
+builds pass two classic, two widescreen and two localization processes. Leak
+detection stays enabled and runs on the host because sandbox thread inspection
+prevents LeakSanitizer completion. One host public-test attempt hit a temporary
+Git-repository cleanup race; all twelve pass with isolated temporary directories
+and global/system Git configuration disabled. Eight original villager-death
+scenarios pass in Release.
+
+A pristine build of baseline commit `66af12cc84a416bd1eeb1e82d801b3ed2a5e173f`
+matches 2,960 PPM/portrait-RAW captures, 94 metadata files and 2,794 chunks across
+90 saves, including native metadata. Release and sanitizer classic/widescreen
+outputs also match all 1,498 images and 2,414 chunks across 78 saves. The rebuilt
+pinned reference matches both Release and both sanitizer classic processes: two
+images, four checkpoints and all thirty original chunks in each of two saves per
+process, allowing only the existing About icon. Differential checks against the
+original implementation match 200,000 combat-target selections and their ordered
+sensing calls, plus 1.2 million four-channel OPL3 frames across both stereo modes.
+
+All 54 original installation files remain unchanged. Windows/MSVC, macOS,
+distribution packaging, manual hardware input and a full playthrough were not
+rerun. Development-alpha status is retained.
+
 ## Code Health refactoring (2026-12-01)
 
 Results are recorded in [`research/code-health-refactoring.json`](../research/code-health-refactoring.json).

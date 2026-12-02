@@ -405,6 +405,29 @@ bool ActorProto::greetActor(ObjectID dObj,      // object dropped on
 //-----------------------------------------------------------------------
 //  cause damage directly
 
+static void notifyPlayerDamage(Actor *a, int16 damageScore) {
+	PlayerActorID pID;
+	int16 &vitality = a->_effectiveStats.vitality;
+	if (actorToPlayerID(a, pID)) {
+		updateBrotherControls(pID);
+
+		if (vitality > 0) {
+			int16 baseVitality, oldVitality;
+
+			baseVitality = a->getBaseStats()->vitality;
+			oldVitality = vitality + damageScore;
+
+			if (baseVitality >= vitality * 3 && baseVitality < oldVitality * 3) {
+				StatusMsg(WOUNDED_STATUS, {Native::LocalizedMessage::name(a->objectNameIndex(),
+				                                                          a->originalName())});
+			} else if (baseVitality * 2 >= vitality * 3 && baseVitality * 2 < oldVitality * 3) {
+				StatusMsg(HURT_STATUS, {Native::LocalizedMessage::name(a->objectNameIndex(),
+				                                                       a->originalName())});
+			}
+		}
+	}
+}
+
 bool ActorProto::acceptDamageAction(ObjectID dObj, ObjectID enactor, int8 absDamage,
                                     effectDamageTypes dType, int8 dice, uint8 sides, int8) {
 	assert(isActor(dObj));
@@ -416,7 +439,6 @@ bool ActorProto::acceptDamageAction(ObjectID dObj, ObjectID enactor, int8 absDam
 	Actor *enactorPtr;
 	int16 &vitality = a->_effectiveStats.vitality;
 	bool resistant = a->resists((effectResistTypes)dType);
-	PlayerActorID pID;
 
 	if (!a->isImmuneTo((effectImmuneTypes)dType)) {
 		damageScore = absDamage;
@@ -481,24 +503,7 @@ bool ActorProto::acceptDamageAction(ObjectID dObj, ObjectID enactor, int8 absDam
 
 		vitality -= damageScore;
 
-		if (actorToPlayerID(a, pID)) {
-			updateBrotherControls(pID);
-
-			if (vitality > 0) {
-				int16 baseVitality, oldVitality;
-
-				baseVitality = a->getBaseStats()->vitality;
-				oldVitality = vitality + damageScore;
-
-				if (baseVitality >= vitality * 3 && baseVitality < oldVitality * 3) {
-					StatusMsg(WOUNDED_STATUS, {Native::LocalizedMessage::name(a->objectNameIndex(),
-					                                                          a->originalName())});
-				} else if (baseVitality * 2 >= vitality * 3 && baseVitality * 2 < oldVitality * 3) {
-					StatusMsg(HURT_STATUS, {Native::LocalizedMessage::name(a->objectNameIndex(),
-					                                                       a->originalName())});
-				}
-			}
-		}
+		notifyPlayerDamage(a, damageScore);
 
 		WriteStatusF(5, "Damage: %d", damageScore);
 	}

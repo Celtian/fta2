@@ -215,6 +215,7 @@ private:
 
 class ReadyContainerView : public ContainerView {
 private:
+	void drawSlotBackgrounds(gPort &port, const Point16 &offset);
 	void            **_backImages;       // pointers to background imagery
 	int16           _numIm;
 

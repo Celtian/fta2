@@ -343,6 +343,23 @@ void DisplayNode::updateObject(const int32 deltaTime) {
 
 //-----------------------------------------------------------------------
 //	Draw sprites for normal objects
+template <typename Sense>
+static void updateObjectSight(GameObject *object, Sense sense) {
+	if (!object->isOnScreen())
+		object->setOnScreen(true);
+	else if (--object->_data.sightCtr != 0)
+		return;
+
+	SenseInfo info;
+	if (sense(info))
+		object->setSightedByCenter(true);
+	else {
+		object->setSightedByCenter(false);
+		object->setObscured(false);
+	}
+	object->_data.sightCtr = 5;
+}
+
 void DisplayNode::drawObject() {
 	const int maxSpriteWidth = (g_vm->getGameId() == GID_FTA2) ? 32 : 320;
 	const int maxSpriteHeight = (g_vm->getGameId() == GID_FTA2) ? 120 : 320;
@@ -418,33 +435,9 @@ void DisplayNode::drawObject() {
 			return;
 		}
 
-		if (!obj->isOnScreen()) {
-			SenseInfo   info;
-
-			obj->setOnScreen(true);
-
-			if (getCenterActor()->canSenseSpecificObject(info, kMaxSenseRange, obj->thisID()))
-				obj->setSightedByCenter(true);
-			else {
-				obj->setSightedByCenter(false);
-				obj->setObscured(false);
-			}
-
-			obj->_data.sightCtr = 5;
-		} else {
-			if (--obj->_data.sightCtr == 0) {
-				SenseInfo   info;
-
-				if (getCenterActor()->canSenseSpecificObject(info, kMaxSenseRange, obj->thisID()))
-					obj->setSightedByCenter(true);
-				else {
-					obj->setSightedByCenter(false);
-					obj->setObscured(false);
-				}
-
-				obj->_data.sightCtr = 5;
-			}
-		}
+		updateObjectSight(obj, [obj](SenseInfo &info) {
+			return getCenterActor()->canSenseSpecificObject(info, kMaxSenseRange, obj->thisID());
+		});
 
 		//  Figure out which sprite to show
 		sprInfo = proto->getSprite(obj, ProtoObj::kObjOnGround);
@@ -532,33 +525,9 @@ void DisplayNode::drawObject() {
 				ghostIt = true;
 			}
 
-			if (!a->isOnScreen()) {
-				SenseInfo   info;
-
-				a->setOnScreen(true);
-
-				if (getCenterActor()->canSenseSpecificActor(info, kMaxSenseRange, a))
-					a->setSightedByCenter(true);
-				else {
-					a->setSightedByCenter(false);
-					a->setObscured(false);
-				}
-
-				a->_data.sightCtr = 5;
-			} else {
-				if (--a->_data.sightCtr == 0) {
-					SenseInfo   info;
-
-					if (getCenterActor()->canSenseSpecificActor(info, kMaxSenseRange, a))
-						a->setSightedByCenter(true);
-					else {
-						a->setSightedByCenter(false);
-						a->setObscured(false);
-					}
-
-					a->_data.sightCtr = 5;
-				}
-			}
+			updateObjectSight(a, [a](SenseInfo &info) {
+				return getCenterActor()->canSenseSpecificActor(info, kMaxSenseRange, a);
+			});
 
 			aa = a->_appearance;
 

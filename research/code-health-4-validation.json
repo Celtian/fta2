@@ -1,0 +1,250 @@
+{
+  "date": "2026-12-02",
+  "baseline_commit": "66af12cc84a416bd1eeb1e82d801b3ed2a5e173f",
+  "purpose": "Raise every measured file to Code Health 4.0 or above while preserving behavior.",
+  "threshold": 4.0,
+  "measurement": {
+    "scope": "Tracked and newly added .cpp, .h and .py files under src/, tests/ and tools/.",
+    "attempted": 294,
+    "scored": 243,
+    "unscored": 51,
+    "minimum": 4.01
+  },
+  "threshold_passed": true,
+  "original_files": [
+    {
+      "path": "src/audio/nuked.cpp",
+      "before": 3.73,
+      "after": 4.02
+    },
+    {
+      "path": "src/platform/localization_probe.cpp",
+      "before": 3.89,
+      "after": 5.42
+    },
+    {
+      "path": "src/saga2/actor_behavior.cpp",
+      "before": 3.91,
+      "after": 4.02
+    },
+    {
+      "path": "src/saga2/actor_prototype.cpp",
+      "before": 3.95,
+      "after": 4.69
+    },
+    {
+      "path": "src/saga2/contain.cpp",
+      "before": 3.11,
+      "after": 6.63
+    },
+    {
+      "path": "src/saga2/dispnode.cpp",
+      "before": 3.84,
+      "after": 4.07
+    },
+    {
+      "path": "src/saga2/intrface.cpp",
+      "before": 3.31,
+      "after": 4.01
+    },
+    {
+      "path": "src/saga2/objects.cpp",
+      "before": 3.76,
+      "after": 4.67
+    },
+    {
+      "path": "src/saga2/task.cpp",
+      "before": 3,
+      "after": 9.03
+    },
+    {
+      "path": "src/saga2/tilemode.cpp",
+      "before": 3,
+      "after": 4.01
+    }
+  ],
+  "extracted_files": [
+    {
+      "path": "src/saga2/task_navigation.cpp",
+      "score": 7.35
+    },
+    {
+      "path": "src/saga2/task_hunt.cpp",
+      "score": 7.14
+    },
+    {
+      "path": "src/saga2/task_band.cpp",
+      "score": 8.54
+    },
+    {
+      "path": "src/saga2/object_inventory.cpp",
+      "score": 6.89
+    },
+    {
+      "path": "src/saga2/container_view.cpp",
+      "score": 4.32
+    },
+    {
+      "path": "src/saga2/interface_indicators.cpp",
+      "score": 8.49
+    },
+    {
+      "path": "src/platform/localization_documents_probe.cpp",
+      "score": 7.03
+    }
+  ],
+  "full_local_measurement": ".cache/health4-scores.json",
+  "measurement_note": "File-level metric. All newly extracted implementation files were included; 51 headers returned no score. No rule suppressions, threshold changes or dependency upgrades.",
+  "source_sha256": {
+    "src/audio/nuked.cpp": "8d4abe39eeb50a5435a562d9ad11c0ace449ff9b46c75dec072ca332de4c51f6",
+    "src/platform/localization_documents_probe.cpp": "237930c5c4da9f6b2bfd7414ae9b023bbca21e3bd7f936fa50207d8ca9265fb6",
+    "src/platform/localization_probe.cpp": "f2c0b19e528097ae289a908681df1ff6a81989dbc4a476e714c7883c3be9c136",
+    "src/platform/localization_probe_internal.h": "52081e3d070ddade5ac3ca2ae29b706b025519dd36fe724680b02e0fb07bae28",
+    "src/saga2/actor_behavior.cpp": "2f3254442e6e8378489d49cb43eaea66e88e4ccca24f5cbd3a3ad69fbe2bc904",
+    "src/saga2/actor_prototype.cpp": "1b4855560b4fadc44b0378861d7b3405f19767bb8c0ccf38d537ede2c8809332",
+    "src/saga2/contain.cpp": "bfc508f7c20b0ec27245f1181e7e21615ccb0f6de5c39ef8b33a3cd008908d8c",
+    "src/saga2/contain.h": "f0d17c6a20fd9801bb80d219f4493f07c20909192917732177bc472ee6377c08",
+    "src/saga2/container_view.cpp": "9886bf4b19ed738c3649c4d849b74c628def0aa3dd6ca3f101b22956c196fb63",
+    "src/saga2/dispnode.cpp": "e600ee31dd8a147455e8499578ab89b3af0b36cefefaba80651861a250ea4c38",
+    "src/saga2/interface_indicators.cpp": "b477c2e948b39b86f4eaa372edad123a43afb72554b5ef8decf9d33335129f6e",
+    "src/saga2/intrface.cpp": "0c9988629a16043576731d3c5d287fb173fd2f9cc5a42a8ce0446419b80a6b9c",
+    "src/saga2/object_inventory.cpp": "43a7fb3cbb52e143cc68d31c8c4f48b147357e4d61a20322e4a24fe1a19c616d",
+    "src/saga2/objects.cpp": "21b37f0a1bc9c76af8cf88d6a06e4db24f8a9c41f3c246822d0a03a1e06c23ef",
+    "src/saga2/task.cpp": "cfb9f03021055d9b222f4c3bd4ade46618752413621cf65adeaafb400264ec16",
+    "src/saga2/task_band.cpp": "370bb77a644af63c7e7377dad23ff0fad884ad7b899607bf9e10c19d2b50eb7b",
+    "src/saga2/task_hunt.cpp": "d26878c148b1c1d186d8baae39639246d477cfe34c34240b7a0d441575b3166c",
+    "src/saga2/task_internal.h": "0b06f0ee657600e64c51a18f102cda620dc7173b8e3673223104587adcd285c7",
+    "src/saga2/task_navigation.cpp": "36c999d294dbe255d8d2d7c20c54a6b6dcace6e40cc77463d4bed02643962c75",
+    "src/saga2/tilemode.cpp": "5c83a14bf4648b1ac09e790a7a3a748964a3c19eefe03927a9559f1c6efdb75f"
+  },
+  "changes": [
+    "Separate task persistence, navigation, hunting/combat and group/patrol implementations; retain archive formats and make moved out-of-line archive methods linkable.",
+    "Share ordered combat candidate evaluation and preserve each int16 score conversion, tie rule and short-circuit sensing call.",
+    "Separate object inventory placement, container grid views, HUD indicators and localization document scenarios by responsibility.",
+    "Decompose tile-map picking, hover, drag, press/release and keyboard actions without reordering frame updates or input effects.",
+    "Flatten actor knowledge selection and state dispatch; isolate post-damage player notification and repeated object sight updates.",
+    "Separate OPL3 output sums, left mixing and timer advancement; preserve per-addition int16 conversion, delayed right mixing and buffered register writes."
+  ],
+  "validation": {
+    "linux_release_build": {
+      "status": "passed",
+      "log": ".cache/health4-build-07.log"
+    },
+    "linux_release_public_tests": {
+      "passed": 12,
+      "total": 12,
+      "log": ".cache/health4-ctest.log"
+    },
+    "linux_asan_lsan_build": {
+      "status": "passed",
+      "log": ".cache/health4-asan-build.log"
+    },
+    "linux_asan_lsan_public_tests": {
+      "passed": 12,
+      "total": 12,
+      "log": ".cache/health4-asan-ctest-isolated.log"
+    },
+    "sanitizer_environment": "ASAN_OPTIONS=detect_leaks=1:halt_on_error=1. Host execution permits LeakSanitizer thread inspection; restricted-sandbox attempts failed at leak inspection, not a reported engine memory violation.",
+    "public_test_environment": "The first host sanitizer suite passed 11/12: a release-tool temporary Git repository hit Directory not empty during cleanup. The full suite passed 12/12 with TMPDIR under .cache and global/system Git configuration disabled. No tests were removed or weakened.",
+    "release_classic": {
+      "status": "passed",
+      "processes": 2,
+      "output": ".cache/health4-after-classic"
+    },
+    "release_widescreen": {
+      "status": "passed",
+      "processes": 2,
+      "output": ".cache/health4-after-wide"
+    },
+    "release_localization": {
+      "status": "passed",
+      "processes": 2,
+      "output": ".cache/health4-after-localization"
+    },
+    "asan_lsan_classic": {
+      "status": "passed",
+      "processes": 2,
+      "output": ".cache/health4-asan-classic-host"
+    },
+    "asan_lsan_widescreen": {
+      "status": "passed",
+      "processes": 2,
+      "output": ".cache/health4-asan-wide-host"
+    },
+    "asan_lsan_localization": {
+      "status": "passed",
+      "processes": 2,
+      "output": ".cache/health4-asan-localization-host"
+    },
+    "original_death_callbacks": {
+      "status": "passed",
+      "cases": 8,
+      "report": ".cache/health4-death/validation.json"
+    },
+    "baseline_comparison": {
+      "identical_captures": 2960,
+      "capture_formats": [
+        "PPM",
+        "portrait RAW"
+      ],
+      "identical_metadata_files": 94,
+      "identical_saves": 90,
+      "identical_save_chunks": 2794,
+      "native_metadata_included": true,
+      "report": ".cache/health4-baseline-comparison.json"
+    },
+    "release_sanitizer_comparison": {
+      "identical_classic_widescreen_images": 1498,
+      "identical_saves": 78,
+      "identical_chunks": 2414,
+      "report": ".cache/health4-asan-comparison.json"
+    },
+    "reference": {
+      "revision": "1a3e816afd5ddc41cc2a5c51a5da292e6d61758c",
+      "rebuilt": true,
+      "fresh_run": true,
+      "comparisons": 4,
+      "per_comparison": {
+        "images": 2,
+        "simulation_checkpoints": 4,
+        "saves": 2,
+        "original_chunks_per_save": 30
+      },
+      "allowed_difference": "Existing 113-pixel About icon only.",
+      "reports": [
+        ".cache/health4-parity.json",
+        ".cache/health4-parity-restart.json",
+        ".cache/health4-asan-parity.json",
+        ".cache/health4-asan-parity-restart.json"
+      ]
+    },
+    "audio_differential": {
+      "status": "passed",
+      "identical_four_channel_frames": 1200000,
+      "stereo_extension_modes": [
+        0,
+        1
+      ],
+      "sample_rates": [
+        22050,
+        48000,
+        49716
+      ],
+      "report": ".cache/health4-differential/result.json"
+    },
+    "combat_target_differential": {
+      "status": "passed",
+      "cases": 200000,
+      "checks": "Selected target and ordered direct/indirect sensing calls compared with original HEAD switch across live/dead, visible/hidden, tracked/untracked, empty/full candidate lists, recognized/unknown combat behaviors and int16 score conversions.",
+      "log": ".cache/health4-combat-differential.log"
+    },
+    "original_files_verified_unchanged": 54,
+    "original_data_downloaded": false
+  },
+  "limitations": [
+    "Code Health is file-level: class interfaces and some complex legacy methods remain.",
+    "Windows/MSVC and macOS builds/runtimes and distribution packages were not rerun for this pass.",
+    "Automated dummy-SDL scenarios are not a full playthrough or manual hardware validation.",
+    "Development-alpha status is unchanged."
+  ]
+}

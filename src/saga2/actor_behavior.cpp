@@ -304,60 +304,62 @@ void Actor::updateState() {
 		return;
 	}
 
-	if (!isDead()) {
-		if (this == getCenterActor())
-			return;
+	if (isDead())
+		return;
 
-		if (_flags & kAFSpecialAttack) {
-			_flags &= ~kAFSpecialAttack;
+	if (this == getCenterActor())
+		return;
 
-			if (_currentTarget != nullptr) {
-				scriptCallFrame scf;
-				ObjectID dObj = thisID();
+	if (_flags & kAFSpecialAttack) {
+		_flags &= ~kAFSpecialAttack;
 
-				scf.invokedObject = dObj;
-				scf.enactor = dObj;
-				scf.directObject = dObj;
-				scf.indirectObject = _currentTarget->thisID();
-				scf.value = 0;
+		if (_currentTarget != nullptr) {
+			scriptCallFrame scf;
+			ObjectID dObj = thisID();
 
-				runObjectMethod(dObj, Method_Actor_onSpecialAttack, scf);
+			scf.invokedObject = dObj;
+			scf.enactor = dObj;
+			scf.directObject = dObj;
+			scf.indirectObject = _currentTarget->thisID();
+			scf.value = 0;
 
-				//  If this actor is now deactivated or lobotomized
-				//  return immediately
-				if (isDead() || !isActivated() || (_flags & kAFLobotomized))
-					return;
-			}
-		}
+			runObjectMethod(dObj, Method_Actor_onSpecialAttack, scf);
 
-		switch (_currentGoal) {
-		case kActorGoalFollowAssignment:
-			updateAssignmentGoal();
-			break;
-
-		case kActorGoalPreserveSelf:
-			updatePreservationGoal();
-			break;
-
-		case kActorGoalAttackEnemy:
-			updateAttackGoal();
-			break;
-
-		case kActorGoalFollowLeader:
-
-			assert(isActor(_leader));
-			assert(_followers == nullptr);
-
-			if (_curTask == nullptr)
-				_curTask = _leader->createFollowerTask(this);
-
-			break;
-
-		case kActorGoalAvoidEnemies:
-			updateAvoidanceGoal();
-			break;
+			//  If this actor is now deactivated or lobotomized
+			//  return immediately
+			if (isDead() || !isActivated() || (_flags & kAFLobotomized))
+				return;
 		}
 	}
+
+	switch (_currentGoal) {
+	case kActorGoalFollowAssignment:
+		updateAssignmentGoal();
+		break;
+
+	case kActorGoalPreserveSelf:
+		updatePreservationGoal();
+		break;
+
+	case kActorGoalAttackEnemy:
+		updateAttackGoal();
+		break;
+
+	case kActorGoalFollowLeader:
+
+		assert(isActor(_leader));
+		assert(_followers == nullptr);
+
+		if (_curTask == nullptr)
+			_curTask = _leader->createFollowerTask(this);
+
+		break;
+
+	case kActorGoalAvoidEnemies:
+		updateAvoidanceGoal();
+		break;
+	}
+
 }
 
 //-----------------------------------------------------------------------
@@ -820,35 +822,24 @@ void Actor::useKnowledge(scriptCallFrame &scf) {
 	//  First, search for the class with the best response
 
 	for (int i = 0; i < ARRAYSIZE(_knowledge); i++) {
-		if (_knowledge[i]) {
-			scriptResult res;
+		if (!_knowledge[i])
+			continue;
 
-			//  Run the script to eval the response of this
-			//  knowledge package
+		// Evaluate only present packages, preserving script and RNG order.
+		scriptResult res = runMethod(_knowledge[i], kBuiltinAbstract, 0,
+		                             Method_KnowledgePackage_evalResponse, scf);
+		if (res != kScriptResultFinished)
+			continue;
 
-			res = runMethod(_knowledge[i], kBuiltinAbstract, 0,
-			                Method_KnowledgePackage_evalResponse, scf);
+		int16 pri = scf.returnVal >> 8, response = scf.returnVal & 0xff;
+		if (pri <= 0)
+			continue;
 
-			//  If script ran OK, then look at result
-
-			if (res == kScriptResultFinished) {
-				//  break up return code into priority and
-				//  response code
-
-				int16 pri = scf.returnVal >> 8, response = scf.returnVal & 0xff;
-
-				if (pri > 0) {
-					//  Add a bit of jitter to response
-
-					pri += g_vm->_rnd->getRandomNumber(3);
-
-					if (pri > bestResponsePri) {
-						bestResponsePri = pri;
-						bestResponseClass = _knowledge[i];
-						bestResponseCode = response;
-					}
-				}
-			}
+		pri += g_vm->_rnd->getRandomNumber(3);
+		if (pri > bestResponsePri) {
+			bestResponsePri = pri;
+			bestResponseClass = _knowledge[i];
+			bestResponseCode = response;
 		}
 	}
 

@@ -12,6 +12,16 @@ The native `probe_*` files similarly separate deterministic integration scenario
 and share internal input drivers. These boundaries do not change simulation order
 or the original serialized layouts.
 
+Task persistence remains in `task.cpp`; `task_navigation.cpp`, `task_hunt.cpp` and
+`task_band.cpp` contain navigation, target pursuit/combat and group/patrol tasks.
+Their private header declares shared archive and repulsion helpers. Object slot
+placement and stacking live in `object_inventory.cpp`. Container grid rendering
+and input live in `container_view.cpp`, while `contain.cpp` owns windows and nodes.
+`interface_indicators.cpp` contains reusable portrait, status, health, mana and
+capacity controls; `intrface.cpp` wires the HUD and its callbacks. Localization
+document/placard scenarios are separate from live Options/language-switch tests.
+These source boundaries preserve task IDs, save layouts and frame update order.
+
 | Component | Responsibility |
 |---|---|
 | `src/main.cpp` | CLI, user paths, data validation and direct game startup |

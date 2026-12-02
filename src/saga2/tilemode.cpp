@@ -398,6 +398,157 @@ void CheckCombatMood() {
 //-----------------------------------------------------------------------
 //	This function evaluates the mouse state in the standard manner
 
+static void evaluateHeldMouse(GameObject *obj, Actor *a, bool interruptable) {
+	GameObject  *mObj = g_vm->_mouseInfo->getObject();
+
+	//  If the mouse pointer has an object and the intention
+	//  is set to use, modify the doable setting depending
+	//  on whether the mouse is pointing at another object
+	//  and if so, whether the other object is within the
+	//  use range of the center actor
+	if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntUse) {
+		assert(obj != nullptr);
+
+		if (mObj->containmentSet() & (ProtoObj::kIsSkill | ProtoObj::kIsSpell)) {
+			GameObject  *tob = pickedObject != Nothing ? obj : nullptr;
+			// If it's a spell we need to do more complex testing
+			//   to see if the current target is valid
+			g_vm->_mouseInfo->setDoable(
+			    interruptable
+			    &&  validTarget(
+			        a,
+			        tob,
+			        pickedTAI,
+			        (SkillProto *)GameObject::protoAddress(
+			            mObj->thisID())));
+		} else {
+			g_vm->_mouseInfo->setDoable(
+			    interruptable
+			    && (pickedObject == Nothing
+			        || (a->inUseRange(
+			                obj->getLocation(),
+			                mObj)
+			            && (a->inRange(obj->getLocation(), 8)
+			                ||  lineOfSight(a, obj, kTerrainTransparent)))));
+		}
+	}
+}
+
+static void walkMouseToTile() {
+	g_vm->_mouseInfo->setIntent(GrabInfo::kIntWalkTo);
+	if (tileMapControl->isSticky())
+		setMouseImage(kMouseAutoWalkImage, -8, -8);
+	walkToPos = tilePickPos;
+}
+
+static bool canAttackPickedObject(Actor *actor, GameObject *object) {
+	return actor->inAttackRange(object->getLocation()) &&
+	       (actor->inRange(object->getLocation(), 8) ||
+	        lineOfSight(actor, object, kTerrainTransparent));
+}
+
+static void evaluateDraggedMouse(GameObject *obj, Actor *a, bool interruptable) {
+	if (!isCenterActorAggressive()) {
+		walkMouseToTile();
+		return;
+	}
+	if (pickedObject == Nothing || isPlayerActor(pickedObject)) {
+		if (interruptable)
+			walkMouseToTile();
+		return;
+	}
+	if (canAttackPickedObject(a, obj))
+		g_vm->_mouseInfo->setIntent(GrabInfo::kIntAttack);
+	else {
+		g_vm->_mouseInfo->setIntent(GrabInfo::kIntWalkTo);
+		walkToPos.set(obj->getLocation().u, obj->getLocation().v, obj->getLocation().z);
+	}
+}
+
+static void evaluateHoverMouse(GameObject *obj, Actor *a, bool interruptable) {
+	//  Determine if mouse is pointing at an object
+	if (pickedObject != Nothing) {
+		//  Determine if the center actor is aggressive
+		if (isCenterActorAggressive()
+		        &&  !isPlayerActor(pickedObject)) {
+			//  If center actor is in attack range of
+			//  the picked object, set the intention to
+			//  attack, else set the intention to walk
+			//  to the object
+			if (canAttackPickedObject(a, obj)) {
+				g_vm->_mouseInfo->setIntent(GrabInfo::kIntAttack);
+				g_vm->_mouseInfo->setDoable(true);
+			} else {
+				g_vm->_mouseInfo->setIntent(GrabInfo::kIntWalkTo);
+				walkToPos.set(obj->getLocation().u,
+				              obj->getLocation().v,
+				              obj->getLocation().z);
+			}
+		} else
+			//  Center actor is not aggressive
+		{
+			//  If pointing at an actor, set the
+			//  intention to walk to the actor, else
+			//  set the intention to pick up the object
+			if (isActor(pickedObject)) {
+				a = (Actor *)obj;
+
+				g_vm->_mouseInfo->setIntent(
+				    !a->isDead()
+				    ?   GrabInfo::kIntWalkTo
+				    :   GrabInfo::kIntOpen);
+				walkToPos.set(obj->getLocation().u,
+				              obj->getLocation().v,
+				              obj->getLocation().z);
+			} else {
+				g_vm->_mouseInfo->setIntent(obj->isCarryable()
+				                    ? GrabInfo::kIntPickUp
+				                    : GrabInfo::kIntOpen);
+				g_vm->_mouseInfo->setDoable(
+				    interruptable
+				    &&  a->inReach(obj->getLocation())
+				    && (a->inRange(obj->getLocation(), 8)
+				        ||  lineOfSight(a, obj, kTerrainTransparent)));
+			}
+		}
+	} else
+		//  The mouse is not pointing at an object
+	{
+		//  Simply set the intention to walk to the mouse
+		//  pointer
+		g_vm->_mouseInfo->setIntent(GrabInfo::kIntWalkTo);
+		if (tileMapControl->isSticky())
+			setMouseImage(kMouseAutoWalkImage, -8, -8);
+		walkToPos = tilePickPos;
+	}
+}
+
+static void updateMapDragMotion() {
+	Actor *a = getCenterActor();
+
+	//  Since the mouse is being dragged, initiate
+	//  the effects of the mouse drag
+
+	if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntWalkTo) {
+		if (g_vm->_mouseInfo->getDoable()
+		        &&  !navigationDelayed) {
+			MotionTask  *mt = a->_moveTask;
+
+			if (mt == nullptr || !mt->isWalk()) {
+				navigateDirect(walkToPos, runFlag);
+			} else if (updateAlarm.check()) {
+				mt->changeDirectTarget(
+				    walkToPos,
+				    runFlag);
+				updateAlarm.set(kTicksPerSecond / 2);
+			}
+		}
+	} else if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntAttack) {
+		if (g_vm->_mouseInfo->getDoable())
+			a->attack(GameObject::objectAddress(pickedObject));
+	}
+}
+
 static void evalMouseState() {
 	GameObject      *obj = GameObject::objectAddress(pickedObject);
 	Actor           *a = getCenterActor();
@@ -406,177 +557,22 @@ static void evalMouseState() {
 	g_vm->_mouseInfo->setDoable(interruptable);
 
 	if (g_vm->_mouseInfo->getObject() != nullptr) {
-		GameObject  *mObj = g_vm->_mouseInfo->getObject();
-
-		//  If the mouse pointer has an object and the intention
-		//  is set to use, modify the doable setting depending
-		//  on whether the mouse is pointing at another object
-		//  and if so, whether the other object is within the
-		//  use range of the center actor
-		if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntUse) {
-			assert(obj != nullptr);
-
-			if (mObj->containmentSet() & (ProtoObj::kIsSkill | ProtoObj::kIsSpell)) {
-				GameObject  *tob = pickedObject != Nothing ? obj : nullptr;
-				// If it's a spell we need to do more complex testing
-				//   to see if the current target is valid
-				g_vm->_mouseInfo->setDoable(
-				    interruptable
-				    &&  validTarget(
-				        a,
-				        tob,
-				        pickedTAI,
-				        (SkillProto *)GameObject::protoAddress(
-				            mObj->thisID())));
-			} else {
-				g_vm->_mouseInfo->setDoable(
-				    interruptable
-				    && (pickedObject == Nothing
-				        || (a->inUseRange(
-				                obj->getLocation(),
-				                mObj)
-				            && (a->inRange(obj->getLocation(), 8)
-				                ||  lineOfSight(a, obj, kTerrainTransparent)))));
-			}
-		}
+		evaluateHeldMouse(obj, a, interruptable);
 	} else {
 		//  Determine if the mouse is being dragged
 		if (mousePressed) {
-			//  Adjust the intention and doable settings based
-			//  factors such as center actor aggression, whether
-			//  the mouse is pointing at an object, etc...
-			//  Determine if the center actor is aggressive
-			if (isCenterActorAggressive()) {
-				//  Determine if the mouse is pointing at an
-				//  object
-				if (pickedObject != Nothing
-				        &&  !isPlayerActor(pickedObject)) {
-					//  If in attack range, set the intention
-					//  to attack, else set the intention to walk
-					//  to the picked object
-					if (a->inAttackRange(obj->getLocation())
-					        && (a->inRange(obj->getLocation(), 8)
-					            ||  lineOfSight(a, obj, kTerrainTransparent)))
-						g_vm->_mouseInfo->setIntent(GrabInfo::kIntAttack);
-					else {
-						g_vm->_mouseInfo->setIntent(GrabInfo::kIntWalkTo);
-						walkToPos.set(obj->getLocation().u,
-						              obj->getLocation().v,
-						              obj->getLocation().z);
-					}
-				} else
-					//  The mouse is not pointing at an object
-				{
-					//  Since there is no picked object,
-					//  determine whether the center actor has
-					//  finished can initiate a new action, if so, set
-					//  the intention to walk to the mouse pointer
-					if (interruptable) {
-						g_vm->_mouseInfo->setIntent(GrabInfo::kIntWalkTo);
-						if (tileMapControl->isSticky())
-							setMouseImage(kMouseAutoWalkImage, -8, -8);
-						walkToPos = tilePickPos;
-					}
-				}
-			} else
-				//  The center actor is not aggressive
-			{
-				//  Set the intention to walk to the mouse
-				//  pointer
-				g_vm->_mouseInfo->setIntent(GrabInfo::kIntWalkTo);
-				if (tileMapControl->isSticky())
-					setMouseImage(kMouseAutoWalkImage, -8, -8);
-				walkToPos = tilePickPos;
-			}
-		} else
+		evaluateDraggedMouse(obj, a, interruptable);
+	} else
 			//  The mouse is not being dragged
 		{
-			//  Determine if mouse is pointing at an object
-			if (pickedObject != Nothing) {
-				//  Determine if the center actor is aggressive
-				if (isCenterActorAggressive()
-				        &&  !isPlayerActor(pickedObject)) {
-					//  If center actor is in attack range of
-					//  the picked object, set the intention to
-					//  attack, else set the intention to walk
-					//  to the object
-					if (a->inAttackRange(obj->getLocation())
-					        && (a->inRange(obj->getLocation(), 8)
-					            ||  lineOfSight(a, obj, kTerrainTransparent))) {
-						g_vm->_mouseInfo->setIntent(GrabInfo::kIntAttack);
-						g_vm->_mouseInfo->setDoable(true);
-					} else {
-						g_vm->_mouseInfo->setIntent(GrabInfo::kIntWalkTo);
-						walkToPos.set(obj->getLocation().u,
-						              obj->getLocation().v,
-						              obj->getLocation().z);
-					}
-				} else
-					//  Center actor is not aggressive
-				{
-					//  If pointing at an actor, set the
-					//  intention to walk to the actor, else
-					//  set the intention to pick up the object
-					if (isActor(pickedObject)) {
-						a = (Actor *)obj;
-
-						g_vm->_mouseInfo->setIntent(
-						    !a->isDead()
-						    ?   GrabInfo::kIntWalkTo
-						    :   GrabInfo::kIntOpen);
-						walkToPos.set(obj->getLocation().u,
-						              obj->getLocation().v,
-						              obj->getLocation().z);
-					} else {
-						g_vm->_mouseInfo->setIntent(obj->isCarryable()
-						                    ? GrabInfo::kIntPickUp
-						                    : GrabInfo::kIntOpen);
-						g_vm->_mouseInfo->setDoable(
-						    interruptable
-						    &&  a->inReach(obj->getLocation())
-						    && (a->inRange(obj->getLocation(), 8)
-						        ||  lineOfSight(a, obj, kTerrainTransparent)));
-					}
-				}
-			} else
-				//  The mouse is not pointing at an object
-			{
-				//  Simply set the intention to walk to the mouse
-				//  pointer
-				g_vm->_mouseInfo->setIntent(GrabInfo::kIntWalkTo);
-				if (tileMapControl->isSticky())
-					setMouseImage(kMouseAutoWalkImage, -8, -8);
-				walkToPos = tilePickPos;
-			}
+			evaluateHoverMouse(obj, a, interruptable);
 		}
 	}
 
 	if (mousePressed
 	        &&  !clickActionDone
 	        &&  g_vm->_mouseInfo->getObject() == nullptr) {
-		a = getCenterActor();
-
-		//  Since the mouse is being dragged, initiate
-		//  the effects of the mouse drag
-
-		if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntWalkTo) {
-			if (g_vm->_mouseInfo->getDoable()
-			        &&  !navigationDelayed) {
-				MotionTask  *mt = a->_moveTask;
-
-				if (mt == nullptr || !mt->isWalk()) {
-					navigateDirect(walkToPos, runFlag);
-				} else if (updateAlarm.check()) {
-					mt->changeDirectTarget(
-					    walkToPos,
-					    runFlag);
-					updateAlarm.set(kTicksPerSecond / 2);
-				}
-			}
-		} else if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntAttack) {
-			if (g_vm->_mouseInfo->getDoable())
-				a->attack(GameObject::objectAddress(pickedObject));
-		}
+		updateMapDragMotion();
 	}
 }
 
@@ -736,6 +732,90 @@ void CheckCombat() {
 	}
 }
 
+static void updateMapHoverText(GameObject *item) {
+	if (pickedObject != lastPickedObject) {
+		lastPickedObject = pickedObject;
+
+		//  Remove current mouse cursor text and gauge
+		g_vm->_mouseInfo->setText(nullptr);
+		g_vm->_mouseInfo->clearGauge();
+
+		//  If mouse in on object set alarm to determine when
+		//  to display the object's name
+		if (pickedObject != Nothing)
+			dispObjNameAlarm.set(kTicksPerSecond / 2);
+	}
+
+	if (pickedObject != Nothing) {
+		//  Determine if it is time to display the name of the
+		//  object at which the mouse is pointing
+		if (dispObjNameAlarm.check()) {
+			const   int bufSize = 40;
+			char    cursorText[bufSize];
+
+			// get the object text into the buffer
+			item->objCursorText(cursorText, bufSize);
+
+			g_vm->_mouseInfo->setText(cursorText);
+			if (isActor(pickedObject)) {
+				Actor *a = (Actor *)GameObject::objectAddress(pickedObject);
+				g_vm->_mouseInfo->setGauge(a->getStats()->vitality, a->getBaseStats()->vitality);
+			} else {
+				g_vm->_mouseInfo->clearGauge();
+			}
+		}
+	}
+
+}
+
+static void updateMapMouse() {
+	//  Get the actor we're controlling.
+	Actor *a = getCenterActor();
+
+	//  If mouse is near edge of screen, then run.
+	runFlag =       lastMousePos.x < runThreshhold
+	                ||  lastMousePos.x >= Native::displayLayout().mapWidth - runThreshhold
+	                ||  lastMousePos.y < runThreshhold
+	                ||  lastMousePos.y >= Native::displayLayout().mapHeight - runThreshhold;
+
+	//  Calculate the mouse's position on the tile map.
+	if (runFlag) {
+		//  Calculate the mouse's position on the tilemap,
+		//  without regard to the actual shape of the terrain.
+		tilePickPos = pickTilePos(lastMousePos, a->getLocation());
+		tilePickExactPos = tilePickPos;
+		pickedTAI = nullptr;
+	} else {
+		//  Calculate the mouse's position on the tilemap,
+		//  including the shape of the terrain. Actually
+		//  this returns two separate coords: The exact point
+		//  clicked on, and the projection on the floor
+		//  beneath the clicked point.
+		tilePickExactPos = pickTile(lastMousePos,
+		                            a->getLocation(),
+		                            &tilePickPos,
+		                            &pickedTAI);
+	}
+
+
+	pickedObject = pickObject(lastMousePos, objPickPos);
+	GameObject  *item = GameObject::objectAddress(pickedObject);
+
+	// Find Out If Terrain Or Object Is Deeper
+
+	if (!item->isObscured() || (!isActor(item) && !objRoofRipped(item))) {
+		if (tilePickExactPos.z > objPickPos.z) {
+			pickedObject = Nothing;
+			item = GameObject::objectAddress(pickedObject);
+		}
+	}
+
+	//  Determine if the mouse is pointing at a new object
+	updateMapHoverText(item);
+
+	evalMouseState();
+}
+
 void TileModeHandleTask() {
 	bool taskChek = false;
 	//  Run any SAGA scripts which are waiting to run.
@@ -773,82 +853,7 @@ void TileModeHandleTask() {
 		}
 
 		if (g_vm->_toolBase->isMousePanel(tileMapControl)) {
-			//  Get the actor we're controlling.
-			Actor *a = getCenterActor();
-
-			//  If mouse is near edge of screen, then run.
-			runFlag =       lastMousePos.x < runThreshhold
-			                ||  lastMousePos.x >= Native::displayLayout().mapWidth - runThreshhold
-			                ||  lastMousePos.y < runThreshhold
-			                ||  lastMousePos.y >= Native::displayLayout().mapHeight - runThreshhold;
-
-			//  Calculate the mouse's position on the tile map.
-			if (runFlag) {
-				//  Calculate the mouse's position on the tilemap,
-				//  without regard to the actual shape of the terrain.
-				tilePickPos = pickTilePos(lastMousePos, a->getLocation());
-				tilePickExactPos = tilePickPos;
-				pickedTAI = nullptr;
-			} else {
-				//  Calculate the mouse's position on the tilemap,
-				//  including the shape of the terrain. Actually
-				//  this returns two separate coords: The exact point
-				//  clicked on, and the projection on the floor
-				//  beneath the clicked point.
-				tilePickExactPos = pickTile(lastMousePos,
-				                            a->getLocation(),
-				                            &tilePickPos,
-				                            &pickedTAI);
-			}
-
-
-			pickedObject = pickObject(lastMousePos, objPickPos);
-			GameObject  *item = GameObject::objectAddress(pickedObject);
-
-			// Find Out If Terrain Or Object Is Deeper
-
-			if (!item->isObscured() || (!isActor(item) && !objRoofRipped(item))) {
-				if (tilePickExactPos.z > objPickPos.z) {
-					pickedObject = Nothing;
-					item = GameObject::objectAddress(pickedObject);
-				}
-			}
-
-			//  Determine if the mouse is pointing at a new object
-			if (pickedObject != lastPickedObject) {
-				lastPickedObject = pickedObject;
-
-				//  Remove current mouse cursor text and gauge
-				g_vm->_mouseInfo->setText(nullptr);
-				g_vm->_mouseInfo->clearGauge();
-
-				//  If mouse in on object set alarm to determine when
-				//  to display the object's name
-				if (pickedObject != Nothing)
-					dispObjNameAlarm.set(kTicksPerSecond / 2);
-			}
-
-			if (pickedObject != Nothing) {
-				//  Determine if it is time to display the name of the
-				//  object at which the mouse is pointing
-				if (dispObjNameAlarm.check()) {
-					const   int bufSize = 40;
-					char    cursorText[bufSize];
-
-					// get the object text into the buffer
-					item->objCursorText(cursorText, bufSize);
-
-					g_vm->_mouseInfo->setText(cursorText);
-					if (isActor(pickedObject)) {
-						a = (Actor *)GameObject::objectAddress(pickedObject);
-						g_vm->_mouseInfo->setGauge(a->getStats()->vitality, a->getBaseStats()->vitality);
-					} else {
-						g_vm->_mouseInfo->clearGauge();
-					}
-				}
-			}
-
-			evalMouseState();
+			updateMapMouse();
 		}
 
 		if (navigationDelayed && delayedNavigation.delay.check()) {
@@ -897,6 +902,48 @@ void TileModeHandleTask() {
 extern void toggleAgression(PlayerActorID bro, bool all);
 extern void toggleBanding(PlayerActorID bro, bool all);
 extern void toggleIndivMode();
+
+static void useCarriedMap(Actor *a, int16 qual) {
+	if (!uiKeysEnabled || (qual & (kQualifierControl | kQualifierAlt))
+	        || g_vm->_mouseInfo->getObject() || leftButtonState() || rightButtonState())
+		return;
+
+	// Supported DOS profile: LIST/PRO\0 entry 320, inventory script 1149.
+	const int mapPrototype = 320;
+	RecursiveContainerIterator iter(a);
+	GameObject *item = nullptr;
+	bool found = false;
+	for (ObjectID id = iter.first(&item); id != Nothing; id = iter.next(&item)) {
+		if (item->proto() == g_vm->_objectProtos[mapPrototype]) {
+			MotionTask::useObject(*a, *item);
+			found = true;
+			break;
+		}
+	}
+	if (!found)
+		StatusMsg("No map carried by the selected brother.");
+}
+
+static void closeMapOverlay() {
+	if (uiKeysEnabled) {
+		ContainerWindow *container = nullptr;
+		for (auto it = g_vm->_toolBase->bottomWindowIterator();
+		        it != g_vm->_toolBase->topWindowIterator(); ++it) {
+			if (auto *window = dynamic_cast<ContainerWindow *>(*it))
+				container = window;
+		}
+		if (container) {
+			// Use the close button's object scripts and deferred cleanup.
+			gEvent ev = {};
+			ev.window = container;
+			ev.eventType = kEventNewValue;
+			ev.value = 1;
+			cmdCloseButtonFunc(ev);
+			return;
+		}
+		OptionsDialog();
+	}
+}
 
 void TileModeHandleKey(int16 key, int16 qual) {
 	TilePoint Pos, ActorTP;
@@ -967,24 +1014,7 @@ void TileModeHandleKey(int16 key, int16 qual) {
 			OptionsDialog();
 		break;
 	case 'g': {
-		if (!uiKeysEnabled || (qual & (kQualifierControl | kQualifierAlt))
-		        || g_vm->_mouseInfo->getObject() || leftButtonState() || rightButtonState())
-			break;
-
-		// Supported DOS profile: LIST/PRO\0 entry 320, inventory script 1149.
-		const int mapPrototype = 320;
-		RecursiveContainerIterator iter(a);
-		GameObject *item = nullptr;
-		bool found = false;
-		for (ObjectID id = iter.first(&item); id != Nothing; id = iter.next(&item)) {
-			if (item->proto() == g_vm->_objectProtos[mapPrototype]) {
-				MotionTask::useObject(*a, *item);
-				found = true;
-				break;
-			}
-		}
-		if (!found)
-			StatusMsg("No map carried by the selected brother.");
+		useCarriedMap(a, qual);
 		break;
 	}
 
@@ -1007,24 +1037,7 @@ void TileModeHandleKey(int16 key, int16 qual) {
 		break;
 
 	case 0x1b: // Escape key
-		if (uiKeysEnabled) {
-			ContainerWindow *container = nullptr;
-			for (auto it = g_vm->_toolBase->bottomWindowIterator();
-			        it != g_vm->_toolBase->topWindowIterator(); ++it) {
-				if (auto *window = dynamic_cast<ContainerWindow *>(*it))
-					container = window;
-			}
-			if (container) {
-				// Use the close button's object scripts and deferred cleanup.
-				gEvent ev = {};
-				ev.window = container;
-				ev.eventType = kEventNewValue;
-				ev.value = 1;
-				cmdCloseButtonFunc(ev);
-				break;
-			}
-			OptionsDialog();
-		}
+		closeMapOverlay();
 		break;
 
 	default:
@@ -1036,6 +1049,251 @@ void TileModeHandleKey(int16 key, int16 qual) {
 
 //-----------------------------------------------------------------------
 //	Handle mouse actions on the tile map "control".
+
+static void dropMapObjectOnObject(Actor *centerActorPtr, gEvent &ev) {
+	//  we dropped the object onto another object
+	if (g_vm->_mouseInfo->getDoable()) {
+		int16   intent = g_vm->_mouseInfo->getIntent();
+
+		g_vm->_mouseInfo->replaceObject();
+		if (intent == GrabInfo::kIntUse) {
+			MotionTask::useObjectOnObject(
+			    *centerActorPtr,
+			    *mouseObject,
+			    *GameObject::objectAddress(pickedObject));
+		} else if (intent == GrabInfo::kIntDrop) {
+			MotionTask::dropObjectOnObject(
+			    *centerActorPtr,
+			    *mouseObject,
+			    *GameObject::objectAddress(pickedObject),
+			    g_vm->_mouseInfo->getMoveCount());
+		}
+
+		((gGenericControl *)ev.panel)->disableDblClick();
+		clickActionDone = true;
+	} else if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntUse) {
+		g_vm->_mouseInfo->replaceObject();
+		clickActionDone = true;
+	}
+}
+
+static void dropMapObjectOnTerrain(Actor *centerActorPtr, gEvent &ev) {
+	if (!g_vm->_mouseInfo->getDoable()) {
+		if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntUse) {
+			g_vm->_mouseInfo->replaceObject();
+			clickActionDone = true;
+		}
+		return;
+	}
+	if (g_vm->_mouseInfo->getIntent() != GrabInfo::kIntDrop &&
+	    g_vm->_mouseInfo->getIntent() != GrabInfo::kIntUse)
+		return;
+
+	int16 intent = g_vm->_mouseInfo->getIntent();
+	g_vm->_mouseInfo->replaceObject();
+	if (intent == GrabInfo::kIntDrop) {
+		MotionTask::dropObjectOnTAI(*centerActorPtr, *mouseObject, *pickedTAI,
+		                          Location(tilePickPos, currentWorld->thisID()));
+	} else {
+		TilePoint location = getClosestPointOnTAI(pickedTAI, centerActorPtr);
+		if (centerActorPtr->inReach(location) &&
+		    (centerActorPtr->inRange(location, 8) ||
+		     lineOfSight(centerActorPtr, location, kTerrainTransparent)))
+			MotionTask::useObjectOnTAI(*centerActorPtr, *mouseObject, *pickedTAI);
+	}
+	((gGenericControl *)ev.panel)->disableDblClick();
+	clickActionDone = true;
+}
+
+static void dropMapObjectOnGround(Actor *centerActorPtr, gEvent &ev) {
+	//  we dropped the object on the ground
+
+	if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntDrop
+	        &&  g_vm->_mouseInfo->getDoable()) {
+		g_vm->_mouseInfo->replaceObject();
+		MotionTask::dropObject(
+		    *centerActorPtr,
+		    *mouseObject,
+		    Location(tilePickPos, currentWorld->thisID()),
+		    g_vm->_mouseInfo->getMoveCount());
+		((gGenericControl *)ev.panel)->disableDblClick();
+		clickActionDone = true;
+	} else if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntUse
+	           &&  g_vm->_mouseInfo->getDoable()) {
+		// New for spells - this enables objects to be used on a
+		//   general location (for area spells etc)
+		g_vm->_mouseInfo->replaceObject();
+		MotionTask::useObjectOnLocation(
+		    *centerActorPtr,
+		    *mouseObject,
+		    Location(tilePickPos, currentWorld->thisID()));
+		clickActionDone = true;
+	} else if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntUse) {
+		g_vm->_mouseInfo->replaceObject();
+		clickActionDone = true;
+	}
+}
+
+static void pressMapObject(Actor *centerActorPtr, ObjectID centerActorID, gEvent &ev) {
+	//GameObject      *obj = GameObject::objectAddress(pickedObject);
+
+	if (g_vm->_mouseInfo->getDoable()) {
+		PlayerActorID   pID;
+
+		if (actorIDToPlayerID(pickedObject, pID) && !isBrotherDead(pID)) {
+			setCenterBrother(pID);
+			clickActionDone = true;
+		} else if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntPickUp
+		           ||  g_vm->_mouseInfo->getIntent() == GrabInfo::kIntOpen) {
+			GameObject  *pickedObjPtr =
+			    GameObject::objectAddress(pickedObject);
+			int16       quantity = 1;
+
+			MotionTask::turnTowards(
+			    *centerActorPtr,
+			    GameObject::objectAddress(pickedObject)->getLocation());
+
+			if (pickedObjPtr->proto()->flags & ResourceObjectPrototype::kObjPropMergeable)
+				quantity = pickedObjPtr->getExtra();
+
+			if (pickedObjPtr->take(centerActorID, quantity))
+				clickActionDone = true;
+		} else if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntAttack) {
+			centerActorPtr->attack(
+			    GameObject::objectAddress(pickedObject));
+			((gGenericControl *)ev.panel)->disableDblClick();
+		}
+	}
+}
+
+static void pressMapMouse(gEvent &ev) {
+	mousePressed = true;
+
+	clickActionDone = false;
+
+	{
+		//  Get the center actor's ID and a pointer to the center
+		//  actor's structure
+		ObjectID    centerActorID = getCenterActorID();
+		Actor       *centerActorPtr =
+		    (Actor *)GameObject::objectAddress(centerActorID);
+
+		if ((mouseObject = g_vm->_mouseInfo->getObject()) != nullptr) {
+			//  If we are using an intangible object (spell) then consider
+			//  the owner of the spell to be the center actor for the rest
+			//  of this action.
+			if (mouseObject->proto()->containmentSet() & (ProtoObj::kIsIntangible | ProtoObj::kIsSpell | ProtoObj::kIsSkill)) {
+				ObjectID    possessor = mouseObject->possessor();
+
+				if (possessor != Nothing) {
+					centerActorID = possessor;
+					centerActorPtr = (Actor *)GameObject::objectAddress(possessor);
+				}
+			}
+
+			if (pickedObject != Nothing) {
+				dropMapObjectOnObject(centerActorPtr, ev);
+			} else if (pickedTAI != nullptr) {
+				dropMapObjectOnTerrain(centerActorPtr, ev);
+			} else if (pickedObject == Nothing) {
+				dropMapObjectOnGround(centerActorPtr, ev);
+			}
+		} else if (pickedObject != Nothing) {
+			pressMapObject(centerActorPtr, centerActorID, ev);
+		}
+		//  We're not pointing at an object and the mouse cursor
+		//  does not have an object
+		else {
+			if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntWalkTo
+			        &&  g_vm->_mouseInfo->getDoable()) {
+				if (pickedTAI == nullptr) {
+					navigateDirect(walkToPos, false);
+					//      ( ( gGenericControl * )ev.panel )->disableDblClick();
+				} else {
+					navigationDelayed = true;
+					delayedNavigation.walkToPos = walkToPos;
+					delayedNavigation.pathFindFlag = false;
+					delayedNavigation.delay.set(kTicksPerSecond / 2);
+				}
+				pathFindAlarm.set(kTicksPerSecond / 2);
+			}
+		}
+	}
+}
+
+static void releaseMapMouse(bool &dblClick) {
+	mousePressed = false;
+	if (dblClick) {
+		dblClick = false;
+		return;
+	}
+	if (pathFindAlarm.check()) {
+		if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntWalkTo) {
+			Actor *a = getCenterActor();
+			if (a->_moveTask && a->_moveTask->isWalk())
+				a->_moveTask->finishWalk();
+		}
+		navigationDelayed = false;
+		return;
+	}
+	if (navigationDelayed) {
+		delayedNavigation.walkToPos = walkToPos;
+		delayedNavigation.pathFindFlag = true;
+		delayedNavigation.delay.set(kTicksPerSecond / 2);
+		return;
+	}
+	Actor *a = getCenterActor();
+	if ((walkToPos - a->getLocation()).quickHDistance() > 24)
+		navigatePath(walkToPos);
+	else
+		navigateDirect(walkToPos, false);
+}
+
+static void doubleClickMap(bool &dblClick) {
+	dblClick = true;
+
+	navigationDelayed = false;
+
+	if ((mouseObject = g_vm->_mouseInfo->getObject()) != nullptr) {
+		g_vm->_mouseInfo->replaceObject();
+		MotionTask::useObject(*getCenterActor(), *mouseObject);
+	} else if (pickedObject != Nothing) {
+		GameObject      *obj = GameObject::objectAddress(pickedObject);
+
+		if (g_vm->_mouseInfo->getDoable()) {
+			//  Double-click on an actor is the same as "greet".
+			if (isActor(pickedObject)
+			        &&  !((Actor *)obj)->isDead()
+			        &&  !isCenterActorAggressive()) {
+				ActorProto  *proto = (ActorProto *)obj->proto();
+
+				proto->greetActor(pickedObject, getCenterActorID());
+			} else if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntPickUp
+			           ||  g_vm->_mouseInfo->getIntent() == GrabInfo::kIntOpen
+			           || (isActor(pickedObject) && ((Actor *)obj)->isDead())) {
+				GameObject  *pickedObjPtr =
+				    GameObject::objectAddress(pickedObject);
+
+				MotionTask::useObject(*getCenterActor(), *pickedObjPtr);
+				clickActionDone = true;
+			}
+		}
+	} else if (pickedTAI != nullptr) {
+		Actor       *a = getCenterActor();
+		TilePoint   TAILoc;
+
+		TAILoc = getClosestPointOnTAI(pickedTAI, a);
+
+		if (a->inRange(TAILoc, 32)
+		        && (a->inRange(TAILoc, 8)
+		            ||  lineOfSight(a, TAILoc, kTerrainTransparent)))
+			MotionTask::useTAI(*a, *pickedTAI);
+	} else {
+		tileMapControl->setSticky(true);
+		setMouseImage(kMouseAutoWalkImage, -8, -8);
+		mousePressed = true;
+	}
+}
 
 static APPFUNC(cmdClickTileMap) {
 
@@ -1090,250 +1348,17 @@ static APPFUNC(cmdClickTileMap) {
 
 	case kEventMouseDown:
 
-		mousePressed = true;
-
-		clickActionDone = false;
-
-		{
-			//  Get the center actor's ID and a pointer to the center
-			//  actor's structure
-			ObjectID    centerActorID = getCenterActorID();
-			Actor       *centerActorPtr =
-			    (Actor *)GameObject::objectAddress(centerActorID);
-
-			if ((mouseObject = g_vm->_mouseInfo->getObject()) != nullptr) {
-				//  If we are using an intangible object (spell) then consider
-				//  the owner of the spell to be the center actor for the rest
-				//  of this action.
-				if (mouseObject->proto()->containmentSet() & (ProtoObj::kIsIntangible | ProtoObj::kIsSpell | ProtoObj::kIsSkill)) {
-					ObjectID    possessor = mouseObject->possessor();
-
-					if (possessor != Nothing) {
-						centerActorID = possessor;
-						centerActorPtr = (Actor *)GameObject::objectAddress(possessor);
-					}
-				}
-
-				if (pickedObject != Nothing) {
-					//  we dropped the object onto another object
-					if (g_vm->_mouseInfo->getDoable()) {
-						int16   intent = g_vm->_mouseInfo->getIntent();
-
-						g_vm->_mouseInfo->replaceObject();
-						if (intent == GrabInfo::kIntUse) {
-							MotionTask::useObjectOnObject(
-							    *centerActorPtr,
-							    *mouseObject,
-							    *GameObject::objectAddress(pickedObject));
-						} else if (intent == GrabInfo::kIntDrop) {
-							MotionTask::dropObjectOnObject(
-							    *centerActorPtr,
-							    *mouseObject,
-							    *GameObject::objectAddress(pickedObject),
-							    g_vm->_mouseInfo->getMoveCount());
-						}
-
-						((gGenericControl *)ev.panel)->disableDblClick();
-						clickActionDone = true;
-					} else if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntUse) {
-						g_vm->_mouseInfo->replaceObject();
-						clickActionDone = true;
-					}
-				} else if (pickedTAI != nullptr) {
-					//  we dropped the object onto active terrain
-
-					if (g_vm->_mouseInfo->getDoable()) {
-						if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntDrop
-						        ||  g_vm->_mouseInfo->getIntent() == GrabInfo::kIntUse) {
-							int16   intent = g_vm->_mouseInfo->getIntent();
-
-							g_vm->_mouseInfo->replaceObject();
-							if (intent == GrabInfo::kIntDrop) {
-								MotionTask::dropObjectOnTAI(
-								    *centerActorPtr,
-								    *mouseObject,
-								    *pickedTAI,
-								    Location(tilePickPos, currentWorld->thisID()));
-							} else {
-								TilePoint   TAILoc;
-
-								TAILoc = getClosestPointOnTAI(pickedTAI, centerActorPtr);
-
-								if (centerActorPtr->inReach(TAILoc)
-								        && (centerActorPtr->inRange(TAILoc, 8)
-								            ||  lineOfSight(
-								                centerActorPtr,
-								                TAILoc,
-								                kTerrainTransparent)))
-									MotionTask::useObjectOnTAI(
-									    *centerActorPtr,
-									    *mouseObject,
-									    *pickedTAI);
-							}
-
-							((gGenericControl *)ev.panel)->disableDblClick();
-							clickActionDone = true;
-						}
-					} else if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntUse) {
-						g_vm->_mouseInfo->replaceObject();
-						clickActionDone = true;
-					}
-				} else if (pickedObject == Nothing) {
-					//  we dropped the object on the ground
-
-					if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntDrop
-					        &&  g_vm->_mouseInfo->getDoable()) {
-						g_vm->_mouseInfo->replaceObject();
-						MotionTask::dropObject(
-						    *centerActorPtr,
-						    *mouseObject,
-						    Location(tilePickPos, currentWorld->thisID()),
-						    g_vm->_mouseInfo->getMoveCount());
-						((gGenericControl *)ev.panel)->disableDblClick();
-						clickActionDone = true;
-					} else if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntUse
-					           &&  g_vm->_mouseInfo->getDoable()) {
-						// New for spells - this enables objects to be used on a
-						//   general location (for area spells etc)
-						g_vm->_mouseInfo->replaceObject();
-						MotionTask::useObjectOnLocation(
-						    *centerActorPtr,
-						    *mouseObject,
-						    Location(tilePickPos, currentWorld->thisID()));
-						clickActionDone = true;
-					} else if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntUse) {
-						g_vm->_mouseInfo->replaceObject();
-						clickActionDone = true;
-					}
-				}
-			} else if (pickedObject != Nothing) {
-				//GameObject      *obj = GameObject::objectAddress(pickedObject);
-
-				if (g_vm->_mouseInfo->getDoable()) {
-					PlayerActorID   pID;
-
-					if (actorIDToPlayerID(pickedObject, pID) && !isBrotherDead(pID)) {
-						setCenterBrother(pID);
-						clickActionDone = true;
-					} else if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntPickUp
-					           ||  g_vm->_mouseInfo->getIntent() == GrabInfo::kIntOpen) {
-						GameObject  *pickedObjPtr =
-						    GameObject::objectAddress(pickedObject);
-						int16       quantity = 1;
-
-						MotionTask::turnTowards(
-						    *centerActorPtr,
-						    GameObject::objectAddress(pickedObject)->getLocation());
-
-						if (pickedObjPtr->proto()->flags & ResourceObjectPrototype::kObjPropMergeable)
-							quantity = pickedObjPtr->getExtra();
-
-						if (pickedObjPtr->take(centerActorID, quantity))
-							clickActionDone = true;
-					} else if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntAttack) {
-						centerActorPtr->attack(
-						    GameObject::objectAddress(pickedObject));
-						((gGenericControl *)ev.panel)->disableDblClick();
-					}
-				}
-			}
-			//  We're not pointing at an object and the mouse cursor
-			//  does not have an object
-			else {
-				if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntWalkTo
-				        &&  g_vm->_mouseInfo->getDoable()) {
-					if (pickedTAI == nullptr) {
-						navigateDirect(walkToPos, false);
-						//      ( ( gGenericControl * )ev.panel )->disableDblClick();
-					} else {
-						navigationDelayed = true;
-						delayedNavigation.walkToPos = walkToPos;
-						delayedNavigation.pathFindFlag = false;
-						delayedNavigation.delay.set(kTicksPerSecond / 2);
-					}
-					pathFindAlarm.set(kTicksPerSecond / 2);
-				}
-			}
-		}
+		pressMapMouse(ev);
 		break;
 
 	case kEventMouseUp:
 
-		mousePressed = false;
-
-		if (dblClick)
-			dblClick = false;
-		else {
-			if (pathFindAlarm.check()) { // mouse click was too long for path find
-				if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntWalkTo) {
-					Actor   *a = getCenterActor();
-
-					if (a->_moveTask && a->_moveTask->isWalk())
-						a->_moveTask->finishWalk();
-				}
-				navigationDelayed = false;
-			} else {
-				if (navigationDelayed) {
-					delayedNavigation.walkToPos = walkToPos;
-					delayedNavigation.pathFindFlag = true;
-					delayedNavigation.delay.set(kTicksPerSecond / 2);
-				} else {
-					Actor   *a = getCenterActor();
-
-					if ((walkToPos - a->getLocation()).quickHDistance() > 24)
-						navigatePath(walkToPos);
-					else
-						navigateDirect(walkToPos, false);
-				}
-			}
-		}
+		releaseMapMouse(dblClick);
 		break;
 
 	case kEventDoubleClick:
 
-		dblClick = true;
-
-		navigationDelayed = false;
-
-		if ((mouseObject = g_vm->_mouseInfo->getObject()) != nullptr) {
-			g_vm->_mouseInfo->replaceObject();
-			MotionTask::useObject(*getCenterActor(), *mouseObject);
-		} else if (pickedObject != Nothing) {
-			GameObject      *obj = GameObject::objectAddress(pickedObject);
-
-			if (g_vm->_mouseInfo->getDoable()) {
-				//  Double-click on an actor is the same as "greet".
-				if (isActor(pickedObject)
-				        &&  !((Actor *)obj)->isDead()
-				        &&  !isCenterActorAggressive()) {
-					ActorProto  *proto = (ActorProto *)obj->proto();
-
-					proto->greetActor(pickedObject, getCenterActorID());
-				} else if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntPickUp
-				           ||  g_vm->_mouseInfo->getIntent() == GrabInfo::kIntOpen
-				           || (isActor(pickedObject) && ((Actor *)obj)->isDead())) {
-					GameObject  *pickedObjPtr =
-					    GameObject::objectAddress(pickedObject);
-
-					MotionTask::useObject(*getCenterActor(), *pickedObjPtr);
-					clickActionDone = true;
-				}
-			}
-		} else if (pickedTAI != nullptr) {
-			Actor       *a = getCenterActor();
-			TilePoint   TAILoc;
-
-			TAILoc = getClosestPointOnTAI(pickedTAI, a);
-
-			if (a->inRange(TAILoc, 32)
-			        && (a->inRange(TAILoc, 8)
-			            ||  lineOfSight(a, TAILoc, kTerrainTransparent)))
-				MotionTask::useTAI(*a, *pickedTAI);
-		} else {
-			tileMapControl->setSticky(true);
-			setMouseImage(kMouseAutoWalkImage, -8, -8);
-			mousePressed = true;
-		}
+		doubleClickMap(dblClick);
 		break;
 
 	default:
