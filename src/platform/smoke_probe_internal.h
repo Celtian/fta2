@@ -94,6 +94,8 @@ struct DocumentCursorProbe {
     void samePage(std::vector<byte>& expected);
     void wheelCapture(const char* name);
     void wheelChecks();
+    void openDocument();
+    void prepareCycle(int cycle);
     void prepare();
     void tick();
 };

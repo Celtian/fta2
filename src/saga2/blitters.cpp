@@ -67,30 +67,34 @@ void _HLine(uint8 *dstPtr, uint32 width, uint32 color) {
 	memset(dstPtr, color, width);
 }
 
+static void unpackImageRow(int8 *&dest, int8 *&srcData, int16 bytecount) {
+	for (int16 k = 0; k < bytecount;) {
+		int16 p = *srcData++;
+
+		if (p == -128)
+			continue;
+		else if (p >= 0) {
+			p++;
+			k += p;
+			while (p--)
+				*dest++ = *srcData++;
+		} else {
+			p = 1 - p;
+			k += p;
+			while (p--)
+				*dest++ = *srcData;
+			srcData++;
+		}
+	}
+}
+
 void unpackImage(gPixelMap &map, int16 width, int16 rowCount, int8 *srcData) {
-	int8  *dest = (int8 *)map._data;
+	int8 *dest = (int8 *)map._data;
 	int16 bytecount = (width + 1) & ~1;
 	int16 rowMod = map._size.x - bytecount;
 
 	while (rowCount--) {
-		for (int16 k = 0; k < bytecount;) {
-			int16 p = *srcData++;
-
-			if (p == -128)
-				continue;
-			else if (p >= 0) {
-				p++;
-				k += p;
-				while (p--)
-					*dest++ = *srcData++;
-			} else {
-				p = 1 - p;
-				k += p;
-				while (p--)
-					*dest++ = *srcData;
-				srcData++;
-			}
-		}
+		unpackImageRow(dest, srcData, bytecount);
 
 		if (bytecount & 1)
 			srcData++;

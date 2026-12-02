@@ -144,6 +144,7 @@ protected:
 	void    renderText();
 	bool scanPageTokens(char *text, int32 &offset, uint16 pageIndex, uint16 &lineIndex);
 	void recordPageBreak(bool &newPage);
+	void checkLineFit(const char *str, uint16 length);
 	void    makePages();
 	bool    checkForPageBreak(char *string,
 	                          uint16 index,

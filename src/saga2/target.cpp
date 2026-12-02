@@ -691,43 +691,45 @@ bool MetaTilePropertyTarget::isTarget(
 //  These are recursive functions used to fill a target array
 //  by inspecting an object and all of the objects contained in
 //  that object
-void ObjectTarget::searchObject(
-    GameObject *objPtr,
-    int16 dist,
-    TargetObjectArray &toa) const {
-	//  Determine if this object meets the target criterion
-	if (isTarget(objPtr)) {
-		int16   i = toa.objs;
+static void insertTargetObject(GameObject *objPtr, int16 dist, TargetObjectArray &toa) {
+	int16 i = toa.objs;
 
-		//  If there are no objects in the array place this object in
-		//  the first element
-		if (i == 0) {
-			toa.objs = 1;
-			toa.objArray[0] = objPtr;
-			toa.distArray[0] = dist;
-		} else {
-			//  Search for a position to place the object
-			if (dist < toa.distArray[i - 1]) {
-				if (i < toa.size) {
-					toa.objArray[i] = toa.objArray[i - 1];
-					toa.distArray[i] = toa.distArray[i - 1];
-				}
-				i--;
-			}
-
-			while (i > 0 && dist < toa.distArray[i - 1]) {
+	//  If there are no objects in the array place this object in
+	//  the first element
+	if (i == 0) {
+		toa.objs = 1;
+		toa.objArray[0] = objPtr;
+		toa.distArray[0] = dist;
+	} else {
+		//  Search for a position to place the object
+		if (dist < toa.distArray[i - 1]) {
+			if (i < toa.size) {
 				toa.objArray[i] = toa.objArray[i - 1];
 				toa.distArray[i] = toa.distArray[i - 1];
-				i--;
 			}
-
-			if (i < toa.size) {
-				//  Place the object in the array
-				if (toa.objs < toa.size) toa.objs++;
-				toa.objArray[i] = objPtr;
-				toa.distArray[i] = dist;
-			}
+			i--;
 		}
+
+		while (i > 0 && dist < toa.distArray[i - 1]) {
+			toa.objArray[i] = toa.objArray[i - 1];
+			toa.distArray[i] = toa.distArray[i - 1];
+			i--;
+		}
+
+		if (i < toa.size) {
+			//  Place the object in the array
+			if (toa.objs < toa.size)
+				toa.objs++;
+			toa.objArray[i] = objPtr;
+			toa.distArray[i] = dist;
+		}
+	}
+}
+
+void ObjectTarget::searchObject(GameObject *objPtr, int16 dist, TargetObjectArray &toa) const {
+	//  Determine if this object meets the target criterion
+	if (isTarget(objPtr)) {
+		insertTargetObject(objPtr, dist, toa);
 	}
 
 	//  If this object is containing other objects search the contained
@@ -765,6 +767,18 @@ bool ObjectTarget::isObjectTarget() const {
 	return true;
 }
 
+bool ObjectTarget::matchObjectOrChild(GameObject *&objPtr) const {
+	if (isTarget(objPtr))
+		return true;
+	if (objPtr->IDChild() == Nothing)
+		return false;
+	RecursiveContainerIterator iter(objPtr);
+	for (iter.first(&objPtr); objPtr; iter.next(&objPtr))
+		if (isTarget(objPtr))
+			return true;
+	return false;
+}
+
 TilePoint ObjectTarget::where(GameWorld *world, const TilePoint &tp) const {
 	int16                   dist,
 	                        bestDist = maxint16;
@@ -779,30 +793,12 @@ TilePoint ObjectTarget::where(GameWorld *world, const TilePoint &tp) const {
 	        iter.next(&objPtr, &dist)) {
 		//  Skip this object if we've already found a closer
 		//  object
-		if (dist > 0 && dist < bestDist) {
-			objCoords = objPtr->getLocation();
-
-			//  Determine if object has property
-			if (isTarget(objPtr)) {
-				bestOCoords = objCoords;
-				bestDist = dist;
-			}
-			//  If not, determine if object has child objects
-			else if (objPtr->IDChild() != Nothing) {
-				RecursiveContainerIterator  cIter(objPtr);
-
-				//  Iterate through each descendant object
-				cIter.first(&objPtr);
-				while (objPtr) {
-					//  Determine if this object has property
-					if (isTarget(objPtr)) {
-						bestOCoords = objCoords;
-						bestDist = dist;
-						break;
-					}
-					cIter.next(&objPtr);
-				}
-			}
+		if (dist <= 0 || dist >= bestDist)
+			continue;
+		objCoords = objPtr->getLocation();
+		if (matchObjectOrChild(objPtr)) {
+			bestOCoords = objCoords;
+			bestDist = dist;
 		}
 	}
 
@@ -845,30 +841,11 @@ GameObject *ObjectTarget::object(
 	        objPtr != nullptr;
 	        objIter.next(&objPtr, &dist)) {
 		//  Skip this object if we have already found a closer object
-		if (dist > 0 && dist < bestDist) {
-			//  Determine if the object has the property we are
-			//  looking for
-			if (isTarget(objPtr)) {
-				bestObj = objPtr;
-				bestDist = dist;
-			}
-			//  If not, determine if the object has child objects
-			else if (objPtr->IDChild() != Nothing) {
-				RecursiveContainerIterator  cIter(objPtr);
-
-				//  Iterate though each descendant object
-				cIter.first(&objPtr);
-				while (objPtr) {
-					//  Determine if object has the property we are
-					//  looking for
-					if (isTarget(objPtr)) {
-						bestObj = objPtr;
-						bestDist = dist;
-						break;
-					}
-					cIter.next(&objPtr);
-				}
-			}
+		if (dist <= 0 || dist >= bestDist)
+			continue;
+		if (matchObjectOrChild(objPtr)) {
+			bestObj = objPtr;
+			bestDist = dist;
 		}
 	}
 

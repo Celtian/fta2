@@ -968,6 +968,8 @@ public:
 
 	void handleTaskCompletion(TaskResult result);
 	void handleOffensiveAct(Actor *attacker);
+	bool lacksMeleeDefense();
+	bool testsDamageMorale();
 	void handleDamageTaken(uint8 damage);
 	void handleSuccessfulStrike(Actor *target, int8 damage);
 	void handleSuccessfulKill(Actor *target);

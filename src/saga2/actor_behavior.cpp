@@ -211,31 +211,37 @@ static uint32 damageMoraleThreshold(Actor &actor, uint8 damage, uint8 combatBeha
 	return moraleBase;
 }
 
+bool Actor::lacksMeleeDefense() {
+	return offensiveObject() == this && !isActionAvailable(kActionSwingHigh) &&
+		   !isActionAvailable(kActionTwoHandSwingHigh) && !hasEffect(kActorNotDefenseless);
+}
+bool Actor::testsDamageMorale() {
+	return (_flags & kAFTemporary) && !hasEffect(kActorFear) && !hasEffect(kActorRepelUndead);
+}
+
 void Actor::handleDamageTaken(uint8 damage) {
 	uint8 combatBehavior = ((ActorProto *)_prototype)->combatBehavior;
 
 	if (combatBehavior == kBehaviorHungry)
 		return;
 
-	if (offensiveObject() == this && !isActionAvailable(kActionSwingHigh) &&
-	    !isActionAvailable(kActionTwoHandSwingHigh) && !hasEffect(kActorNotDefenseless)) {
+	if (lacksMeleeDefense()) {
 		_flags |= kAFAfraid;
 		return;
 	}
 
-	if (combatBehavior != kBehaviorHungry && (_flags & kAFTemporary) && !hasEffect(kActorFear) &&
-	    !hasEffect(kActorRepelUndead)) {
-		if (_flags & kAFAfraid) {
-			//  Let's give monsters a small chance of regaining their courage
-			if ((uint16)g_vm->_rnd->getRandomNumber(0xffff) <= 0x3fff)
-				_flags &= ~kAFAfraid;
-		} else {
-			uint32 moraleBase = damageMoraleThreshold(*this, damage, combatBehavior);
+	if (!testsDamageMorale())
+		return;
+	if (_flags & kAFAfraid) {
+		//  Let's give monsters a small chance of regaining their courage
+		if ((uint16)g_vm->_rnd->getRandomNumber(0xffff) <= 0x3fff)
+			_flags &= ~kAFAfraid;
+	} else {
+		uint32 moraleBase = damageMoraleThreshold(*this, damage, combatBehavior);
 
-			//  Test this actor's morale
-			if ((uint16)g_vm->_rnd->getRandomNumber(0xffff) <= moraleBase)
-				_flags |= kAFAfraid;
-		}
+		//  Test this actor's morale
+		if ((uint16)g_vm->_rnd->getRandomNumber(0xffff) <= moraleBase)
+			_flags |= kAFAfraid;
 	}
 }
 

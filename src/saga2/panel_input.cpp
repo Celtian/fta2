@@ -67,29 +67,36 @@ static ContainerView *findWheelView(const Native::Event &event, Native::List<gWi
 	return wheelView;
 }
 
+void gToolBase::handleDocumentWheel(const Native::Event &event) {
+	auto *document = dynamic_cast<CDocument *>(topWindow());
+	if (!document || ModalWindow::_current != document)
+		return;
+	const Rect16 box = document->getExtent();
+	document->handleWheel(Point16(event.mouse.x - box.x, event.mouse.y - box.y), event.wheelY);
+}
+bool gToolBase::isSpellWheelDrag(ContainerView *view) const {
+	return _activePanel == view && view->isSpellDragging() && _curMouseState.left &&
+		   !_curMouseState.right && !_rightDrag;
+}
+bool gToolBase::canScrollWheelView(ContainerView *view) const {
+	if (!view)
+		return false;
+	const bool released =
+		!_curMouseState.left && !_curMouseState.right && !_leftDrag && !_rightDrag;
+	if (!isSpellWheelDrag(view) && !released)
+		return false;
+	return !g_vm->_cnm->_objToGet;
+}
 void gToolBase::handleWheel(const Native::Event &event, ContainerView *wheelView) {
-	if (lockUINest == 0) {
-		if (CDocument *document = dynamic_cast<CDocument *>(topWindow())) {
-			if (ModalWindow::_current == document) {
-				Rect16 box = document->getExtent();
-				document->handleWheel(Point16(event.mouse.x - box.x, event.mouse.y - box.y),
-									  event.wheelY);
-			}
-		}
-		const bool spellDrag = wheelView && _activePanel == wheelView &&
-							   wheelView->isSpellDragging() && _curMouseState.left &&
-							   !_curMouseState.right && !_rightDrag;
-		if (wheelView &&
-			(spellDrag ||
-			 (!_curMouseState.left && !_curMouseState.right && !_leftDrag && !_rightDrag)) &&
-			!g_vm->_cnm->_objToGet) {
-			const auto box = wheelView->_window.getExtent();
-			const auto grid = wheelView->getExtent();
-			wheelView->handleWheel(
-				Point16(event.mouse.x - box.x - grid.x, event.mouse.y - box.y - grid.y),
-				event.wheelY);
-		}
-	}
+	if (lockUINest != 0)
+		return;
+	handleDocumentWheel(event);
+	if (!canScrollWheelView(wheelView))
+		return;
+	const auto box = wheelView->_window.getExtent();
+	const auto grid = wheelView->getExtent();
+	wheelView->handleWheel(Point16(event.mouse.x - box.x - grid.x, event.mouse.y - box.y - grid.y),
+						   event.wheelY);
 }
 
 void gToolBase::pressMousePanel() {

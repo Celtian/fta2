@@ -685,6 +685,15 @@ ObjectID RecursiveContainerIterator::next(GameObject **obj) {
    Test for object collision
  * ======================================================================= */
 
+static bool obstacleOverlapsVolume(const TilePoint &tp, const ProtoObj &obstacle,
+								   const TileRegion &volume) {
+	return tp.z < volume.max.z && tp.z + obstacle.height > volume.min.z &&
+		   tp.u - obstacle.crossSection < volume.max.u &&
+		   tp.u + obstacle.crossSection > volume.min.u &&
+		   tp.v - obstacle.crossSection < volume.max.v &&
+		   tp.v + obstacle.crossSection > volume.min.v;
+}
+
 GameObject *objectCollision(GameObject *obj, GameWorld *world, const TilePoint &loc) {
 	ProtoObj *proto = obj->proto();
 	TileRegion volume;
@@ -711,17 +720,11 @@ GameObject *objectCollision(GameObject *obj, GameWorld *world, const TilePoint &
 		if (obstacle == obj)
 			continue;
 
-		if (tp.z < volume.max.z && tp.z + obstacleProto->height > volume.min.z &&
-		    tp.u - obstacleProto->crossSection < volume.max.u &&
-		    tp.u + obstacleProto->crossSection > volume.min.u &&
-		    tp.v - obstacleProto->crossSection < volume.max.v &&
-		    tp.v + obstacleProto->crossSection > volume.min.v) {
-			//  If the actor is dead, then it is not an obstacle.
-			if (isActor(obstacle) && ((Actor *)obstacle)->isDead())
-				continue;
-
-			return obstacle;
-		}
+		if (!obstacleOverlapsVolume(tp, *obstacleProto, volume))
+			continue;
+		if (isActor(obstacle) && ((Actor *)obstacle)->isDead())
+			continue;
+		return obstacle;
 	}
 	return nullptr;
 }

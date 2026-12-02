@@ -2,13 +2,10 @@
 #include "platform/widescreen_probe_internal.h"
 namespace Native {
 using namespace Probe;
-void verifyMentalScrolling(const Path& output) {
+static void drainMentalEvents() {
     using namespace Saga2;
     auto vm = g_vm;
-    requireWide(vm->saveGameState(15, "Mental scroll checkpoint", false) == kNoError,
-                "cannot save mental scroll checkpoint");
-    const auto seed = vm->_rnd->getSeed();
-    auto drain = [&] {
+
         if (GameMode::_newmodeFlag)
             GameMode::update();
         Event event;
@@ -19,7 +16,14 @@ void verifyMentalScrolling(const Path& output) {
                      event.type == EVENT_LBUTTONUP || event.type == EVENT_MOUSEWHEEL)
                 vm->_toolBase->handleMouse(event, g_platform->getMillis());
         }
-    };
+}
+void verifyMentalScrolling(const Path& output) {
+    using namespace Saga2;
+    auto vm = g_vm;
+    requireWide(vm->saveGameState(15, "Mental scroll checkpoint", false) == kNoError,
+                "cannot save mental scroll checkpoint");
+    const auto seed = vm->_rnd->getSeed();
+    auto drain = drainMentalEvents;
     auto wheel = [&](int x, int y, float delta) {
         int count = 0;
         auto windows = SDL_GetWindows(&count);

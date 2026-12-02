@@ -212,22 +212,25 @@ bool ProtoEnchantment::realSavingThrow(Actor *a) {
 
 }
 
+static void notifyOffensiveCaster(GameObject *cst, Actor *target) {
+	if (isActor(cst)) {
+		offensiveNotification((Actor *)cst, target);
+	} else {
+		ObjectID pID = cst->possessor();
+		if (pID != Nothing) {
+			Actor *p = (Actor *)GameObject::objectAddress(pID);
+			assert(isActor(p));
+			offensiveNotification(p, target);
+		}
+	}
+}
+
 void ProtoEnchantment::implement(GameObject *cst, SpellTarget *trg, int8) {
 	if (isActor(trg->getObject())) {
 		// can someone be angry at a wand?
 		if (isHarmful(_enchID)) {
-			if (isActor(cst)) {
-				offensiveNotification((Actor *)cst, (Actor *) trg->getObject());
-			} else {
-				ObjectID pID = cst->possessor();
-				if (pID != Nothing) {
-					Actor *p = (Actor *) GameObject::objectAddress(pID);
-					assert(isActor(p));
-					offensiveNotification(p, (Actor *)trg->getObject());
-				}
-			}
+			notifyOffensiveCaster(cst, (Actor *)trg->getObject());
 		}
-
 
 		if (((Actor *)(trg->getObject()))->hasEffect(kActorNoEnchant) &&
 		        isHarmful(_enchID))

@@ -24,6 +24,7 @@
  */
 
 #include "saga2/saga2.h"
+#include "saga2/terrain_volume.h"
 #include "saga2/dispnode.h"
 #include "saga2/tile.h"
 #include "saga2/motion.h"
@@ -185,6 +186,43 @@ void PathTileRegion::fetchActiveGroup(SubMetaPlatform &context, int u, int v, Ti
 	}
 }
 
+void PathTileRegion::fetchPlatformCells(SubMetaPlatform &context, Platform *p) {
+	const auto &tileReg = context.region;
+	const auto &offset = context.offset;
+	const int i = context.index;
+	auto &tpFlags = context.flags;
+	int u, v;
+	TileRef *tr;
+	int16 height;
+	for (u = tileReg.min.u; u < tileReg.max.u; u++) {
+		PathTilePosInfo *arrRow = &_array[(u + offset.u) * _area.v];
+
+		assert(u >= 0);
+		assert(u < kPlatformWidth);
+
+		for (v = tileReg.min.v; v < tileReg.max.v; v++) {
+			int16 flagIndex = ((u & subMetaMask) << subMetaShift) | (v & subMetaMask);
+
+			assert(v >= 0);
+			assert(v < kPlatformWidth);
+
+			if (tpFlags & (1 << flagIndex))
+				continue;
+			tpFlags |= (1 << flagIndex);
+
+			tr = &p->tiles[u][v];
+			height = tr->tileHeight << 3;
+
+			if (tr->flags & kTrTileTAG) {
+				fetchActiveGroup(context, u, v, tr);
+			} else {
+				arrRow[v + offset.v][i].surfaceTile = TileInfo::tileAddress(tr->tile);
+				arrRow[v + offset.v][i].surfaceHeight = height;
+			}
+		}
+	}
+}
+
 void PathTileRegion::fetchSubMeta(const TilePoint &subMeta) {
 	WorldMapData *map = &mapList[_mapNum];
 
@@ -258,33 +296,7 @@ void PathTileRegion::fetchSubMeta(const TilePoint &subMeta) {
 			if (!(p->flags & kPlVisible))
 				continue;
 
-			for (u = tileReg.min.u; u < tileReg.max.u; u++) {
-				PathTilePosInfo *arrRow = &_array[(u + offset.u) * _area.v];
-
-				assert(u >= 0);
-				assert(u < kPlatformWidth);
-
-				for (v = tileReg.min.v; v < tileReg.max.v; v++) {
-					int16 flagIndex = ((u & subMetaMask) << subMetaShift) | (v & subMetaMask);
-
-					assert(v >= 0);
-					assert(v < kPlatformWidth);
-
-					if (!(tpFlags & (1 << flagIndex))) {
-						tpFlags |= (1 << flagIndex);
-
-						tr = &p->tiles[u][v];
-						height = tr->tileHeight << 3;
-
-						if (tr->flags & kTrTileTAG) {
-							fetchActiveGroup(context, u, v, tr);
-						} else {
-							arrRow[v + offset.v][i].surfaceTile = TileInfo::tileAddress(tr->tile);
-							arrRow[v + offset.v][i].surfaceHeight = height;
-						}
-					}
-				}
-			}
+			fetchPlatformCells(context, p);
 		}
 	}
 }
@@ -439,53 +451,12 @@ DirMaskGroup *MaskComputer::computeMask(uint8 _crossSection) {
 
 uint32 tileTerrain(PathTilePosInfo *tilePos, int16 mask, int16 minZ, int16 maxZ) {
 	uint32 terrain = 0;
-
-	for (int i = 0; i < kMaxPlatforms; i++) {
-		int32 height, tileMinZ, tileMaxZ;
-		TileInfo *ti;
-
-		ti = (*tilePos)[i].surfaceTile;
-
-		if (ti) {
-			height = (*tilePos)[i].surfaceHeight;
-			TileAttrs &attrs = ti->attrs;
-			tileMinZ = tileMaxZ = height;
-			int32 combinedMask = ti->combinedTerrainMask();
-
-			if (combinedMask & kTerrainRaised)
-				tileMaxZ += attrs.terrainHeight;
-			if (combinedMask & kTerrainWater)
-				tileMinZ -= attrs.terrainHeight;
-
-			if (tileMinZ < maxZ && tileMaxZ >= minZ) {
-				uint32 terrainResult = 0, tileFgdTerrain = (1 << attrs.fgdTerrain),
-				       tileBgdTerrain = (1 << attrs.bgdTerrain);
-
-				//  If only checking the top of raised terrain treat it
-				//  as if it were normal terrain.
-				if (minZ + kMaxStepHeight >= tileMaxZ) {
-					if (tileFgdTerrain & kTerrainSupportingRaised)
-						tileFgdTerrain = kTerrainNormal;
-					if (tileBgdTerrain & kTerrainSupportingRaised)
-						tileBgdTerrain = kTerrainNormal;
-				}
-
-				if (mask & attrs.terrainMask)
-					terrainResult |= tileFgdTerrain;
-
-				if (mask & ~attrs.terrainMask)
-					terrainResult |= tileBgdTerrain;
-
-				//  This prevents actors from walking through
-				//  catwalks and other surfaces which have no bottom.
-
-				if ((terrainResult & kTerrainSolidSurface) && height > minZ + kMaxStepHeight) {
-					terrainResult |= kTerrainStone;
-				}
-
-				terrain |= terrainResult;
-			}
-		}
+	for (int i = 0; i < kMaxPlatforms; ++i) {
+		auto &position = (*tilePos)[i];
+		if (position.surfaceTile)
+			terrain |= queryTileTerrain(
+				*position.surfaceTile, position.surfaceHeight,
+				{mask, minZ, maxZ, kMaxStepHeight, false, TerrainHeightWidth::Cached32});
 	}
 	return terrain;
 }

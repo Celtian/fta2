@@ -1,34 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "platform/widescreen_probe_internal.h"
 namespace Native::Probe {
-void WidescreenProbe::buttonStates() {
+void WidescreenProbe::verifyButtonPixels(const std::string& capture) {
     using namespace Saga2;
     auto vm = g_vm;
-    const auto originalMode = activeDisplayMode;
-    const auto originalActor = getCenterActorID();
-    const auto originalPosition = centerActorCoords();
-    const auto originalSeed = vm->_rnd->getSeed();
-    requireWide(vm->saveGameState(5, "Button redraw checkpoint", false) == kNoError,
-                "cannot save button checkpoint");
-    int checks = 0, selections = 0, toggles = 0, portraits = 0;
-    auto drain = [&] {
-        if (GameMode::_newmodeFlag)
-            GameMode::update();
-        Event event;
-        while (g_platform->pollEvent(event)) {
-            if (event.type == EVENT_KEYDOWN)
-                vm->_toolBase->handleKeyStroke(event);
-            else if (event.type == EVENT_MOUSEMOVE || event.type == EVENT_LBUTTONDOWN ||
-                     event.type == EVENT_LBUTTONUP)
-                vm->_toolBase->handleMouse(event, g_platform->getMillis());
-        }
-    };
-    auto press = [&](gPanel* button) {
-        const auto r = button->getExtent();
-        click(mainWindow, r.x + r.width / 2, r.y + r.height / 2);
-        drain();
-    };
-    auto verify = [&](const std::string& capture = {}) {
+
         std::vector<gPanel*> controls;
         if (vm->_indivControlsFlag)
             controls = {indivCenterBtn, indivAggressBtn, indivBandingBtn, julBtn,
@@ -54,75 +30,122 @@ void WidescreenProbe::buttonStates() {
                                        vm->_indivControlsFlag ? "individual" : "group")
                             .c_str());
         }
+}
+
+static void drainButtonEvents() {
+    using namespace Saga2;
+    auto vm = g_vm;
+
+    if (GameMode::_newmodeFlag)
+        GameMode::update();
+    Event event;
+    while (g_platform->pollEvent(event)) {
+        if (event.type == EVENT_KEYDOWN)
+            vm->_toolBase->handleKeyStroke(event);
+        else if (event.type == EVENT_MOUSEMOVE || event.type == EVENT_LBUTTONDOWN ||
+                 event.type == EVENT_LBUTTONUP)
+            vm->_toolBase->handleMouse(event, g_platform->getMillis());
+    }
+}
+
+struct WidescreenProbe::ButtonChecks {
+    int checks = 0, selections = 0, toggles = 0, portraits = 0;
+};
+void WidescreenProbe::checkButtonPanel(int cycle, bool wide, int individual, ButtonChecks& counts) {
+    using namespace Saga2;
+    auto drain = drainButtonEvents;
+    auto &checks = counts.checks, &selections = counts.selections, &toggles = counts.toggles,
+         &portraits = counts.portraits;
+    auto press = [&](gPanel* button) {
+        const auto r = button->getExtent();
+        click(mainWindow, r.x + r.width / 2, r.y + r.height / 2);
+        drain();
+    };
+    auto verify = [&](const std::string& capture = {}) {
+        verifyButtonPixels(capture);
         ++checks;
     };
-    auto checkPanel = [&](int cycle, bool wide, int individual) {
-        setCenterBrother(0);
-        if (individual)
-            setControlPanelsToIndividualMode(0);
-        else
-            setControlPanelsToTrioMode();
-        reDrawScreen();
-        for (int keyboard = 0; keyboard < 2; ++keyboard)
-            for (int brother : {1, 2, 0}) {
-                if (keyboard) {
-                    key(SDLK_1 + brother);
-                    drain();
-                } else {
-                    if (individual)
-                        setControlPanelsToIndividualMode(brother);
-                    press(individual ? indivCenterBtn : centerBtns[brother]);
-                }
-                requireWide(getCenterActorPlayerID() == brother,
-                            "Center On or keyboard selected the wrong brother");
-                for (int i = 0; i < 3; ++i)
-                    requireWide(centerBtns[i]->isSelected() == (i == brother),
-                                "Center On radio states are inconsistent");
-                if (individual) {
-                    requireWide(indivCenterBtn->isSelected() &&
-                                    julBtn->isSelected() == (brother == 0) &&
-                                    phiBtn->isSelected() == (brother == 1) &&
-                                    kevBtn->isSelected() == (brother == 2),
-                                "individual brother states are inconsistent");
-                }
-                const std::string capture =
-                    std::string("buttons-") + (wide ? "wide-" : "classic-") +
-                    (individual ? "individual-" : "group-") + (keyboard ? "key-" : "mouse-") +
-                    std::to_string(brother);
-                verify(cycle ? "" : capture);
-                ++selections;
-                if (keyboard)
-                    continue;
-                for (bool band : {false, true}) {
-                    auto button = individual ? (band ? indivBandingBtn : indivAggressBtn)
-                                             : (band ? bandingBtns[brother] : aggressBtns[brother]);
-                    for (int toggle = 0; toggle < 2; ++toggle) {
-                        const bool old = button->isSelected();
-                        press(button);
-                        requireWide(button->isSelected() != old,
-                                    "aggression or banding failed to toggle");
-                        verify();
-                        ++toggles;
-                    }
-                }
-                const int portrait = individual ? kUiIndiv : brother;
-                const auto original = Portrait->getCurrentState(portrait);
-                Portrait->set(portrait,
-                              original == kPortraitAngry ? kPortraitNormal : kPortraitAngry);
-                verify();
-                Portrait->set(portrait, original);
-                verify();
-                portraits += 2;
+
+    setCenterBrother(0);
+    if (individual)
+        setControlPanelsToIndividualMode(0);
+    else
+        setControlPanelsToTrioMode();
+    reDrawScreen();
+    for (int keyboard = 0; keyboard < 2; ++keyboard)
+        for (int brother : {1, 2, 0}) {
+            if (keyboard) {
+                key(SDLK_1 + brother);
+                drain();
+            } else {
+                if (individual)
+                    setControlPanelsToIndividualMode(brother);
+                press(individual ? indivCenterBtn : centerBtns[brother]);
             }
-        if (individual) {
-            // Panel switching can mask invalidation bugs by repainting the whole
-            // sidebar. Exercise this button's own state redraw without a panel switch
-            // as well.
-            indivCenterBtn->select(false);
+            requireWide(getCenterActorPlayerID() == brother,
+                        "Center On or keyboard selected the wrong brother");
+            for (int i = 0; i < 3; ++i)
+                requireWide(centerBtns[i]->isSelected() == (i == brother),
+                            "Center On radio states are inconsistent");
+            if (individual) {
+                requireWide(indivCenterBtn->isSelected() &&
+                                julBtn->isSelected() == (brother == 0) &&
+                                phiBtn->isSelected() == (brother == 1) &&
+                                kevBtn->isSelected() == (brother == 2),
+                            "individual brother states are inconsistent");
+            }
+            const std::string capture = std::string("buttons-") + (wide ? "wide-" : "classic-") +
+                                        (individual ? "individual-" : "group-") +
+                                        (keyboard ? "key-" : "mouse-") + std::to_string(brother);
+            verify(cycle ? "" : capture);
+            ++selections;
+            if (keyboard)
+                continue;
+            for (bool band : {false, true}) {
+                auto button = individual ? (band ? indivBandingBtn : indivAggressBtn)
+                                         : (band ? bandingBtns[brother] : aggressBtns[brother]);
+                for (int toggle = 0; toggle < 2; ++toggle) {
+                    const bool old = button->isSelected();
+                    press(button);
+                    requireWide(button->isSelected() != old,
+                                "aggression or banding failed to toggle");
+                    verify();
+                    ++toggles;
+                }
+            }
+            const int portrait = individual ? kUiIndiv : brother;
+            const auto original = Portrait->getCurrentState(portrait);
+            Portrait->set(portrait, original == kPortraitAngry ? kPortraitNormal : kPortraitAngry);
             verify();
-            indivCenterBtn->select(true);
+            Portrait->set(portrait, original);
             verify();
+            portraits += 2;
         }
+    if (individual) {
+        // Panel switching can mask invalidation bugs by repainting the whole
+        // sidebar. Exercise this button's own state redraw without a panel switch
+        // as well.
+        indivCenterBtn->select(false);
+        verify();
+        indivCenterBtn->select(true);
+        verify();
+    }
+}
+
+void WidescreenProbe::buttonStates() {
+    using namespace Saga2;
+    auto vm = g_vm;
+    const auto originalMode = activeDisplayMode;
+    const auto originalActor = getCenterActorID();
+    const auto originalPosition = centerActorCoords();
+    const auto originalSeed = vm->_rnd->getSeed();
+    requireWide(vm->saveGameState(5, "Button redraw checkpoint", false) == kNoError,
+                "cannot save button checkpoint");
+    ButtonChecks counts;
+    auto &checks = counts.checks, &selections = counts.selections, &toggles = counts.toggles,
+         &portraits = counts.portraits;
+    auto checkPanel = [&](int cycle, bool wide, int individual) {
+        checkButtonPanel(cycle, wide, individual, counts);
     };
     for (int cycle = 0; cycle < 2; ++cycle)
         for (bool wide : {false, true}) {
@@ -194,6 +217,102 @@ void WidescreenProbe::inspectModal(Saga2::gWindow* dialog) {
     }
 }
 
+void WidescreenProbe::sidebarModalTick(Saga2::gWindow* dialog) {
+
+    if (modalPhase == 0) {
+        auto checkbox = dialog->hitTest(Saga2::Point16(223, 168));
+        requireWide(checkbox && checkbox->getExtent() == Saga2::Rect16(214, 160, 18, 17),
+                    "missing New layout checkbox");
+        click(dialog, 231, 176); // Include the bottom-right hit/redraw edge.
+        modalPhase = 1;
+    } else if (modalPhase == 1 && ConfMan.getBool("alternate_sidebar") != sidebarBefore) {
+        const auto name =
+            String::format("sidebar-options-%s-%s-%s.ppm",
+                           activeDisplayMode == DisplayMode::Widescreen ? "wide" : "classic",
+                           pregameMenu ? "pregame" : "game", sidebarBefore ? "off" : "on");
+        g_platform->capture(output / name.c_str());
+        if (pregameMenu)
+            static_cast<Saga2::requestInfo*>(dialog->_userData)->running = false;
+        else
+            key(SDLK_ESCAPE);
+        modalPhase = 2;
+    }
+    return;
+}
+
+void WidescreenProbe::beginOptionsModal(Saga2::gWindow* dialog) {
+    const auto r = dialog->getExtent();
+    options = dialog;
+    requireWide(r.height == 263 && r.y == 72, "Options geometry changed");
+    auto wide = dialog->hitTest(Saga2::Point16(223, 145));
+    auto night = dialog->hitTest(Saga2::Point16(23, 214));
+    auto aggression = dialog->hitTest(Saga2::Point16(23, 145));
+    requireWide(wide && night && aggression, "missing Options checkbox");
+    const auto extent = wide->getExtent();
+    requireWide(extent.x == 214 && extent.y == aggression->getExtent().y && extent.width == 18 &&
+                    extent.height == 17,
+                "Widescreen checkbox is not aligned");
+    requireWide(night->getExtent() == Saga2::Rect16(14, 206, 18, 17),
+                "Night checkbox is not at the bottom of the first column");
+    requireWide(Saga2::TextWidth(&Saga2::Helv11Font, "Widescreen (16:9)", -1, 0) <= 95,
+                "Widescreen label does not fit its column");
+    optionsLayouts |=
+        1 << ((activeDisplayMode == DisplayMode::Widescreen ? 2 : 0) + (pregameMenu ? 1 : 0));
+    requested = !ConfMan.getBool("widescreen");
+    checkboxPixels = {};
+    checkboxPixels[!requested] = region(r.x + 214, r.y + 137, 18, 17);
+    labelPixels = region(r.x + 235, r.y + 137, 95, 17);
+    checkboxClicks = 1;
+    g_platform->capture(output / "wide-options.ppm");
+    click(dialog, 223, 145);
+    modalPhase = 1;
+}
+
+void WidescreenProbe::checkOptionsCheckbox(Saga2::gWindow* dialog) {
+    const auto r = dialog->getExtent();
+    const bool selected = checkboxClicks % 2 ? requested : !requested;
+    if (ConfMan.getBool("widescreen") != selected)
+        return;
+    requireWide((activeDisplayMode == DisplayMode::Widescreen) == selected &&
+                    g_platform->getWidth() == (selected ? 854 : 640) &&
+                    r.x == (g_platform->getWidth() - r.width) / 2,
+                "mode or centered Options did not update immediately");
+    const auto pixels = region(r.x + 214, r.y + 137, 18, 17);
+    if (checkboxPixels[selected].empty())
+        checkboxPixels[selected] = pixels;
+    else
+        requireWide(checkboxPixels[selected] == pixels,
+                    "checkbox retained pixels from the other state");
+    requireWide(labelPixels == region(r.x + 235, r.y + 137, 95, 17),
+                "checkbox redraw changed its label");
+    const std::string capture =
+        std::string("options-") +
+        (activeDisplayMode == DisplayMode::Widescreen ? "wide-" : "classic-") +
+        (pregameMenu ? "pregame-" : "game-") + (selected ? "checked" : "unchecked");
+    const int captureBit = 1 << ((activeDisplayMode == DisplayMode::Widescreen ? 4 : 0) +
+                                 (pregameMenu ? 2 : 0) + (selected ? 1 : 0));
+    if (!(optionsCaptures & captureBit)) {
+        g_platform->capture(output / (capture + ".ppm"));
+        optionsCaptures |= captureBit;
+    }
+    if (checkboxClicks < 5) {
+        // Exercise right, bottom and bottom-right pixels as real SDL clicks.
+        const Point points[] = {{231, 145}, {223, 153}, {231, 153}, {223, 145}};
+        const auto point = points[checkboxClicks - 1];
+        ++checkboxClicks;
+        click(dialog, point.x, point.y);
+        return;
+    }
+    if (action == Toggle && pregameMenu)
+        static_cast<Saga2::requestInfo*>(options->_userData)->running = false;
+    else
+        key(action == Save      ? SDLK_S
+            : action == Load    ? SDLK_L
+            : action == NewGame ? SDLK_N
+                                : SDLK_ESCAPE);
+    modalPhase = 2;
+}
+
 void WidescreenProbe::modalTick() {
     requireWide(++modalTicks < 80, "modal input timed out");
     auto dialog = Saga2::ModalWindow::_current;
@@ -206,93 +325,13 @@ void WidescreenProbe::modalTick() {
         return;
     }
     if (action == Sidebar) {
-        if (modalPhase == 0) {
-            auto checkbox = dialog->hitTest(Saga2::Point16(223, 168));
-            requireWide(checkbox && checkbox->getExtent() == Saga2::Rect16(214, 160, 18, 17),
-                        "missing New layout checkbox");
-            click(dialog, 231, 176); // Include the bottom-right hit/redraw edge.
-            modalPhase = 1;
-        } else if (modalPhase == 1 && ConfMan.getBool("alternate_sidebar") != sidebarBefore) {
-            const auto name =
-                String::format("sidebar-options-%s-%s-%s.ppm",
-                               activeDisplayMode == DisplayMode::Widescreen ? "wide" : "classic",
-                               pregameMenu ? "pregame" : "game", sidebarBefore ? "off" : "on");
-            g_platform->capture(output / name.c_str());
-            if (pregameMenu)
-                static_cast<Saga2::requestInfo*>(dialog->_userData)->running = false;
-            else
-                key(SDLK_ESCAPE);
-            modalPhase = 2;
-        }
+        sidebarModalTick(dialog);
         return;
     }
     if (modalPhase == 0) {
-        options = dialog;
-        requireWide(r.height == 263 && r.y == 72, "Options geometry changed");
-        auto wide = dialog->hitTest(Saga2::Point16(223, 145));
-        auto night = dialog->hitTest(Saga2::Point16(23, 214));
-        auto aggression = dialog->hitTest(Saga2::Point16(23, 145));
-        requireWide(wide && night && aggression, "missing Options checkbox");
-        const auto extent = wide->getExtent();
-        requireWide(extent.x == 214 && extent.y == aggression->getExtent().y &&
-                        extent.width == 18 && extent.height == 17,
-                    "Widescreen checkbox is not aligned");
-        requireWide(night->getExtent() == Saga2::Rect16(14, 206, 18, 17),
-                    "Night checkbox is not at the bottom of the first column");
-        requireWide(Saga2::TextWidth(&Saga2::Helv11Font, "Widescreen (16:9)", -1, 0) <= 95,
-                    "Widescreen label does not fit its column");
-        optionsLayouts |=
-            1 << ((activeDisplayMode == DisplayMode::Widescreen ? 2 : 0) + (pregameMenu ? 1 : 0));
-        requested = !ConfMan.getBool("widescreen");
-        checkboxPixels = {};
-        checkboxPixels[!requested] = region(r.x + 214, r.y + 137, 18, 17);
-        labelPixels = region(r.x + 235, r.y + 137, 95, 17);
-        checkboxClicks = 1;
-        g_platform->capture(output / "wide-options.ppm");
-        click(dialog, 223, 145);
-        modalPhase = 1;
+        beginOptionsModal(dialog);
     } else if (modalPhase == 1) {
-        const bool selected = checkboxClicks % 2 ? requested : !requested;
-        if (ConfMan.getBool("widescreen") != selected)
-            return;
-        requireWide((activeDisplayMode == DisplayMode::Widescreen) == selected &&
-                        g_platform->getWidth() == (selected ? 854 : 640) &&
-                        r.x == (g_platform->getWidth() - r.width) / 2,
-                    "mode or centered Options did not update immediately");
-        const auto pixels = region(r.x + 214, r.y + 137, 18, 17);
-        if (checkboxPixels[selected].empty())
-            checkboxPixels[selected] = pixels;
-        else
-            requireWide(checkboxPixels[selected] == pixels,
-                        "checkbox retained pixels from the other state");
-        requireWide(labelPixels == region(r.x + 235, r.y + 137, 95, 17),
-                    "checkbox redraw changed its label");
-        const std::string capture =
-            std::string("options-") +
-            (activeDisplayMode == DisplayMode::Widescreen ? "wide-" : "classic-") +
-            (pregameMenu ? "pregame-" : "game-") + (selected ? "checked" : "unchecked");
-        const int captureBit = 1 << ((activeDisplayMode == DisplayMode::Widescreen ? 4 : 0) +
-                                     (pregameMenu ? 2 : 0) + (selected ? 1 : 0));
-        if (!(optionsCaptures & captureBit)) {
-            g_platform->capture(output / (capture + ".ppm"));
-            optionsCaptures |= captureBit;
-        }
-        if (checkboxClicks < 5) {
-            // Exercise right, bottom and bottom-right pixels as real SDL clicks.
-            const Point points[] = {{231, 145}, {223, 153}, {231, 153}, {223, 145}};
-            const auto point = points[checkboxClicks - 1];
-            ++checkboxClicks;
-            click(dialog, point.x, point.y);
-            return;
-        }
-        if (action == Toggle && pregameMenu)
-            static_cast<Saga2::requestInfo*>(options->_userData)->running = false;
-        else
-            key(action == Save      ? SDLK_S
-                : action == Load    ? SDLK_L
-                : action == NewGame ? SDLK_N
-                                    : SDLK_ESCAPE);
-        modalPhase = 2;
+        checkOptionsCheckbox(dialog);
     } else if (modalPhase == 2 && dialog != options) {
         requireWide(Saga2::textBox != nullptr, "expected save/load list");
         if (action == Save) {

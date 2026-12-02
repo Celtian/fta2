@@ -11,6 +11,18 @@ The product is GPL-3.0-or-later. Original game data is neither relicensed nor in
 
 ## Changes to imported code
 
+The 2026-12-02 minimum-7.0 pass adds `src/saga2/terrain_volume.{h,cpp}`, derived
+from the direct terrain query in upstream `terrain.cpp` and the cached query now
+in `path_terrain.cpp`. Both derived files retain the imported GPL notice. Their
+shared classification preserves each caller's integer width, raised-surface
+tolerance and active-tile behavior. Other changes factor target ordering,
+nearby-cell expansion, tile iteration, roof lookup, motion archive payloads,
+combat/morale handling, inventory input, dialogue setup and pixel operations.
+MIDI timer/recycling helpers, XMIDI parsing, Miles register updates and Nuked
+rhythm/register dispatch preserve event and sample ordering. No upstream revision,
+dependency pin, scoring rule or licence changes. Completed checks are recorded in
+`research/code-health-7-validation.json`.
+
 The 2026-12-02 minimum-6.5 pass separates object-native script bridges, opcode
 execution, weapon prototypes, specific spell effects, HUD callbacks, keyboard
 routing and placards into derived implementation units. Shared script interfaces

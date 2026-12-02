@@ -46,6 +46,34 @@ extern bool interruptableMotionsPaused;
 extern uint16 uMaxMasks[4], uMinMasks[4], vMaxMasks[4], vMinMasks[4];
 extern SpellStuff *spellBook;
 
+bool MotionTask::requestNextWayPoint() {
+	if (_flags & kMfWandering) {
+		_immediateLocation = Nowhere;
+		if (_pathFindTask == nullptr)
+			RequestWanderPath(this, getPathFindIQ(_object));
+	} else if (_flags & kMfAgitated) {
+		_immediateLocation = Nowhere;
+	} else {
+		//  If we've gone off the end of the path list,
+		//  and we're not at the target yet, request more waypoints then
+		//  use dumb pathfinding until the pathfinder finishes it's task.
+
+		if ((_finalTarget - _object->_data.location).quickHDistance() > 0 ||
+			ABS(_finalTarget.z - _object->_data.location.z) > kMaxStepHeight) {
+			//  If no pathfind in progress
+			if ((_flags & kMfPathFind) && !(_flags & kMfFinalPath) && _pathFindTask == nullptr)
+				RequestPath(this, getPathFindIQ(_object));
+
+			//  Set the immediate target to the final target,
+			_immediateLocation = _finalTarget;
+		}
+		//  else we're close enough to call it quits.
+		else
+			return false;
+	}
+	return true;
+}
+
 bool MotionTask::nextWayPoint() {
 	//  If the pathfinder hasn't managed to determine waypoints
 	//  yet, then return failure.
@@ -65,30 +93,7 @@ bool MotionTask::nextWayPoint() {
 		else
 			return false;
 	} else {
-		if (_flags & kMfWandering) {
-			_immediateLocation = Nowhere;
-			if (_pathFindTask == nullptr)
-				RequestWanderPath(this, getPathFindIQ(_object));
-		} else if (_flags & kMfAgitated) {
-			_immediateLocation = Nowhere;
-		} else {
-			//  If we've gone off the end of the path list,
-			//  and we're not at the target yet, request more waypoints then
-			//  use dumb pathfinding until the pathfinder finishes it's task.
-
-			if ((_finalTarget - _object->_data.location).quickHDistance() > 0 ||
-			    ABS(_finalTarget.z - _object->_data.location.z) > kMaxStepHeight) {
-				//  If no pathfind in progress
-				if ((_flags & kMfPathFind) && !(_flags & kMfFinalPath) && _pathFindTask == nullptr)
-					RequestPath(this, getPathFindIQ(_object));
-
-				//  Set the immediate target to the final target,
-				_immediateLocation = _finalTarget;
-			}
-			//  else we're close enough to call it quits.
-			else
-				return false;
-		}
+		return requestNextWayPoint();
 	}
 
 	return true;
@@ -173,25 +178,31 @@ bool MotionTask::prepareWalk(WalkState &state) {
 	return true;
 }
 
+static Direction stairFacing(const StandingTileInfo &surface) {
+	Direction stairsDir;
+	uint8 *cornerHeight;
+
+	cornerHeight = surface.surfaceTile->attrs.cornerHeight;
+
+	if (cornerHeight[0] == 0 && cornerHeight[1] == 0)
+		stairsDir = 1;
+	else if (cornerHeight[1] == 0 && cornerHeight[2] == 0)
+		stairsDir = 3;
+	else if (cornerHeight[2] == 0 && cornerHeight[3] == 0)
+		stairsDir = 5;
+	else
+		stairsDir = 7;
+
+	return stairsDir;
+}
+
 int16 MotionTask::walkAnimation(WalkState &state) {
 	Actor *a = (Actor *)_object;
 	int16 newAction;
 	if (state.sti.surfaceTile != nullptr &&
 		(state.sti.surfaceTile->combinedTerrainMask() & kTerrainStair) &&
 		a->isActionAvailable(kActionSpecial7)) {
-		Direction stairsDir;
-		uint8 *cornerHeight;
-
-		cornerHeight = state.sti.surfaceTile->attrs.cornerHeight;
-
-		if (cornerHeight[0] == 0 && cornerHeight[1] == 0)
-			stairsDir = 1;
-		else if (cornerHeight[1] == 0 && cornerHeight[2] == 0)
-			stairsDir = 3;
-		else if (cornerHeight[2] == 0 && cornerHeight[3] == 0)
-			stairsDir = 5;
-		else
-			stairsDir = 7;
+		const Direction stairsDir = stairFacing(state.sti);
 
 		if (a->_currentFacing == stairsDir) {
 			//  walk up stairs
@@ -250,26 +261,8 @@ void MotionTask::advanceWalkAnimation(WalkState &state, int16 newAction) {
 	}
 }
 
-void MotionTask::finishWalkStep(WalkState &state) {
+void MotionTask::finishBlockedWalk(WalkState &state) {
 	Actor *a = (Actor *)_object;
-	if (state.movementDirection != a->_currentFacing) {
-		//  Determine the direction the character must spin
-		//  to be at the correct movement angle.
-		state.directionAngle = (((state.movementDirection - a->_currentFacing) + 4) & 7) - 4;
-
-		//  If the direction is at a right angle or behind
-		//  the character, then they cannot move.
-
-		if (state.directionAngle < 0) {
-			a->_currentFacing = spinRight(a->_currentFacing);
-		} else {
-			a->_currentFacing = spinLeft(a->_currentFacing);
-		}
-	}
-
-	if (state.moveTaskDone) {
-		remove(kMotionCompleted);
-	} else if (state.moveBlocked) {
 		a->setAction(kActionStand, 0);
 		if (_flags & kMfAgitatable) {
 			if (freeFall(_object->_data.location, state.sti))
@@ -292,6 +285,70 @@ void MotionTask::finishWalkStep(WalkState &state) {
 			}
 		} else
 			remove(kMotionWalkBlocked);
+}
+
+void MotionTask::advanceWalkPosition(WalkState &state) {
+	Actor *a = (Actor *)_object;
+	if (a == getCenterActor() && checkLadder(a, state.newPos))
+		return;
+
+	int16 tHeight;
+
+	_flags &= ~kMfBlocked;
+
+	tHeight = tileSlopeHeight(state.newPos, _object, &state.sti);
+
+	//  This is a kludge to keep the character from
+	//  "jumping" as he climbs up a small step.
+
+	if (tHeight >=
+			_object->_data.location.z -
+				kMaxSmoothStep * ((state.sti.surfaceTile != nullptr &&
+								   (state.sti.surfaceTile->combinedTerrainMask() & kTerrainStair))
+									  ? 4
+									  : 1) &&
+		tHeight < state.newPos.z)
+		state.newPos.z = tHeight;
+
+	if (freeFall(state.newPos, state.sti) == false) {
+		int16 newAction;
+
+		newAction = walkAnimation(state);
+
+		_object->move(state.newPos);
+
+		//  Determine if the new action is running
+		//  or walking.
+
+		advanceWalkAnimation(state, newAction);
+
+		if (_runCount > 0)
+			_runCount--;
+		setObjectSurface(_object, state.sti);
+	}
+}
+
+void MotionTask::finishWalkStep(WalkState &state) {
+	Actor *a = (Actor *)_object;
+	if (state.movementDirection != a->_currentFacing) {
+		//  Determine the direction the character must spin
+		//  to be at the correct movement angle.
+		state.directionAngle = (((state.movementDirection - a->_currentFacing) + 4) & 7) - 4;
+
+		//  If the direction is at a right angle or behind
+		//  the character, then they cannot move.
+
+		if (state.directionAngle < 0) {
+			a->_currentFacing = spinRight(a->_currentFacing);
+		} else {
+			a->_currentFacing = spinLeft(a->_currentFacing);
+		}
+	}
+
+	if (state.moveTaskDone) {
+		remove(kMotionCompleted);
+	} else if (state.moveBlocked) {
+		finishBlockedWalk(state);
 	} else if (state.moveTaskWaiting || state.movementDirection != a->_currentFacing) {
 		//  When he starts running again, then have him walk only.
 		_runCount = MAX<int16>(_runCount, 8);
@@ -299,43 +356,7 @@ void MotionTask::finishWalkStep(WalkState &state) {
 		a->setAction(kActionStand, 0);
 		freeFall(_object->_data.location, state.sti);
 	} else {
-		if (a == getCenterActor() && checkLadder(a, state.newPos))
-			return;
-
-		int16 tHeight;
-
-		_flags &= ~kMfBlocked;
-
-		tHeight = tileSlopeHeight(state.newPos, _object, &state.sti);
-
-		//  This is a kludge to keep the character from
-		//  "jumping" as he climbs up a small step.
-
-		if (tHeight >= _object->_data.location.z -
-		                   kMaxSmoothStep *
-		                       ((state.sti.surfaceTile != nullptr &&
-		                         (state.sti.surfaceTile->combinedTerrainMask() & kTerrainStair))
-		                            ? 4
-		                            : 1) &&
-		    tHeight < state.newPos.z)
-			state.newPos.z = tHeight;
-
-		if (freeFall(state.newPos, state.sti) == false) {
-			int16 newAction;
-
-			newAction = walkAnimation(state);
-
-			_object->move(state.newPos);
-
-			//  Determine if the new action is running
-			//  or walking.
-
-			advanceWalkAnimation(state, newAction);
-
-			if (_runCount > 0)
-				_runCount--;
-			setObjectSurface(_object, state.sti);
-		}
+		advanceWalkPosition(state);
 	}
 }
 

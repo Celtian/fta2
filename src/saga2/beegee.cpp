@@ -199,8 +199,12 @@ void enableBGLoop() {
 
 void setAreaSound(const TilePoint &) {
 	g_vm->_grandMasterFTA->_pct = (g_vm->_grandMasterFTA->_pct + 1) % 8;
-	if (g_vm->_grandMasterFTA->_pct == 0) {
-		if (!g_vm->_grandMasterFTA->_playingExternalLoop) {
+	if (g_vm->_grandMasterFTA->_pct != 0)
+		return;
+	if (g_vm->_grandMasterFTA->_playingExternalLoop) {
+		audioEnvironmentUseSet(g_vm->_grandMasterFTA->_playingExternalLoop, 0, Point16(0, 0));
+		return;
+	}
 			TilePoint baseCoords = centerActorCoords() >> kTileUVShift;
 			TilePoint       mtPos;
 			metaTileNoise   loopID = 0;
@@ -233,18 +237,19 @@ void setAreaSound(const TilePoint &) {
 					mt = mIter.next(&mtPos);
 				}
 				for (i = 0; i < AUXTHEMES; i++) {
-					if (g_vm->_grandMasterFTA->_aats[i].active) {
-						Location loc = getCenterActor()->notGetWorldLocation();
-						if (g_vm->_grandMasterFTA->_aats[i].l._context == Nothing || loc._context == g_vm->_grandMasterFTA->_aats[i].l._context) {
-							TilePoint tp = (g_vm->_grandMasterFTA->_aats[i].l >> kTileUVShift) - baseCoords;
-							if (tp.magnitude() < dist.magnitude()) {
-								dist = tp;
-								loopID = USEAUXTHEME;
-								ss = g_vm->_grandMasterFTA->_aats[i].loopID;
-								themePos.x = tp.u;
-								themePos.y = tp.v;
-							}
-						}
+					if (!g_vm->_grandMasterFTA->_aats[i].active)
+						continue;
+					Location loc = getCenterActor()->notGetWorldLocation();
+					if (!(g_vm->_grandMasterFTA->_aats[i].l._context == Nothing ||
+						  loc._context == g_vm->_grandMasterFTA->_aats[i].l._context))
+						continue;
+					TilePoint tp = (g_vm->_grandMasterFTA->_aats[i].l >> kTileUVShift) - baseCoords;
+					if (tp.magnitude() < dist.magnitude()) {
+						dist = tp;
+						loopID = USEAUXTHEME;
+						ss = g_vm->_grandMasterFTA->_aats[i].loopID;
+						themePos.x = tp.u;
+						themePos.y = tp.v;
 					}
 				}
 			}
@@ -252,10 +257,6 @@ void setAreaSound(const TilePoint &) {
 				loopID = 0;
 			}
 			audioEnvironmentUseSet(loopID, ss, themePos << kPlatShift);
-		} else if (g_vm->_grandMasterFTA->_playingExternalLoop) {
-			audioEnvironmentUseSet(g_vm->_grandMasterFTA->_playingExternalLoop, 0, Point16(0, 0)); //themePos << kPlatShift);
-		}
-	}
 }
 
 //-----------------------------------------------------------------------

@@ -565,6 +565,19 @@ static void blitMatteRow(uint8 *src_ptr, uint8 *dst_ptr, int width) {
 	}
 }
 
+template <bool Complement>
+static void blitColorRow(uint8 *src_ptr, uint8 *dst_ptr, int width, gPen pen) {
+	for (int w = width; w > 0; w--) {
+		if (*src_ptr++) {
+			if constexpr (Complement)
+				*dst_ptr++ ^= pen;
+			else
+				*dst_ptr++ = pen;
+		} else
+			dst_ptr++;
+	}
+}
+
 void gPort::bltPixels(const gPixelMap &src, int src_x, int src_y, int dst_x, int dst_y, int width,
 					  int height) {
 	Rect16 r = Rect16(dst_x, dst_y, width, height), sect;
@@ -592,12 +605,7 @@ void gPort::bltPixels(const gPixelMap &src, int src_x, int src_y, int dst_x, int
 			 h > 0; h--, src_line += src._size.x, dst_line += _rowMod) {
 			uint8 *src_ptr = src_line, *dst_ptr = dst_line;
 
-			for (int w = sect.width; w > 0; w--) {
-				if (*src_ptr++)
-					*dst_ptr++ = _fgPen;
-				else
-					dst_ptr++;
-			}
+			blitColorRow<false>(src_ptr, dst_ptr, sect.width, _fgPen);
 		}
 	} else if (_drawMode == kDrawModeReplace) { // Replacement drawing mode
 		for (int h = sect.height; h > 0; h--, src_line += src._size.x, dst_line += _rowMod) {
@@ -609,12 +617,7 @@ void gPort::bltPixels(const gPixelMap &src, int src_x, int src_y, int dst_x, int
 			 h > 0; h--, src_line += src._size.x, dst_line += _rowMod) {
 			uint8 *src_ptr = src_line, *dst_ptr = dst_line;
 
-			for (int w = sect.width; w > 0; w--) {
-				if (*src_ptr++)
-					*dst_ptr++ ^= _fgPen;
-				else
-					dst_ptr++;
-			}
+			blitColorRow<true>(src_ptr, dst_ptr, sect.width, _fgPen);
 		}
 	}
 }

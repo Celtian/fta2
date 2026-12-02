@@ -380,6 +380,7 @@ public:
 	void collectObstacleVolumes();
 	void seedStartingCells(const TilePoint &startingCoords, uint8 pCross);
 	virtual void initialize();
+	TilePoint *collectResultVertices(TilePoint *begin, TilePoint *res);
 	int16 buildResultPath();
 	virtual void finish();           // completion method
 	virtual void abortReq();                // abnormal termination method
@@ -807,6 +808,43 @@ void PathRequest::initialize() {
 	seedStartingCells(startingCoords, pCross);
 }
 
+TilePoint *PathRequest::collectResultVertices(TilePoint *begin, TilePoint *res) {
+	Direction prevDir = kDirInvalid;
+	int16 prevHeight = 0;
+	TilePoint coords;
+	PathCell *cell;
+	for (;;) {
+		int16 reverseDir;
+
+		cell = cellArray->getCell(_bestPlatform, _bestLoc.u, _bestLoc.v);
+		assert(cell != nullptr);
+
+		if (cell->direction == kDirInvalid)
+			break;
+
+		if (cell->direction != prevDir || ABS(cell->height - prevHeight) > kMaxStepHeight) {
+			if (res <= begin)
+				break;
+
+			coords.u = (_bestLoc.u << kTileUVShift) + _baseCoords.u + kTileUVSize / 2;
+			coords.v = (_bestLoc.v << kTileUVShift) + _baseCoords.v + kTileUVSize / 2;
+			coords.z = cell->height;
+			*--res = coords;
+
+			prevDir = cell->direction;
+			prevHeight = cell->height;
+		}
+
+		reverseDir = (cell->direction + 4) & 0x07;
+		_bestLoc += tDirTable2[reverseDir];
+		assert(_bestLoc.u >= 0 && _bestLoc.u < searchDiameter);
+		assert(_bestLoc.v >= 0 && _bestLoc.v < searchDiameter);
+		_bestPlatform -= cell->platformDelta;
+		assert(_bestPlatform < kMaxPlatforms);
+	}
+	return res;
+}
+
 int16 PathRequest::buildResultPath() {
 	Direction prevDir;
 	int16 prevHeight = 0, stepCount = 0;
@@ -826,35 +864,7 @@ int16 PathRequest::buildResultPath() {
 
 	prevDir = kDirInvalid;
 
-	for (;;) {
-		int16 reverseDir;
-
-		cell = cellArray->getCell(_bestPlatform, _bestLoc.u, _bestLoc.v);
-		assert(cell != nullptr);
-
-		if (cell->direction == kDirInvalid)
-			break;
-
-		if (cell->direction != prevDir || ABS(cell->height - prevHeight) > kMaxStepHeight) {
-			if (res <= tempResult)
-				break;
-
-			coords.u = (_bestLoc.u << kTileUVShift) + _baseCoords.u + kTileUVSize / 2;
-			coords.v = (_bestLoc.v << kTileUVShift) + _baseCoords.v + kTileUVSize / 2;
-			coords.z = cell->height;
-			*--res = coords;
-
-			prevDir = cell->direction;
-			prevHeight = cell->height;
-		}
-
-		reverseDir = (cell->direction + 4) & 0x07;
-		_bestLoc += tDirTable2[reverseDir];
-		assert(_bestLoc.u >= 0 && _bestLoc.u < searchDiameter);
-		assert(_bestLoc.v >= 0 && _bestLoc.v < searchDiameter);
-		_bestPlatform -= cell->platformDelta;
-		assert(_bestPlatform < kMaxPlatforms);
-	}
+	res = collectResultVertices(tempResult, res);
 
 	if (resultSteps) {
 		while (stepCount < kPathSize && res < &tempResult[ARRAYSIZE(tempResult)]) {
@@ -951,8 +961,7 @@ bool PathRequest::blockedByObject(const TileRegion &actorVolume, int u, int v) {
 	return false;
 }
 
-static bool stairDirection(const PathTileInfo &pti, int32 dir, uint8 &stairDir,
-						   int16 &stairHeight) {
+static bool stairShape(const PathTileInfo &pti, uint8 &stairDir, int16 &stairHeight) {
 	uint8 *cornerHeight = pti.surfaceTile->attrs.cornerHeight;
 
 	//  Determine the direction and upper altitude of the
@@ -973,17 +982,23 @@ static bool stairDirection(const PathTileInfo &pti, int32 dir, uint8 &stairDir,
 	} else
 		return false;
 
-	//  Do not go onto the stair at a right angle
-
-	if (stairDir == 1 || stairDir == 5) {
-		if (dir == 3 || dir == 7)
-			return false;
-	} else if (stairDir == 3 || stairDir == 7) {
-		if (dir == 1 || dir == 5)
-			return false;
-	}
-
 	return true;
+}
+
+static bool permitsStairDirection(uint8 stairDir, int32 dir) {
+	if (stairDir == 1 || stairDir == 5)
+		return dir != 3 && dir != 7;
+	if (stairDir == 3 || stairDir == 7)
+		return dir != 1 && dir != 5;
+	return true;
+}
+
+static bool stairDirection(const PathTileInfo &pti, int32 dir, uint8 &stairDir,
+						   int16 &stairHeight) {
+	if (!stairShape(pti, stairDir, stairHeight))
+		return false;
+
+	return permitsStairDirection(stairDir, dir);
 }
 
 bool PathRequest::sweepMaskCells(const PointMask &ptMask, const TileRegion &maskReg,

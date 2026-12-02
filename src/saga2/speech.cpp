@@ -411,6 +411,45 @@ void Speech::drawTextBitmap() {
 	}
 }
 
+void Speech::startVoice() {
+	if (_sampleCount) {
+		GameObject *go = GameObject::objectAddress(_objID);
+		Location loc = go->notGetWorldLocation();
+		_sampleID[_sampleCount] = 0;
+
+		// sayVoice(_sampleID);
+
+		/// EO SEARCH ///
+		if (sayVoiceAt(_sampleID, loc))
+			_speechFlags |= kSpHasVoice;
+		else
+			_speechFlags &= ~kSpHasVoice;
+
+	} else
+		_speechFlags &= ~kSpHasVoice;
+}
+
+void Speech::startTalkAnimation() {
+	if (!(_speechFlags & kSpNoAnimate) && isActor(_objID)) {
+		Actor *a = (Actor *)GameObject::objectAddress(_objID);
+
+		if (!a->isDead() && !a->isMoving())
+			MotionTask::talk(*a);
+	}
+}
+
+void Speech::checkLocalizedBounds() {
+	if (_textLanguage != Native::Language::English) {
+		const int availableWidth = maxWidth + Native::displayLayout().sidebarOffset;
+		const int availableHeight = Native::displayLayout().mapHeight - 50 - kTileRectY - 8;
+		if (_bounds.width > availableWidth || _bounds.height > availableHeight)
+			Native::reportTextOverflow("dialogue block", _bounds.width, _bounds.height,
+									   availableWidth, availableHeight);
+		// Choice blocks keep this position; calculate it using the final localized height.
+		calcPosition(initialSpeechPosition);
+	}
+}
+
 bool Speech::setupActive() {
 
 	_speechFlags |= kSpActive;
@@ -438,20 +477,7 @@ bool Speech::setupActive() {
 	//  If speech position is off-screen, then skip
 	if (!calcPosition(initialSpeechPosition)) return false;
 
-	if (_sampleCount) {
-		GameObject *go = GameObject::objectAddress(_objID);
-		Location loc = go->notGetWorldLocation();
-		_sampleID[_sampleCount] = 0;
-
-		//sayVoice(_sampleID);
-
-/// EO SEARCH ///
-		if (sayVoiceAt(_sampleID, loc))
-			_speechFlags |= kSpHasVoice;
-		else
-			_speechFlags &= ~kSpHasVoice;
-
-	} else _speechFlags &= ~kSpHasVoice;
+	startVoice();
 
 	speechLineCount = buttonWrap(speechLineList,
 	                             speechButtonList,
@@ -466,15 +492,7 @@ bool Speech::setupActive() {
 	_bounds.height =
 	    (speechLineCount * (_textPort._font->height + lineLeading))
 	    + outlineWidth * 2;
-	if (_textLanguage != Native::Language::English) {
-		const int availableWidth = maxWidth + Native::displayLayout().sidebarOffset;
-		const int availableHeight = Native::displayLayout().mapHeight - 50 - kTileRectY - 8;
-		if (_bounds.width > availableWidth || _bounds.height > availableHeight)
-			Native::reportTextOverflow("dialogue block", _bounds.width, _bounds.height,
-			                          availableWidth, availableHeight);
-		// Choice blocks keep this position; calculate it using the final localized height.
-		calcPosition(initialSpeechPosition);
-	}
+	checkLocalizedBounds();
 
 	//  Blit to temp bitmap
 	_speechImage._size.x = _bounds.width;
@@ -495,13 +513,9 @@ bool Speech::setupActive() {
 		speechList.SetLock(_speechFlags & kSpLock);
 	}
 
-	if (!(_speechFlags & kSpNoAnimate) && isActor(_objID)) {
-		Actor   *a = (Actor *)GameObject::objectAddress(_objID);
+	startTalkAnimation();
 
-		if (!a->isDead() && !a->isMoving()) MotionTask::talk(*a);
-	}
-
-//	speechFinished.set( ticksPerSecond*2 );
+	//	speechFinished.set( ticksPerSecond*2 );
 	return (true);
 }
 

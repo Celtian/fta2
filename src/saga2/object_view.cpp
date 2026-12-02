@@ -106,24 +106,13 @@ void tangibleCursorText(GameObject &object, int16 count, const CursorText &text)
 		text.format(cursorChargeFormat(charges), object.objName(), charges);
 	}
 
-	if (object.proto()->flags & ResourceObjectPrototype::kObjPropMergeable) {
-		// make a buffer that contains the name of
-		// the object and it's count
-		// add only if a mergable item
-		if (object._data.massCount != 1) {
-			if (count != -1) {
-				if (count != 1) {
-					const auto counted =
-						Native::countedName(object.objectNameIndex(), object.originalName(), count);
-					text.copy(counted.c_str());
-				}
-			} else {
-				const auto counted = Native::countedName(
-					object.objectNameIndex(), object.originalName(), object._data.massCount);
-				text.copy(counted.c_str());
-			}
-		}
-	}
+	if (!(object.proto()->flags & ResourceObjectPrototype::kObjPropMergeable) ||
+		object._data.massCount == 1 || count == 1)
+		return;
+	const auto quantity = count == -1 ? object._data.massCount : count;
+	const auto counted =
+		Native::countedName(object.objectNameIndex(), object.originalName(), quantity);
+	text.copy(counted.c_str());
 }
 void intangibleCursorText(GameObject &object, const CursorText &text) {
 
@@ -256,14 +245,17 @@ void GameObject::updateWorldImage() {
 		activate();
 }
 
+static bool displaysContainer(ObjectID id, GameObject *object) {
+	return (isActor(id) && isPlayerActor((Actor *)object)) || (isObject(id) && object->isOpen());
+}
+
 void GameObject::updateImage(ObjectID oldParentID) {
 	GameObject *parent, *oldParent;
 
 	parent = objectAddress(_data.parentID);
 	oldParent = objectAddress(oldParentID);
 
-	if ((isActor(oldParentID) && isPlayerActor((Actor *)oldParent)) ||
-		(isObject(oldParentID) && oldParent->isOpen())) {
+	if (displaysContainer(oldParentID, oldParent)) {
 		g_vm->_cnm->setUpdate(oldParentID);
 	}
 
@@ -275,8 +267,7 @@ void GameObject::updateImage(ObjectID oldParentID) {
 	} else {
 		_data.objectFlags &= ~kObjectObscured;
 
-		if ((isActor(_data.parentID) && isPlayerActor((Actor *)parent)) ||
-		    (isObject(_data.parentID) && parent->isOpen())) {
+		if (displaysContainer(_data.parentID, parent)) {
 			g_vm->_cnm->setUpdate(_data.parentID);
 		}
 	}
@@ -328,6 +319,18 @@ static void openMindInventory(GameObject *container, int16 part, bool individual
 	}
 }
 
+static GameObject *mindContainerForPanel(gPanel &panel) {
+	const bool individual = panel._id == kUiIndiv;
+	const uint16 brother = translatePanID(panel._id);
+	if (!individual) {
+		if (getCenterActorPlayerID() != brother)
+			setCenterBrother(brother);
+		if (getCenterActorPlayerID() != brother)
+			return nullptr; // Dead brothers cannot be selected.
+	}
+	return individual ? indivCviewTop->_containerObject : g_vm->_playerList[brother]->getActor();
+}
+
 APPFUNC(cmdBrain) {
 	int16 part = clamp(0, ev.mouse.x * 3 / ev.panel->getExtent().width, 2);
 
@@ -338,15 +341,9 @@ APPFUNC(cmdBrain) {
 	if (ev.eventType == kEventNewValue) {
 		// WriteStatusF( 4, "Brain Attempt " );
 
-		const uint16 brother = translatePanID(ev.panel->_id);
-		if (!individual) {
-			if (getCenterActorPlayerID() != brother)
-				setCenterBrother(brother);
-			if (getCenterActorPlayerID() != brother)
-				return; // Dead brothers cannot be selected.
-		}
-		GameObject *container =
-			individual ? indivCviewTop->_containerObject : g_vm->_playerList[brother]->getActor();
+		GameObject *container = mindContainerForPanel(*ev.panel);
+		if (!container)
+			return;
 
 		openMindInventory(container, part, individual);
 	} else if (ev.eventType == kEventMouseMove) {

@@ -74,6 +74,8 @@ protected:
 
 	void parseNextEvent(EventInfo &info) override;
 	void finishLoop(EventInfo &info, const byte *&playPos);
+	bool readTrackCount(const byte *&pos, uint32 len);
+	void readBranchOffsets(const byte *&pos, uint32 *offsets);
 	void resolveBranches(int track, const uint32 *offsets, const byte *end);
 
 	void resetTracking() override {
@@ -157,25 +159,19 @@ bool MidiParser_XMIDI::jumpToIndex(uint8 index, bool stopNotes) {
 static const byte TEMPO_500K[] = { 0x07, 0xA1, 0x20 };
 
 void MidiParser_XMIDI::finishLoop(EventInfo &info, const byte *&playPos) {
-	if (_loopCount >= 0) {
-		if (info.basic.param2 < 64) {
-			// End the current loop.
-			_loopCount--;
-		} else {
-			// Repeat 0 means "loop forever".
-			if (_loop[_loopCount].repeat) {
-				if (--_loop[_loopCount].repeat == 0) {
-					_loopCount--;
-				} else {
-					playPos = _loop[_loopCount].pos;
-					info.loop = true;
-				}
-			} else {
-				playPos = _loop[_loopCount].pos;
-				info.loop = true;
-			}
-		}
+	if (_loopCount < 0)
+		return;
+	if (info.basic.param2 < 64) {
+		--_loopCount;
+		return;
 	}
+	// Repeat 0 means loop forever; finite loops stop after their last repeat.
+	if (_loop[_loopCount].repeat && --_loop[_loopCount].repeat == 0) {
+		--_loopCount;
+		return;
+	}
+	playPos = _loop[_loopCount].pos;
+	info.loop = true;
 }
 
 void MidiParser_XMIDI::parseNextEvent(EventInfo &info) {
@@ -348,39 +344,9 @@ void MidiParser_XMIDI::resolveBranches(int track, const uint32 *offsets, const b
 	}
 }
 
-bool MidiParser_XMIDI::loadMusic(const byte *data, uint32 size) {
-	uint32 i = 0;
-	const byte *start;
-	uint32 len;
-	uint32 chunkLen;
+bool MidiParser_XMIDI::readTrackCount(const byte *&pos, uint32 len) {
+	uint32 i, chunkLen;
 	char buf[32];
-
-	_loopCount = -1;
-
-	unloadMusic();
-	const byte *pos = data;
-
-	if (!memcmp(pos, "FORM", 4)) {
-		pos += 4;
-
-		// Read length of
-		len = read4high(pos);
-		start = pos;
-
-		// XDIRless XMIDI, we can handle them here.
-		if (!memcmp(pos, "XMID", 4)) {
-			warning("XMIDI doesn't have XDIR");
-			pos += 4;
-			_numTracks = 1;
-		} else if (memcmp(pos, "XDIR", 4)) {
-			// Not an XMIDI that we recognize
-			warning("Expected 'XDIR' but found '%c%c%c%c'", pos[0], pos[1], pos[2], pos[3]);
-			return false;
-		} else {
-			// Seems Valid
-			pos += 4;
-			_numTracks = 0;
-
 			for (i = 4; i < len; i++) {
 				// Read 4 bytes of type
 				memcpy(buf, pos, 4);
@@ -418,6 +384,67 @@ bool MidiParser_XMIDI::loadMusic(const byte *data, uint32 size) {
 				warning("Didn't find a valid track count");
 				return false;
 			}
+			return true;
+}
+
+void MidiParser_XMIDI::readBranchOffsets(const byte *&pos, uint32 *branchOffsets) {
+	uint32 len;
+	pos += 4;
+	len = read4high(pos);
+	uint16 numBranches = (len - 2) / 6;
+	uint16 numBranches2 = read2low(pos);
+	if (numBranches != numBranches2) {
+		warning("Number of sequence branch definitions %d does not match RBRN block length %d",
+				numBranches2, len);
+		numBranches = 0;
+	}
+	for (int j = 0; j < numBranches; ++j) {
+		uint16 index = read2low(pos);
+		if (index >= MAXIMUM_TRACK_BRANCHES) {
+			warning("Invalid sequence branch index value %x", index);
+			pos += 4;
+			continue;
+		}
+		// This is the offset from the start of the track
+		branchOffsets[index] = read4low(pos);
+	}
+}
+
+bool MidiParser_XMIDI::loadMusic(const byte *data, uint32 size) {
+	uint32 i = 0;
+	const byte *start;
+	uint32 len;
+	uint32 chunkLen;
+	char buf[32];
+
+	_loopCount = -1;
+
+	unloadMusic();
+	const byte *pos = data;
+
+	if (!memcmp(pos, "FORM", 4)) {
+		pos += 4;
+
+		// Read length of
+		len = read4high(pos);
+		start = pos;
+
+		// XDIRless XMIDI, we can handle them here.
+		if (!memcmp(pos, "XMID", 4)) {
+			warning("XMIDI doesn't have XDIR");
+			pos += 4;
+			_numTracks = 1;
+		} else if (memcmp(pos, "XDIR", 4)) {
+			// Not an XMIDI that we recognize
+			warning("Expected 'XDIR' but found '%c%c%c%c'", pos[0], pos[1], pos[2], pos[3]);
+			return false;
+		} else {
+			// Seems Valid
+			pos += 4;
+			_numTracks = 0;
+
+			if (!readTrackCount(pos, len))
+				return false;
 
 			// Ok now to start part 2
 			// Goto the right place
@@ -439,7 +466,6 @@ bool MidiParser_XMIDI::loadMusic(const byte *data, uint32 size) {
 				return false;
 			}
 			pos += 4;
-
 		}
 
 		// Ok it's an XMIDI.
@@ -488,24 +514,7 @@ bool MidiParser_XMIDI::loadMusic(const byte *data, uint32 size) {
 				++tracksRead;
 			} else if (!memcmp(pos, "RBRN", 4)) {
 				// optional branch point offsets
-				pos += 4;
-				len = read4high(pos);
-				uint16 numBranches = (len - 2) / 6;
-				uint16 numBranches2 = read2low(pos);
-				if (numBranches != numBranches2) {
-					warning("Number of sequence branch definitions %d does not match RBRN block length %d", numBranches2, len);
-					numBranches = 0;
-				}
-				for (int j = 0; j < numBranches; ++j) {
-					uint16 index = read2low(pos);
-					if (index >= MAXIMUM_TRACK_BRANCHES) {
-						warning("Invalid sequence branch index value %x", index);
-						pos += 4;
-						continue;
-					}
-					// This is the offset from the start of the track
-					branchOffsets[index] = read4low(pos);
-				}
+				readBranchOffsets(pos, branchOffsets);
 			} else {
 				warning("Hit invalid block '%c%c%c%c' while scanning for track locations", pos[0], pos[1], pos[2], pos[3]);
 				return false;

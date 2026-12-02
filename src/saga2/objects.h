@@ -30,6 +30,7 @@
 #include "saga2/property.h"
 
 namespace Saga2 {
+struct StandingTileInfo;
 
 /* ======================================================================= *
    GameObject: Describes an instance of an object
@@ -206,6 +207,7 @@ public:
 
 	//  object creation and deletion
 	static GameObject *newObject();      // get a newly created object
+	void removeDeletedEquipment();
 	void deleteObject();                 // delete this object and remove
 	void deleteObjectRecursive();        // delete this object and every
 	// object it contains
@@ -341,6 +343,8 @@ public:
 	    int16       num = 1);
 
 	//  Drop the specified object on the ground in a semi-random location
+	void dropInventoryAt(GameObject *obj, const TilePoint &where, const StandingTileInfo &surface,
+						 int16 count);
 	void dropInventoryObject(GameObject *obj, int16 count = 1);
 
 	//Get Specific Container From Object

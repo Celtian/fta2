@@ -281,6 +281,11 @@ private:
 	void updateVoicePitch(byte virtualFmVoice, bool keyOn, const InstrumentEntry *instrument);
 	void updatePhysicalFmVoice(byte virtualFmVoice, bool keyOn, uint16 registerUpdateFlags);
 
+	void updateVoicePanning(byte midiChannel, uint16 channelReg,
+							const InstrumentEntry *instrumentPtr);
+	void resetChannelControllers(byte midiChannel);
+	void updateVoiceModulation(byte midiChannel, const InstrumentEntry *instrumentPtr,
+							   uint16 op1Reg, uint16 op2Reg);
 	void controlChange(byte midiChannel, byte controllerNumber, byte controllerValue);
 	void programChange(byte midiChannel, byte patchId);
 
@@ -1000,6 +1005,46 @@ void MidiDriver_Miles_AdLib::updateVoicePitch(byte virtualFmVoice, bool keyOn,
 	}
 }
 
+void MidiDriver_Miles_AdLib::updateVoicePanning(byte midiChannel, uint16 channelReg,
+												const InstrumentEntry *instrumentPtr) {
+
+	// Feedback / Algorithm
+	byte regC0 = instrumentPtr->regC0;
+
+	if (_oplType == OPL::Config::kOpl3) {
+		// Panning for OPL3
+		byte panning = _midiChannels[midiChannel].currentPanning;
+
+		if (panning <= MILES_ADLIB_STEREO_PANNING_THRESHOLD_LEFT) {
+			regC0 |= 0x20; // left speaker only
+		} else if (panning >= MILES_ADLIB_STEREO_PANNING_THRESHOLD_RIGHT) {
+			regC0 |= 0x10; // right speaker only
+		} else {
+			regC0 |= 0x30; // center
+		}
+	}
+
+	setRegister(0xC0 + channelReg, regC0);
+}
+
+void MidiDriver_Miles_AdLib::updateVoiceModulation(byte midiChannel,
+												   const InstrumentEntry *instrumentPtr,
+												   uint16 op1Reg, uint16 op2Reg) {
+
+	// Amplitude Modulation / Vibrato / Envelope Generator Type / Keyboard Scaling Rate / Modulator
+	// Frequency Multiple
+	byte reg20op1 = instrumentPtr->reg20op1;
+	byte reg20op2 = instrumentPtr->reg20op2;
+
+	if (_midiChannels[midiChannel].currentModulation >= 64) {
+		// set bit 6 (Vibrato)
+		reg20op1 |= 0x40;
+		reg20op2 |= 0x40;
+	}
+	setRegister(0x20 + op1Reg, reg20op1);
+	setRegister(0x20 + op2Reg, reg20op2);
+}
+
 void MidiDriver_Miles_AdLib::updatePhysicalFmVoice(byte virtualFmVoice, bool keyOn, uint16 registerUpdateFlags) {
 	byte midiChannel = _virtualFmVoices[virtualFmVoice].actualMidiChannel;
 
@@ -1019,19 +1064,8 @@ void MidiDriver_Miles_AdLib::updatePhysicalFmVoice(byte virtualFmVoice, bool key
 	if (registerUpdateFlags & kMilesAdLibUpdateFlags_Reg_40)
 		volume = voiceVolume(virtualFmVoice);
 
-	if (registerUpdateFlags & kMilesAdLibUpdateFlags_Reg_20) {
-		// Amplitude Modulation / Vibrato / Envelope Generator Type / Keyboard Scaling Rate / Modulator Frequency Multiple
-		byte reg20op1 = instrumentPtr->reg20op1;
-		byte reg20op2 = instrumentPtr->reg20op2;
-
-		if (_midiChannels[midiChannel].currentModulation >= 64) {
-			// set bit 6 (Vibrato)
-			reg20op1 |= 0x40;
-			reg20op2 |= 0x40;
-		}
-		setRegister(0x20 + op1Reg, reg20op1);
-		setRegister(0x20 + op2Reg, reg20op2);
-	}
+	if (registerUpdateFlags & kMilesAdLibUpdateFlags_Reg_20)
+		updateVoiceModulation(midiChannel, instrumentPtr, op1Reg, op2Reg);
 
 	if (registerUpdateFlags & kMilesAdLibUpdateFlags_Reg_40)
 		updateVoiceLevel(virtualFmVoice, instrumentPtr, volume);
@@ -1059,25 +1093,8 @@ void MidiDriver_Miles_AdLib::updatePhysicalFmVoice(byte virtualFmVoice, bool key
 		setRegister(0xE0 + op2Reg, regE0op2);
 	}
 
-	if (registerUpdateFlags & kMilesAdLibUpdateFlags_Reg_C0) {
-		// Feedback / Algorithm
-		byte regC0 = instrumentPtr->regC0;
-
-		if (_oplType == OPL::Config::kOpl3) {
-			// Panning for OPL3
-			byte panning = _midiChannels[midiChannel].currentPanning;
-
-			if (panning <= MILES_ADLIB_STEREO_PANNING_THRESHOLD_LEFT) {
-				regC0 |= 0x20; // left speaker only
-			} else if (panning >= MILES_ADLIB_STEREO_PANNING_THRESHOLD_RIGHT) {
-				regC0 |= 0x10; // right speaker only
-			} else {
-				regC0 |= 0x30; // center
-			}
-		}
-
-		setRegister(0xC0 + channelReg, regC0);
-	}
+	if (registerUpdateFlags & kMilesAdLibUpdateFlags_Reg_C0)
+		updateVoicePanning(midiChannel, channelReg, instrumentPtr);
 
 	if (registerUpdateFlags & kMilesAdLibUpdateFlags_Reg_A0)
 		updateVoicePitch(virtualFmVoice, keyOn, instrumentPtr);
@@ -1104,6 +1121,14 @@ void MidiDriver_Miles_AdLib::updateChannelVoices(byte midiChannel, uint16 regist
 				updatePhysicalFmVoice(virtualFmVoice, true, registerUpdateFlags);
 		}
 	}
+}
+
+void MidiDriver_Miles_AdLib::resetChannelControllers(byte midiChannel) {
+	_midiChannels[midiChannel].currentSustain = 0;
+	releaseSustain(midiChannel);
+	_midiChannels[midiChannel].currentModulation = 0;
+	_midiChannels[midiChannel].currentVolumeExpression = 127;
+	_midiChannels[midiChannel].currentPitchBender = MIDI_PITCH_BEND_DEFAULT;
 }
 
 void MidiDriver_Miles_AdLib::controlChange(byte midiChannel, byte controllerNumber, byte controllerValue) {
@@ -1166,11 +1191,7 @@ void MidiDriver_Miles_AdLib::controlChange(byte midiChannel, byte controllerNumb
 		break;
 
 	case MIDI_CONTROLLER_RESET_ALL_CONTROLLERS:
-		_midiChannels[midiChannel].currentSustain = 0;
-		releaseSustain(midiChannel);
-		_midiChannels[midiChannel].currentModulation = 0;
-		_midiChannels[midiChannel].currentVolumeExpression = 127;
-		_midiChannels[midiChannel].currentPitchBender = MIDI_PITCH_BEND_DEFAULT;
+		resetChannelControllers(midiChannel);
 		registerUpdateFlags = kMilesAdLibUpdateFlags_Reg_20 | kMilesAdLibUpdateFlags_Reg_40 | kMilesAdLibUpdateFlags_Reg_A0;
 		break;
 

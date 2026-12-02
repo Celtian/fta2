@@ -403,6 +403,7 @@ class ObjectTarget : public Target {
 	//  These are recursive functions used to fill a target array
 	//  by inspecting an object and all of the objects contained in
 	//  that object
+	bool matchObjectOrChild(GameObject *&object) const;
 	void searchObject(
 	    GameObject *obj,
 	    int16 dist,

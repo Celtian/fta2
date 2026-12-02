@@ -69,17 +69,21 @@ class LocalizedNamePlate : public GfxCompImage {
 		int destination, layer;
 		byte color;
 	};
+	static bool letterInk(const std::vector<byte> &source, const Letter &letter, int x, int y) {
+		bool ink = source[y * 65 + letter.x + x] == 10;
+		// P supplies F's stem and crossbars; remove its bowl sides.
+		if (letter.isF && (y == 5 || y == 6) && x >= 2)
+			ink = false;
+		if (letter.acute && ((y == 2 && x >= 4) || (y == 3 && x >= 3 && x <= 4)))
+			ink = true;
+		return ink;
+	}
 	static void paintLetter(std::vector<byte> &pixels, const std::vector<byte> &source,
 							const Letter &letter, LetterPosition position) {
 		const auto [destination, layer, color] = position;
 		for (int y = 2; y < 13; ++y) {
 			for (int x = 0; x < letter.width; ++x) {
-				bool ink = source[y * 65 + letter.x + x] == 10;
-				// P supplies F's stem and crossbars; remove its bowl sides.
-				if (letter.isF && (y == 5 || y == 6) && x >= 2)
-					ink = false;
-				if (letter.acute && ((y == 2 && x >= 4) || (y == 3 && x >= 3 && x <= 4)))
-					ink = true;
+				const bool ink = letterInk(source, letter, x, y);
 				const int dx = destination + x - layer, dy = y + layer;
 				if (ink && dx >= 2 && dx < 64 && dy < 15)
 					pixels[dy * 65 + dx] = color;
@@ -287,6 +291,32 @@ void CPortrait::ORset(uint16 brotherID, PortraitType type) { // brotherID = post
 	setPortrait(brotherID);
 }
 
+static void appendActorState(char *buf, int8 size, const char *state) {
+	if (buf[0] != '\0')
+		Native::strlcat(buf, ", ", size);
+	Native::strlcat(buf, state, size);
+}
+
+static void describeActorMood(char *buf, int8 size, PlayerActor *pa) {
+	Actor *a = pa->getActor();
+	const char *asleepStr = ASLEEP_STATE;
+	const char *paralysedStr = PARALY_STATE;
+	const char *blindStr = BLIND_STATE;
+	const char *afraidStr = AFRAID_STATE;
+	const char *angryStr = ANGRY_STATE;
+	if (a->_enchantmentFlags & (1 << kActorAsleep)) {
+		Native::strlcat(buf, asleepStr, size);
+	} else if (a->_enchantmentFlags & (1 << kActorParalyzed)) {
+		Native::strlcat(buf, paralysedStr, size);
+	} else if (a->_enchantmentFlags & (1 << kActorBlind)) {
+		Native::strlcat(buf, blindStr, size);
+	} else if (a->_enchantmentFlags & (1 << kActorFear)) {
+		Native::strlcat(buf, afraidStr, size);
+	} else if (pa->isAggressive()) {
+		Native::strlcat(buf, angryStr, size);
+	}
+}
+
 void CPortrait::getStateString(char buf[], int8 size, uint16 brotherID) {
 	const char *asleepStr         = ASLEEP_STATE;
 	const char *paralysedStr      = PARALY_STATE;
@@ -313,40 +343,18 @@ void CPortrait::getStateString(char buf[], int8 size, uint16 brotherID) {
 
 	buf[0] = '\0';
 
-	if (a->_enchantmentFlags & (1 << kActorAsleep)) {
-		Native::strlcat(buf, asleepStr, size);
-	} else if (a->_enchantmentFlags & (1 << kActorParalyzed)) {
-		Native::strlcat(buf, paralysedStr, size);
-	} else if (a->_enchantmentFlags & (1 << kActorBlind)) {
-		Native::strlcat(buf, blindStr, size);
-	} else if (a->_enchantmentFlags & (1 << kActorFear)) {
-		Native::strlcat(buf, afraidStr, size);
-	} else if (pa->isAggressive()) {
-		Native::strlcat(buf, angryStr, size);
-	}
+	describeActorMood(buf, size, pa);
 
 	if (stats.vitality >= a->_effectiveStats.vitality * 3) {
-		if (buf[0] != '\0')	// strlen(buf) > 0
-			Native::strlcat(buf, commaStr, size);
-
-		Native::strlcat(buf, badlyWoundedStr, size);
+		appendActorState(buf, size, badlyWoundedStr);
 	} else if (stats.vitality * 2 > a->_effectiveStats.vitality * 3) {
-		if (buf[0] != '\0')	// strlen(buf) > 0
-			Native::strlcat(buf, commaStr, size);
-
-		Native::strlcat(buf, hurtStr, size);
+		appendActorState(buf, size, hurtStr);
 	}
 
 	if (a->_enchantmentFlags & (1 << kActorPoisoned)) {
-		if (buf[0] != '\0')	// strlen(buf) > 0
-			Native::strlcat(buf, commaStr, size);
-
-		Native::strlcat(buf, poisonedStr, size);
+		appendActorState(buf, size, poisonedStr);
 	} else if (a->_enchantmentFlags & (1 << kActorDiseased)) {
-		if (buf[0] != '\0')	// strlen(buf) > 0
-			Native::strlcat(buf, commaStr, size);
-
-		Native::strlcat(buf, diseasedStr, size);
+		appendActorState(buf, size, diseasedStr);
 	}
 
 	if (buf[0] == '\0')	// strlen(buf) == 0

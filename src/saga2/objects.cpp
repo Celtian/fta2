@@ -1071,6 +1071,21 @@ GameObject *GameObject::newObject() {   // get a newly created object
 //  Deletes an object by adding it to either the actor limbo list
 //  or the object limbo list.
 
+void GameObject::removeDeletedEquipment() {
+	ObjectID id = thisID();
+	Actor *a = (Actor *)objectAddress(_data.parentID);
+	int i;
+
+	if (a->_leftHandObject == id)
+		a->_leftHandObject = Nothing;
+	if (a->_rightHandObject == id)
+		a->_rightHandObject = Nothing;
+
+	for (i = 0; i < ARRAYSIZE(a->_armorObjects); i++)
+		if (a->_armorObjects[i] == id)
+			a->wear(Nothing, i);
+}
+
 void GameObject::deleteObject() {
 	ObjectID        dObj = thisID();
 	scriptCallFrame scf;
@@ -1098,16 +1113,7 @@ void GameObject::deleteObject() {
 		delete cn;
 
 	if (isActor(_data.parentID)) {
-		ObjectID    id = thisID();
-		Actor       *a = (Actor *)objectAddress(_data.parentID);
-		int         i;
-
-		if (a->_leftHandObject == id) a->_leftHandObject = Nothing;
-		if (a->_rightHandObject == id) a->_rightHandObject = Nothing;
-
-		for (i = 0; i < ARRAYSIZE(a->_armorObjects); i++)
-			if (a->_armorObjects[i] == id)
-				a->wear(Nothing, i);
+		removeDeletedEquipment();
 	}
 
 	unstack();

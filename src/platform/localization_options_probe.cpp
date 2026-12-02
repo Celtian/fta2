@@ -85,44 +85,57 @@ void requireSingleSelectedLanguage(Saga2::gWindow* window) {
     require(selectedCount == 1, "language group does not have exactly one selected radio");
 }
 
-void menuCase(const Path& output, bool pregame, bool cancel, Language target, int number) {
-    using namespace Saga2;
-    const auto before = language();
+static void checkRadioSelectionCount(Saga2::gWindow* window) {
+    unsigned count = 0;
+    for (auto shortcut : {SDLK_E, SDLK_C, SDLK_S, SDLK_F})
+        count += window->keyTest(std::toupper(shortcut))->isSelected();
+    require(count == 1, "radio selection changed the number of selected languages");
+}
+
+static void requireOtherPreferences(const std::array<int, 3>& volumes,
+                                    const std::array<bool, 3>& settings) {
+    require(ConfMan.getInt("sfx_volume") == volumes[0] &&
+                ConfMan.getInt("speech_volume") == volumes[1] &&
+                ConfMan.getInt("music_volume") == volumes[2] &&
+                ConfMan.getBool("widescreen") == settings[0] &&
+                ConfMan.getBool("alternate_sidebar") == settings[1] &&
+                ConfMan.getBool("show_game_time") == settings[2],
+            "Apply changed other preferences");
+}
+
+struct LanguageMenuCase {
+    bool pregame, cancel;
+    Language target;
+    int number;
+};
+class LanguageMenuProbe {
+    const Path& output;
+    bool pregame, cancel;
+    Language target;
+    int number;
+    Language before = language();
     const std::array<int, 3> volumes = {ConfMan.getInt("sfx_volume"),
                                         ConfMan.getInt("speech_volume"),
                                         ConfMan.getInt("music_volume")};
     const std::array<bool, 3> settings = {ConfMan.getBool("widescreen"),
                                           ConfMan.getBool("alternate_sidebar"),
                                           ConfMan.getBool("show_game_time")};
-    const auto otherLanguage = before != target              ? before
-                               : target == Language::English ? Language::Czech
-                                                             : Language::English;
-    const SDL_Keycode shortcuts[] = {SDLK_E, SDLK_C, SDLK_S, SDLK_F};
-    const auto targetKey = shortcuts[static_cast<size_t>(target)];
-    const auto otherKey = shortcuts[static_cast<size_t>(otherLanguage)];
+    Language otherLanguage;
+    const std::array<SDL_Keycode, 4> shortcuts = {SDLK_E, SDLK_C, SDLK_S, SDLK_F};
+    SDL_Keycode targetKey, otherKey;
     bool subtitlesBeforeSameApply = false;
     int phase = 0, ticks = 0, dispatchDelay = 0;
-    ModalWindow *options = nullptr, *child = nullptr;
-    gPanel *selected = nullptr, *other = nullptr;
-    auto checkSelection = [&](bool targetSelected) {
-        unsigned count = 0;
-        for (auto shortcut : shortcuts)
-            count += selected->getWindow()->keyTest(std::toupper(shortcut))->isSelected();
-        require(count == 1, "radio selection changed the number of selected languages");
+    Saga2::ModalWindow *options = nullptr, *child = nullptr;
+    Saga2::gPanel *selected = nullptr, *other = nullptr;
+    void checkSelection(bool targetSelected) {
+        checkRadioSelectionCount(selected->getWindow());
         require(selected->isSelected() == targetSelected && other->isSelected() != targetSelected,
                 String::format("radio case=%d phase=%d expected=%d selected=%d other=%d", number,
                                phase, targetSelected, selected->isSelected(), other->isSelected())
                     .c_str());
-    };
-    gameFrameHook = [&] {
-        require(++ticks < 150, "modal navigation timed out");
-        // SDL may finish the current polling batch before delivering an injected event.
-        if (dispatchDelay-- > 0)
-            return;
-        dispatchDelay = 1;
-        auto* modal = ModalWindow::_current;
-        if (!modal)
-            return;
+    }
+    void chooseLanguage(Saga2::ModalWindow* modal) {
+        using namespace Saga2;
         switch (phase) {
         case 0:
             options = modal;
@@ -183,43 +196,47 @@ void menuCase(const Path& output, bool pregame, bool cancel, Language target, in
             key(cancel ? SDLK_ESCAPE : SDLK_RETURN);
             phase = 8;
             break;
+        default:
+            break;
+        }
+    }
+    void checkAppliedLanguage(Saga2::gWindow* modal) {
+        using namespace Saga2;
+        if (modal != options)
+            return;
+        require(language() == (cancel ? before : target),
+                "Apply did not change language immediately");
+        require(ModalWindow::_current == options, "Apply replaced the Options window");
+        requireOtherPreferences(volumes, settings);
+        require(
+            !strcmp(static_cast<GfxCompImage*>(modal->keyTest('J'))->caption(),
+                    ui("Language...")) &&
+                !strcmp(static_cast<GfxCompImage*>(modal->keyTest('C'))->caption(), ui("Credits")),
+            "Open Options captions were not refreshed");
+        require(speechTextBtn->isSelected() == g_vm->_speechText, "Subtitle checkbox is stale");
+        if (!cancel && before != target && target != Language::English)
+            require(g_vm->_speechText,
+                    "Entering a translated language did not enable subtitles immediately");
+        g_platform->capture(output / String::format("options-applied-%02d.ppm", number).c_str());
+        g_platform->updateScreen();
+        key(SDLK_PRINTSCREEN);
+        if (!cancel) {
+            // A later user choice to hide subtitles must survive Apply of the active language.
+            if (g_vm->_speechText)
+                clickChoice(speechTextBtn, false);
+            subtitlesBeforeSameApply = false;
+            key(SDLK_J);
+            phase = 12;
+            return;
+        }
+        key(SDLK_H);
+        phase = 9;
+    }
+    void confirmLanguage(Saga2::gWindow* modal) {
+        using namespace Saga2;
+        switch (phase) {
         case 8:
-            if (modal != options)
-                return;
-            require(language() == (cancel ? before : target),
-                    "Apply did not change language immediately");
-            require(ModalWindow::_current == options, "Apply replaced the Options window");
-            require(ConfMan.getInt("sfx_volume") == volumes[0] &&
-                        ConfMan.getInt("speech_volume") == volumes[1] &&
-                        ConfMan.getInt("music_volume") == volumes[2] &&
-                        ConfMan.getBool("widescreen") == settings[0] &&
-                        ConfMan.getBool("alternate_sidebar") == settings[1] &&
-                        ConfMan.getBool("show_game_time") == settings[2],
-                    "Apply changed other preferences");
-            require(!strcmp(static_cast<GfxCompImage*>(modal->keyTest('J'))->caption(),
-                            ui("Language...")) &&
-                        !strcmp(static_cast<GfxCompImage*>(modal->keyTest('C'))->caption(),
-                                ui("Credits")),
-                    "Open Options captions were not refreshed");
-            require(speechTextBtn->isSelected() == g_vm->_speechText, "Subtitle checkbox is stale");
-            if (!cancel && before != target && target != Language::English)
-                require(g_vm->_speechText,
-                        "Entering a translated language did not enable subtitles immediately");
-            g_platform->capture(output /
-                                String::format("options-applied-%02d.ppm", number).c_str());
-            g_platform->updateScreen();
-            key(SDLK_PRINTSCREEN);
-            if (!cancel) {
-                // A later user choice to hide subtitles must survive Apply of the active language.
-                if (g_vm->_speechText)
-                    clickChoice(speechTextBtn, false);
-                subtitlesBeforeSameApply = false;
-                key(SDLK_J);
-                phase = 12;
-                break;
-            }
-            key(SDLK_H);
-            phase = 9;
+            checkAppliedLanguage(modal);
             break;
         case 9:
             if (modal == options)
@@ -259,21 +276,103 @@ void menuCase(const Path& output, bool pregame, bool cancel, Language target, in
         default:
             break;
         }
-    };
-    OptionsDialog(pregame);
-    gameFrameHook = {};
-    require(phase == 11 && !ModalWindow::_current, "Options did not restore modal focus");
-    if (GameMode::_newmodeFlag)
-        GameMode::update();
-    applyPendingLanguage();
-    g_vm->syncSoundSettings();
-    require(language() == (cancel ? before : target),
-            String::format("confirm/cancel case=%d cancel=%d before=%d target=%d actual=%d", number,
-                           cancel, int(before), int(target), int(language()))
-                .c_str());
-    if (!cancel)
-        require(!g_vm->_speechText, "Closing Options reset the later subtitle choice");
-    reDrawScreen();
+    }
+    void tick() {
+        using namespace Saga2;
+
+        require(++ticks < 150, "modal navigation timed out");
+        // SDL may finish the current polling batch before delivering an injected event.
+        if (dispatchDelay-- > 0)
+            return;
+        dispatchDelay = 1;
+        auto* modal = ModalWindow::_current;
+        if (!modal)
+            return;
+        if (phase < 8)
+            chooseLanguage(modal);
+        else
+            confirmLanguage(modal);
+    }
+
+  public:
+    LanguageMenuProbe(const Path& destination, LanguageMenuCase test)
+        : output(destination), pregame(test.pregame), cancel(test.cancel), target(test.target),
+          number(test.number), otherLanguage(before != target              ? before
+                                             : target == Language::English ? Language::Czech
+                                                                           : Language::English),
+          targetKey(shortcuts[static_cast<size_t>(target)]),
+          otherKey(shortcuts[static_cast<size_t>(otherLanguage)]) {}
+    void run() {
+        using namespace Saga2;
+        gameFrameHook = [this] { tick(); };
+
+        OptionsDialog(pregame);
+        gameFrameHook = {};
+        require(phase == 11 && !ModalWindow::_current, "Options did not restore modal focus");
+        if (GameMode::_newmodeFlag)
+            GameMode::update();
+        applyPendingLanguage();
+        g_vm->syncSoundSettings();
+        require(language() == (cancel ? before : target),
+                String::format("confirm/cancel case=%d cancel=%d before=%d target=%d actual=%d",
+                               number, cancel, int(before), int(target), int(language()))
+                    .c_str());
+        if (!cancel)
+            require(!g_vm->_speechText, "Closing Options reset the later subtitle choice");
+        reDrawScreen();
+    }
+};
+void menuCase(const Path& output, bool pregame, bool cancel, Language target, int number) {
+    LanguageMenuProbe(output, {pregame, cancel, target, number}).run();
+}
+
+struct LiveToggleSettings {
+    bool clock, night, aggression, weapon, speech, pregame;
+    unsigned cases;
+};
+static void pressLiveControl(Saga2::gWindow* options, int x, int y) {
+    auto* control = options->hitTest(Saga2::Point16(x, y));
+    require(control, "live setting control missing");
+    clickChoice(control, false);
+}
+static void verifyLiveToggles(const Path& output, Saga2::gWindow* options, int phase,
+                              const LiveToggleSettings& state) {
+    using namespace Saga2;
+    if (phase < 9 || phase > 18)
+        return;
+    const int setting = (phase - 9) / 2;
+    const bool current[] = {g_vm->_showGameTime, g_vm->_showNight, g_vm->_autoAggression,
+                            g_vm->_autoWeapon, g_vm->_speechText};
+    const bool original[] = {state.clock, state.night, state.aggression, state.weapon,
+                             state.speech};
+    const char* messages[] = {"game clock did not apply in open Options", "Night did not toggle",
+                              "auto-aggression did not apply immediately",
+                              "auto-weapon did not apply immediately",
+                              "subtitles did not apply immediately"};
+    require(current[setting] == (phase % 2 ? !original[setting] : original[setting]),
+            messages[setting]);
+    if (setting == 1) {
+        gPalette expected, actual;
+        g_vm->_pal->createPalette(&expected, g_vm->_pal->_midnightPalette, g_vm->_pal->_noonPalette,
+                                  g_vm->_calendar->lightLevel(MAX_LIGHT), MAX_LIGHT);
+        g_vm->_pal->getCurrentPalette(&actual);
+        require(!memcmp(&expected, &actual, sizeof(expected)),
+                "Night palette did not apply in open Options");
+        if (phase == 11)
+            g_platform->capture(output /
+                                String::format("live-options-%02u-night.ppm", state.cases).c_str());
+    }
+    if (phase == 18) {
+        if (state.pregame)
+            static_cast<requestInfo*>(options->_userData)->running = false;
+        else
+            key(SDLK_ESCAPE);
+        return;
+    }
+    const Point16 next[] = {{223, 191}, {23, 214}, {23, 214}, {23, 145}, {23, 145},
+                            {23, 168},  {23, 168}, {23, 191}, {23, 191}};
+    const auto point = next[phase - 9];
+    pressLiveControl(options, point.x, point.y);
 }
 
 static void liveOptionsCase(const Path& output, bool wide, bool sidebar, Language source,
@@ -363,51 +462,9 @@ static void liveOptionsCase(const Path& output, bool wide, bool sidebar, Languag
                 press(223, 168);
             else
                 press(223, 191);
-        } else if (phase == 9 || phase == 10) {
-            require(g_vm->_showGameTime == (phase == 9 ? !clock : clock),
-                    "game clock did not apply in open Options");
-            if (phase == 9)
-                press(223, 191);
-            else
-                press(23, 214);
-        } else if (phase == 11 || phase == 12) {
-            require(g_vm->_showNight == (phase == 11 ? !night : night), "Night did not toggle");
-            gPalette expected, actual;
-            g_vm->_pal->createPalette(&expected, g_vm->_pal->_midnightPalette,
-                                      g_vm->_pal->_noonPalette,
-                                      g_vm->_calendar->lightLevel(MAX_LIGHT), MAX_LIGHT);
-            g_vm->_pal->getCurrentPalette(&actual);
-            require(!memcmp(&expected, &actual, sizeof(expected)),
-                    "Night palette did not apply in open Options");
-            if (phase == 11) {
-                g_platform->capture(output /
-                                    String::format("live-options-%02u-night.ppm", cases).c_str());
-                press(23, 214);
-            } else
-                press(23, 145);
-        } else if (phase == 13 || phase == 14) {
-            require(g_vm->_autoAggression == (phase == 13 ? !aggression : aggression),
-                    "auto-aggression did not apply immediately");
-            if (phase == 13)
-                press(23, 145);
-            else
-                press(23, 168);
-        } else if (phase == 15 || phase == 16) {
-            require(g_vm->_autoWeapon == (phase == 15 ? !weapon : weapon),
-                    "auto-weapon did not apply immediately");
-            if (phase == 15)
-                press(23, 168);
-            else
-                press(23, 191);
-        } else if (phase == 17 || phase == 18) {
-            require(g_vm->_speechText == (phase == 17 ? !speech : speech),
-                    "subtitles did not apply immediately");
-            if (phase == 17)
-                press(23, 191);
-            else if (pregame)
-                static_cast<requestInfo*>(options->_userData)->running = false;
-            else
-                key(SDLK_ESCAPE);
+        } else {
+            verifyLiveToggles(output, options, phase,
+                              {clock, night, aggression, weapon, speech, pregame, cases});
         }
         ++phase;
     };

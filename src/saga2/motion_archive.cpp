@@ -91,13 +91,8 @@ bool MotionTask::archivesLadder() const {
 	return matchesMotion({kMotionTypeClimbUp, kMotionTypeClimbDown});
 }
 
-int32 MotionTask::archiveSize() {
+int32 MotionTask::walkArchiveSize() {
 	int32 size = 0;
-
-	size = sizeof(_motionType) + sizeof(_prevMotionType) + sizeof(_thread) + sizeof(_flags) +
-	       sizeof(ObjectID); //  object
-
-	if (_motionType == kMotionTypeWalk || _prevMotionType == kMotionTypeWalk) {
 		size += sizeof(_immediateLocation) + sizeof(_finalTarget);
 
 		if (_flags & kMfTethered) {
@@ -112,6 +107,18 @@ int32 MotionTask::archiveSize() {
 
 		if (_pathIndex >= 0 && _pathIndex < _pathCount)
 			size += sizeof(TilePoint) * (_pathCount - _pathIndex);
+
+		return size;
+}
+
+int32 MotionTask::archiveSize() {
+	int32 size = 0;
+
+	size = sizeof(_motionType) + sizeof(_prevMotionType) + sizeof(_thread) + sizeof(_flags) +
+		   sizeof(ObjectID); //  object
+
+	if (_motionType == kMotionTypeWalk || _prevMotionType == kMotionTypeWalk) {
+		size += walkArchiveSize();
 	}
 
 	if (archivesBallistics()) {
@@ -210,6 +217,124 @@ void MotionTask::writeWalkState(Native::MemoryWriteStreamDynamic *out) {
 	}
 }
 
+void MotionTask::writeBallisticState(Native::MemoryWriteStreamDynamic *out) {
+	//  Store the velocity
+	_velocity.write(out);
+
+	//  Store other ballistic motion variables
+	out->writeSint16LE(_steps);
+	out->writeSint16LE(_uFrac);
+	out->writeSint16LE(_vFrac);
+	out->writeSint16LE(_uErrorTerm);
+	out->writeSint16LE(_vErrorTerm);
+
+	if (_motionType == kMotionTypeShot) {
+		ObjectID _targetObjID, enactorID;
+
+		_targetObjID = _targetObj != nullptr ? _targetObj->thisID() : Nothing;
+
+		out->writeUint16LE(_targetObjID);
+
+		enactorID = _o.enactor != nullptr ? _o.enactor->thisID() : Nothing;
+
+		out->writeUint16LE(enactorID);
+	}
+}
+
+void MotionTask::writeObjectActionState(Native::MemoryWriteStreamDynamic *out) {
+	if (_o.directObject != nullptr)
+		out->writeUint16LE(_o.directObject->thisID());
+	else
+		out->writeUint16LE(Nothing);
+
+	out->writeByte(_direction);
+
+	if (archivesIndirectObject()) {
+		if (_o.indirectObject != nullptr)
+			out->writeUint16LE(_o.indirectObject->thisID());
+		else
+			out->writeUint16LE(Nothing);
+	} else {
+		if (archivesActiveItem()) {
+			if (_o.TAI != nullptr)
+				out->writeSint16LE(_o.TAI->thisID());
+			else
+				out->writeSint16LE(NoActiveItem.val);
+		}
+
+		if (archivesLocation()) {
+			_targetLoc.write(out);
+		}
+	}
+}
+
+void MotionTask::writeAttackState(Native::MemoryWriteStreamDynamic *out) {
+	ObjectID _targetObjID;
+
+	//  Store the direction
+	out->writeByte(_direction);
+
+	//  Store the combat motion type
+	out->writeByte(_combatMotionType);
+
+	//  Convert the target object pointer to an ID
+	_targetObjID = _targetObj != nullptr ? _targetObj->thisID() : Nothing;
+
+	//  Store the target object ID
+	out->writeUint16LE(_targetObjID);
+
+	if (_motionType == kMotionTypeCastSpell) {
+		//  Convert the spell object pointer to an ID
+
+		SpellID sid = _spellObj != nullptr ? _spellObj->getSpellID() : kNullSpell;
+
+		ObjectID toid = _targetObj != nullptr ? _targetObj->thisID() : Nothing;
+
+		ActiveItemID ttaid = _targetTAG != nullptr ? _targetTAG->thisID() : NoActiveItem;
+
+		//  Store the spell prototype
+		warning("MotionTask::write: Check SpellID size");
+		out->writeUint32LE(sid);
+
+		//  Store object target
+		out->writeUint16LE(toid);
+
+		//  Store TAG target
+		out->writeSint16LE(ttaid.val);
+
+		//  Store _data.location target
+		_targetLoc.write(out);
+	}
+
+	//  Store the action counter
+	out->writeSint16LE(actionCounter);
+}
+
+void MotionTask::writeParryState(Native::MemoryWriteStreamDynamic *out) {
+	ObjectID attackerID, defensiveObjID;
+
+	//  Store the direction
+	out->writeByte(_direction);
+
+	attackerID = _d.attacker != nullptr ? _d.attacker->thisID() : Nothing;
+	defensiveObjID = _d.defensiveObj != nullptr ? _d.defensiveObj->thisID() : Nothing;
+
+	//  Store the attacker's and defensive object's IDs
+	out->writeUint16LE(attackerID);
+	out->writeUint16LE(defensiveObjID);
+
+	//  Store the defense flags
+	out->writeByte(_d.defenseFlags);
+
+	//  Store the action counter
+	out->writeSint16LE(actionCounter);
+
+	if (_motionType == kMotionTypeOneHandedParry) {
+		//  Store the combat sub-motion type
+		out->writeByte(_combatMotionType);
+	}
+}
+
 void MotionTask::write(Native::MemoryWriteStreamDynamic *out) {
 	ObjectID objectID;
 
@@ -234,27 +359,7 @@ void MotionTask::write(Native::MemoryWriteStreamDynamic *out) {
 	}
 
 	if (archivesBallistics()) {
-		//  Store the velocity
-		_velocity.write(out);
-
-		//  Store other ballistic motion variables
-		out->writeSint16LE(_steps);
-		out->writeSint16LE(_uFrac);
-		out->writeSint16LE(_vFrac);
-		out->writeSint16LE(_uErrorTerm);
-		out->writeSint16LE(_vErrorTerm);
-
-		if (_motionType == kMotionTypeShot) {
-			ObjectID _targetObjID, enactorID;
-
-			_targetObjID = _targetObj != nullptr ? _targetObj->thisID() : Nothing;
-
-			out->writeUint16LE(_targetObjID);
-
-			enactorID = _o.enactor != nullptr ? _o.enactor->thisID() : Nothing;
-
-			out->writeUint16LE(enactorID);
-		}
+		writeBallisticState(out);
 	} else if (archivesLadder()) {
 		_immediateLocation.write(out);
 	} else if (_motionType == kMotionTypeJump) {
@@ -267,30 +372,7 @@ void MotionTask::write(Native::MemoryWriteStreamDynamic *out) {
 		else
 			out->writeUint16LE(Nothing);
 	} else if (archivesObjectAction()) {
-		if (_o.directObject != nullptr)
-			out->writeUint16LE(_o.directObject->thisID());
-		else
-			out->writeUint16LE(Nothing);
-
-		out->writeByte(_direction);
-
-		if (archivesIndirectObject()) {
-			if (_o.indirectObject != nullptr)
-				out->writeUint16LE(_o.indirectObject->thisID());
-			else
-				out->writeUint16LE(Nothing);
-		} else {
-			if (archivesActiveItem()) {
-				if (_o.TAI != nullptr)
-					out->writeSint16LE(_o.TAI->thisID());
-				else
-					out->writeSint16LE(NoActiveItem.val);
-			}
-
-			if (archivesLocation()) {
-				_targetLoc.write(out);
-			}
-		}
+		writeObjectActionState(out);
 	} else if (_motionType == kMotionTypeUseTAI) {
 		if (_o.TAI != nullptr)
 			out->writeSint16LE(_o.TAI->thisID());
@@ -299,69 +381,9 @@ void MotionTask::write(Native::MemoryWriteStreamDynamic *out) {
 
 		out->writeByte(_direction);
 	} else if (archivesAttack()) {
-		ObjectID _targetObjID;
-
-		//  Store the direction
-		out->writeByte(_direction);
-
-		//  Store the combat motion type
-		out->writeByte(_combatMotionType);
-
-		//  Convert the target object pointer to an ID
-		_targetObjID = _targetObj != nullptr ? _targetObj->thisID() : Nothing;
-
-		//  Store the target object ID
-		out->writeUint16LE(_targetObjID);
-
-		if (_motionType == kMotionTypeCastSpell) {
-			//  Convert the spell object pointer to an ID
-
-			SpellID sid = _spellObj != nullptr ? _spellObj->getSpellID() : kNullSpell;
-
-			ObjectID toid = _targetObj != nullptr ? _targetObj->thisID() : Nothing;
-
-			ActiveItemID ttaid = _targetTAG != nullptr ? _targetTAG->thisID() : NoActiveItem;
-
-			//  Store the spell prototype
-			warning("MotionTask::write: Check SpellID size");
-			out->writeUint32LE(sid);
-
-			//  Store object target
-			out->writeUint16LE(toid);
-
-			//  Store TAG target
-			out->writeSint16LE(ttaid.val);
-
-			//  Store _data.location target
-			_targetLoc.write(out);
-		}
-
-		//  Store the action counter
-		out->writeSint16LE(actionCounter);
-
+		writeAttackState(out);
 	} else if (archivesParry()) {
-		ObjectID attackerID, defensiveObjID;
-
-		//  Store the direction
-		out->writeByte(_direction);
-
-		attackerID = _d.attacker != nullptr ? _d.attacker->thisID() : Nothing;
-		defensiveObjID = _d.defensiveObj != nullptr ? _d.defensiveObj->thisID() : Nothing;
-
-		//  Store the attacker's and defensive object's IDs
-		out->writeUint16LE(attackerID);
-		out->writeUint16LE(defensiveObjID);
-
-		//  Store the defense flags
-		out->writeByte(_d.defenseFlags);
-
-		//  Store the action counter
-		out->writeSint16LE(actionCounter);
-
-		if (_motionType == kMotionTypeOneHandedParry) {
-			//  Store the combat sub-motion type
-			out->writeByte(_combatMotionType);
-		}
+		writeParryState(out);
 	} else if (archivesHit()) {
 		ObjectID attackerID;
 

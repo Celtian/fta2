@@ -26,6 +26,20 @@ def fingerprint(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def decode_string_offsets(data: bytes, offsets: tuple[int, ...], first: int,
+                          sentinel_index: int) -> list[bytes]:
+    result = []
+    for index, offset in enumerate(offsets):
+        if index == sentinel_index and offset == len(data):
+            result.append(b"")
+            continue
+        end = data.find(b"\0", offset)
+        if offset < first or offset >= len(data) or end < 0:
+            raise DataError("String outside resource")
+        result.append(data[offset:end])
+    return result
+
+
 def strings_at(data: bytes, start: int = 0, allow_final_sentinel: bool = False) -> list[bytes]:
     """Decode an offset table, rejecting guesses that point outside its resource."""
     if start < 0 or start + 2 > len(data):
@@ -35,16 +49,8 @@ def strings_at(data: bytes, start: int = 0, allow_final_sentinel: bool = False) 
     if first < 2 or first % 2 or first > len(data):
         raise DataError("Invalid string table")
     offsets = struct.unpack_from(f"<{first // 2}H", data)
-    result = []
-    for index, offset in enumerate(offsets):
-        if allow_final_sentinel and index == len(offsets) - 1 and offset == len(data):
-            result.append(b"")
-            continue
-        end = data.find(b"\0", offset)
-        if offset < first or offset >= len(data) or end < 0:
-            raise DataError("String outside resource")
-        result.append(data[offset:end])
-    return result
+    sentinel_index = len(offsets) - 1 if allow_final_sentinel else -1
+    return decode_string_offsets(data, offsets, first, sentinel_index)
 
 
 def read_resources(path: Path) -> list[tuple[str, bytes]]:
@@ -172,6 +178,14 @@ def review_reason_valid(decision: dict) -> bool:
     return isinstance(decision.get("reason"), str) and bool(decision["reason"].strip())
 
 
+def valid_review_decision(value: dict, decision: dict) -> bool:
+    return not (not review_hashes_match(value, decision) or
+              decision.get("status") != value["status"] or
+              decision.get("status") not in ("reviewed", "preserve") or
+              set(decision) != {"source_sha256", "translation_sha256", "status", "reason"} or
+              not review_reason_valid(decision))
+
+
 def audit_review(translations: dict, journal: dict) -> dict:
     """Bind review decisions to the precise source and translation that were read."""
     if journal.get("schema_version") != 1 or not journal.get("reviewer"):
@@ -184,11 +198,7 @@ def audit_review(translations: dict, journal: dict) -> dict:
         decision = decisions.get(key)
         if decision is None:
             missing.append(key)
-        elif (not review_hashes_match(value, decision) or
-              decision.get("status") != value["status"] or
-              decision.get("status") not in ("reviewed", "preserve") or
-              set(decision) != {"source_sha256", "translation_sha256", "status", "reason"} or
-              not review_reason_valid(decision)):
+        elif not valid_review_decision(value, decision):
             invalid.append(key)
     invalid.extend(key for key in decisions if key not in translations)
     return {"review_missing": missing, "review_invalid": invalid}

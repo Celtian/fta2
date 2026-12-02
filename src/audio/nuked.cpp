@@ -218,28 +218,10 @@ static void OPL3_PhaseUpdateInc(opl3_slot *slot)
     }
 }
 
-static void OPL3_PhaseGenerate(opl3_slot *slot)
+static void OPL3_RhythmPhase(opl3_slot *slot, uint16_t phase)
 {
-    opl3_chip *chip;
-    uint32_t phaseinc;
+    opl3_chip *chip = slot->chip;
     uint8_t rm_xor;
-    uint16_t phase;
-
-    chip = slot->chip;
-    if (slot->reg_vib)
-    {
-        phaseinc = slot->pg_inc_vib[chip->vibpos];
-    }
-    else
-    {
-        phaseinc = slot->pg_inc;
-    }
-    phase = (uint16_t)(slot->pg_phase >> 9);
-    if (slot->pg_reset)
-    {
-        slot->pg_phase = 0;
-    }
-    slot->pg_phase += phaseinc;
     /* Rhythm mode: dispatch on slot_num via a single switch so non-rhythm
      * slots (33 of 36) hit the default case and skip everything. The
      * fused switch also lets gcc emit a jump table instead of branches. */
@@ -288,6 +270,31 @@ static void OPL3_PhaseGenerate(opl3_slot *slot)
     default:
         break;
     }
+}
+
+static void OPL3_PhaseGenerate(opl3_slot *slot)
+{
+    opl3_chip *chip;
+    uint32_t phaseinc;
+    uint8_t rm_xor;
+    uint16_t phase;
+
+    chip = slot->chip;
+    if (slot->reg_vib)
+    {
+        phaseinc = slot->pg_inc_vib[chip->vibpos];
+    }
+    else
+    {
+        phaseinc = slot->pg_inc;
+    }
+    phase = (uint16_t)(slot->pg_phase >> 9);
+    if (slot->pg_reset)
+    {
+        slot->pg_phase = 0;
+    }
+    slot->pg_phase += phaseinc;
+    OPL3_RhythmPhase(slot, phase);
 }
 
 /*
@@ -1314,6 +1321,26 @@ static void OPL3_WriteMode(opl3_chip *chip, uint8_t high, uint8_t regm, uint8_t 
     }
 }
 
+static void OPL3_WriteKey(opl3_chip *chip, uint8_t high, uint8_t regm, uint8_t v)
+{
+    if (regm == 0xbd && !high)
+    {
+        OPL3_WriteRhythm(chip, v);
+    }
+    else if ((regm & 0x0f) < 9)
+    {
+        OPL3_ChannelWriteB0(&chip->channel[9u * high + (regm & 0x0fu)], v);
+        if (v & 0x20)
+        {
+            OPL3_ChannelKeyOn(&chip->channel[9u * high + (regm & 0x0fu)]);
+        }
+        else
+        {
+            OPL3_ChannelKeyOff(&chip->channel[9u * high + (regm & 0x0fu)]);
+        }
+    }
+}
+
 void OPL3_WriteReg(opl3_chip *chip, uint16_t reg, uint8_t v)
 {
     uint8_t high = (reg >> 8) & 0x01;
@@ -1346,22 +1373,7 @@ void OPL3_WriteReg(opl3_chip *chip, uint16_t reg, uint8_t v)
         }
         break;
     case 0xb0:
-        if (regm == 0xbd && !high)
-        {
-            OPL3_WriteRhythm(chip, v);
-        }
-        else if ((regm & 0x0f) < 9)
-        {
-            OPL3_ChannelWriteB0(&chip->channel[9u * high + (regm & 0x0fu)], v);
-            if (v & 0x20)
-            {
-                OPL3_ChannelKeyOn(&chip->channel[9u * high + (regm & 0x0fu)]);
-            }
-            else
-            {
-                OPL3_ChannelKeyOff(&chip->channel[9u * high + (regm & 0x0fu)]);
-            }
-        }
+        OPL3_WriteKey(chip, high, regm, v);
         break;
     case 0xc0:
         if ((regm & 0x0f) < 9)

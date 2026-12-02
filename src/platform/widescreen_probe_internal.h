@@ -82,10 +82,16 @@ struct WidescreenProbe {
     void checkMapPanning(Saga2::AutoMap* map);
     void mapPanning();
     void exploration();
+    void verifyButtonPixels(const std::string& capture);
+    struct ButtonChecks;
+    void checkButtonPanel(int cycle, bool wide, int individual, ButtonChecks& counts);
     void buttonStates();
     void sidebarMenu(bool pregame);
     void sidebarLayout();
     void inspectModal(Saga2::gWindow *dialog);
+    void checkOptionsCheckbox(Saga2::gWindow* dialog);
+    void beginOptionsModal(Saga2::gWindow* dialog);
+    void sidebarModalTick(Saga2::gWindow* dialog);
     void modalTick();
     void menu(Action next, bool pregame = false);
     void inspect(const std::function<void()>& open);

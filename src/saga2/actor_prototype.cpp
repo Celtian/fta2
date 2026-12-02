@@ -231,6 +231,27 @@ bool storeInCarriedContainer(Actor *actor, ObjectID enactor, GameObject *item, i
 //	Routine that is called when an object is dragged & dropped
 //	onto an actor.
 
+struct ReceivedObject {
+	ObjectID enactor;
+	int count;
+	ObjectID droppedID;
+};
+static void placeReceivedObject(Actor *a, const ReceivedObject &received, GameObject *droppedObj,
+								uint16 dropType) {
+	const ObjectID droppedID = received.droppedID;
+	const ObjectID enactor = received.enactor;
+	const int count = received.count;
+	// Only a shortage of ready slots enables automatic storage, not a rejected insertion.
+	TilePoint slot;
+	GameObject *merge = nullptr;
+	const bool searchContainers = isPlayerActor(a) && (dropType & ProtoObj::kIsTangible) &&
+								  !a->getAvailableSlot(droppedObj, &slot, true, &merge);
+	if (!a->placeObject(enactor, droppedID, true, count)) {
+		if (!searchContainers || !storeInCarriedContainer(a, enactor, droppedObj, count))
+			a->dropInventoryObject(droppedObj, count);
+	}
+}
+
 bool ActorProto::acceptDropAction(ObjectID dObj,      // object dropped on
                                   ObjectID enactor,   // person doing dropping
                                   ObjectID droppedID, // ID of dropped object
@@ -296,15 +317,7 @@ bool ActorProto::acceptDropAction(ObjectID dObj,      // object dropped on
 		if (result == kScriptResultFinished && scf.returnVal != kActionResultNotDone)
 			return scf.returnVal == kActionResultSuccess;
 
-		// Only a shortage of ready slots enables automatic storage, not a rejected insertion.
-		TilePoint slot;
-		GameObject *merge = nullptr;
-		const bool searchContainers = isPlayerActor(a) && (dropType & kIsTangible) &&
-		                              !a->getAvailableSlot(droppedObj, &slot, true, &merge);
-		if (!a->placeObject(enactor, droppedID, true, count)) {
-			if (!searchContainers || !storeInCarriedContainer(a, enactor, droppedObj, count))
-				a->dropInventoryObject(droppedObj, count);
-		}
+		placeReceivedObject(a, {enactor, count, droppedID}, droppedObj, dropType);
 	}
 
 	return true;
@@ -628,6 +641,26 @@ static EquipmentUse equipmentUse(Actor *a, ObjectID item, const Location &oldLoc
 	return notInUse;
 }
 
+static void restoreEquipmentUse(Actor *a, ObjectID item, EquipmentUse inUseType, int wornWhere) {
+	//  Re-equip the item if necessary
+	switch (inUseType) {
+	case heldInLeftHand:
+		a->holdInLeftHand(item);
+		break;
+
+	case heldInRightHand:
+		a->holdInRightHand(item);
+		break;
+
+	case worn:
+		a->wear(item, wornWhere);
+		break;
+
+	default:
+		break;
+	}
+}
+
 bool ActorProto::acceptInsertionAtAction(ObjectID dObj, ObjectID, ObjectID item,
                                          const TilePoint &where, int16 num) {
 	int wornWhere = 0;
@@ -670,24 +703,7 @@ bool ActorProto::acceptInsertionAtAction(ObjectID dObj, ObjectID, ObjectID item,
 		result = false;
 	}
 
-	//  Re-equip the item if necessary
-	switch (inUseType) {
-	case heldInLeftHand:
-		a->holdInLeftHand(item);
-		break;
-
-	case heldInRightHand:
-		a->holdInRightHand(item);
-		break;
-
-	case worn:
-		a->wear(item, wornWhere);
-		break;
-
-	default:
-		break;
-	}
-
+	restoreEquipmentUse(a, item, inUseType, wornWhere);
 	return result;
 }
 

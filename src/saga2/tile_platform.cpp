@@ -610,37 +610,43 @@ MetaTile *MetaTileIterator::next(TilePoint *loc) {
    TileIterator member functions
  * ====================================================================== */
 
-bool TileIterator::iterate() {
-	if (++_tCoords.v >= _tCoordsReg.max.v) {
-		if (++_tCoords.u >= _tCoordsReg.max.u) {
-			do {
-				_platIndex++;
-				if (_platIndex >= kMaxPlatforms) {
-					if ((_mt = _metaIter.next(&_origin)) != nullptr) {
-						_tCoordsReg.min.u = _tCoordsReg.min.v = 0;
-						_tCoordsReg.max.u = _tCoordsReg.max.v = kPlatformWidth;
+void TileIterator::clipToRegion() {
+	_tCoordsReg.min.u = _tCoordsReg.min.v = 0;
+	_tCoordsReg.max.u = _tCoordsReg.max.v = kPlatformWidth;
 
-						if (_origin.u < _region.min.u)
-							_tCoordsReg.min.u = _region.min.u & kPlatMask;
-						if (_origin.u + kPlatformWidth > _region.max.u)
-							_tCoordsReg.max.u = _region.max.u & kPlatMask;
-						if (_origin.v < _region.min.v)
-							_tCoordsReg.min.v = _region.min.v & kPlatMask;
-						if (_origin.v + kPlatformWidth > _region.max.v)
-							_tCoordsReg.max.v = _region.max.v & kPlatMask;
-					} else
-						return false;
+	if (_origin.u < _region.min.u)
+		_tCoordsReg.min.u = _region.min.u & kPlatMask;
+	if (_origin.u + kPlatformWidth > _region.max.u)
+		_tCoordsReg.max.u = _region.max.u & kPlatMask;
+	if (_origin.v < _region.min.v)
+		_tCoordsReg.min.v = _region.min.v & kPlatMask;
+	if (_origin.v + kPlatformWidth > _region.max.v)
+		_tCoordsReg.max.v = _region.max.v & kPlatMask;
+}
 
-					_platIndex = 0;
-				}
-				_platform = _mt->fetchPlatform(_metaIter.getMapNum(), _platIndex);
-			} while (_platform == nullptr);
-
-			_tCoords.u = _tCoordsReg.min.u;
+bool TileIterator::advancePlatform() {
+	do {
+		_platIndex++;
+		if (_platIndex >= kMaxPlatforms) {
+			if ((_mt = _metaIter.next(&_origin)) == nullptr)
+				return false;
+			clipToRegion();
+			_platIndex = 0;
 		}
-		_tCoords.v = _tCoordsReg.min.v;
-	}
+		_platform = _mt->fetchPlatform(_metaIter.getMapNum(), _platIndex);
+	} while (_platform == nullptr);
+	return true;
+}
 
+bool TileIterator::iterate() {
+	if (++_tCoords.v < _tCoordsReg.max.v)
+		return true;
+	if (++_tCoords.u >= _tCoordsReg.max.u) {
+		if (!advancePlatform())
+			return false;
+		_tCoords.u = _tCoordsReg.min.u;
+	}
+	_tCoords.v = _tCoordsReg.min.v;
 	return true;
 }
 
@@ -665,17 +671,7 @@ TileInfo *TileIterator::first(TilePoint *loc, StandingTileInfo *stiResult) {
 		_platform = _mt->fetchPlatform(_metaIter.getMapNum(), _platIndex);
 	}
 
-	_tCoordsReg.min.u = _tCoordsReg.min.v = 0;
-	_tCoordsReg.max.u = _tCoordsReg.max.v = kPlatformWidth;
-
-	if (_origin.u < _region.min.u)
-		_tCoordsReg.min.u = _region.min.u & kPlatMask;
-	if (_origin.u + kPlatformWidth > _region.max.u)
-		_tCoordsReg.max.u = _region.max.u & kPlatMask;
-	if (_origin.v < _region.min.v)
-		_tCoordsReg.min.v = _region.min.v & kPlatMask;
-	if (_origin.v + kPlatformWidth > _region.max.v)
-		_tCoordsReg.max.v = _region.max.v & kPlatMask;
+	clipToRegion();
 
 	_tCoords = _tCoordsReg.min;
 	tiRes = _platform->fetchTAGInstance(_metaIter.getMapNum(), _tCoords, _origin, sti);

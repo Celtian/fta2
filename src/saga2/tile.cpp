@@ -445,6 +445,40 @@ uint16 objRoofID(GameObject *obj) {
 	return objRoofID(obj, obj->getMapNum(), obj->getLocation());
 }
 
+struct RoofQuery {
+	int16 map, height;
+	TilePoint origin;
+};
+struct RoofTile {
+	uint16 id;
+	int platform;
+};
+static RoofTile roofAboveTile(MetaTile *meta, const RoofQuery &query, const TilePoint &tile) {
+	uint16 tileRoofID = 0;
+	int tilePlatNum = -1, i;
+	for (i = 0; i < kMaxPlatforms; i++) {
+		Platform *p;
+		TileInfo *t;
+		int16 height;
+		int16 trFlags;
+
+		if ((p = meta->fetchPlatform(query.map, i)) == nullptr)
+			continue;
+
+		if (!(p->flags & kPlVisible) || p->roofRipID() <= 0)
+			continue;
+
+		t = p->fetchTile(query.map, tile, query.origin, height, trFlags);
+
+		if (t != nullptr && height > query.height + 32) {
+			tileRoofID = p->roofRipID();
+			tilePlatNum = i;
+			break;
+		}
+	}
+	return {tileRoofID, tilePlatNum};
+}
+
 uint16 objRoofID(GameObject *obj, int16 objMapNum, const TilePoint &objCoords) {
 	WorldMapData    *objMap = &mapList[objMapNum];
 
@@ -511,31 +545,10 @@ uint16 objRoofID(GameObject *obj, int16 objMapNum, const TilePoint &objCoords) {
 					int             i,
 					                tilePlatNum = -1;
 
-					for (i = 0; i < kMaxPlatforms; i++) {
-						Platform    *p;
-						TileInfo    *t;
-						int16       height;
-						int16       trFlags;
-
-						if ((p = meta->fetchPlatform(objMapNum, i)) == nullptr)
-							continue;
-
-						if (!(p->flags & kPlVisible) || p->roofRipID() <= 0)
-							continue;
-
-						t = p->fetchTile(
-						        objMapNum,
-						        TilePoint(tileU, tileV, 0),
-						        origin,
-						        height,
-						        trFlags);
-
-						if (t != nullptr && height > objHeight + 32) {
-							tileRoofID = p->roofRipID();
-							tilePlatNum = i;
-							break;
-						}
-					}
+					const auto roof = roofAboveTile(meta, {objMapNum, objHeight, origin},
+													TilePoint(tileU, tileV, 0));
+					tileRoofID = roof.id;
+					tilePlatNum = roof.platform;
 
 					if (tileRoofID != 0) {
 						if (tilePlatNum > objRoofPlatNum) {

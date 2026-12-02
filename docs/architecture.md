@@ -22,6 +22,15 @@ capacity controls; `intrface.cpp` wires the HUD and its callbacks. Localization
 document/placard scenarios are separate from live Options/language-switch tests.
 These source boundaries preserve task IDs, save layouts and frame update order.
 
+`terrain_volume.{h,cpp}` shares tile-volume classification between direct world
+queries and cached pathfinding queries. The query explicitly retains the direct
+query's signed 16-bit height arithmetic, the cache's 32-bit height arithmetic,
+their different raised-surface tolerances and the direct query's active-tile flag.
+Surface selection, target insertion, nearby-cell expansion and motion archive
+payloads retain their original ordering and tie rules. Modal language tests and
+spell-drag tests own their scenario state and advance through explicit phases;
+runtime checks group independent path, graphics, input and mixer fixtures.
+
 Actor need evaluation, damage morale thresholds, sprite pose preparation and held
 sprite components use explicit helpers. The renderer retains the original sprite
 part order, viewport bounds and mouse-picking fallback order. Terrain support and

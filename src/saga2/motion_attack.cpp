@@ -298,6 +298,37 @@ GameObject *MotionTask::blockingObject(Actor *thisAttacker) {
 //-----------------------------------------------------------------------
 //  Handle bow firing motions
 
+void MotionTask::releaseBowProjectile() {
+	Actor *a = (Actor *)_object;
+	GameObject *missileWeapon;
+
+	missileWeapon = GameObject::objectAddress(a->_leftHandObject);
+	if (missileWeapon != nullptr) {
+		GameObject *proj;
+
+		//  Ask the missile weapon's prototype to get a projectile
+		proj = missileWeapon->proto()->getProjectile(a->_leftHandObject, a->thisID());
+
+		//  Shoot the projectile
+		if (proj != nullptr) {
+			TilePoint actorLoc = a->getLocation();
+			uint8 actorCrossSection = a->proto()->crossSection,
+				  projCrossSection = proj->proto()->crossSection;
+			ObjectID projID;
+
+			actorLoc.u += incDirTable[a->_currentFacing].u * (actorCrossSection + projCrossSection);
+			actorLoc.v += incDirTable[a->_currentFacing].v * (actorCrossSection + projCrossSection);
+			actorLoc.z += a->proto()->height * 7 / 8;
+
+			if ((projID = proj->extractMerged(Location(actorLoc, a->IDParent()), 1)) != Nothing) {
+				g_vm->_cnm->setUpdate(a->thisID());
+				proj = GameObject::objectAddress(projID);
+				shootObject(*proj, *a, *_targetObj, 16);
+			}
+		}
+	}
+}
+
 void MotionTask::fireBowAction() {
 	Actor *a = (Actor *)_object;
 
@@ -345,36 +376,7 @@ void MotionTask::fireBowAction() {
 		//  If the action counter has reached zero, get a projectile and
 		//  fire it
 		if (actionCounter == 0) {
-			GameObject *missileWeapon;
-
-			missileWeapon = GameObject::objectAddress(a->_leftHandObject);
-			if (missileWeapon != nullptr) {
-				GameObject *proj;
-
-				//  Ask the missile weapon's prototype to get a projectile
-				proj = missileWeapon->proto()->getProjectile(a->_leftHandObject, a->thisID());
-
-				//  Shoot the projectile
-				if (proj != nullptr) {
-					TilePoint actorLoc = a->getLocation();
-					uint8 actorCrossSection = a->proto()->crossSection,
-					      projCrossSection = proj->proto()->crossSection;
-					ObjectID projID;
-
-					actorLoc.u +=
-					    incDirTable[a->_currentFacing].u * (actorCrossSection + projCrossSection);
-					actorLoc.v +=
-					    incDirTable[a->_currentFacing].v * (actorCrossSection + projCrossSection);
-					actorLoc.z += a->proto()->height * 7 / 8;
-
-					if ((projID = proj->extractMerged(Location(actorLoc, a->IDParent()), 1)) !=
-					    Nothing) {
-						g_vm->_cnm->setUpdate(a->thisID());
-						proj = GameObject::objectAddress(projID);
-						shootObject(*proj, *a, *_targetObj, 16);
-					}
-				}
-			}
+			releaseBowProjectile();
 		}
 
 		if (_flags & kMfNextAnim) {

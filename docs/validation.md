@@ -4,6 +4,50 @@ The result is a standalone C++20 engine using SDL 3.4.18. It was built and run o
 
 The reference is a separate SAGA2 build at revision `1a3e816afd5ddc41cc2a5c51a5da292e6d61758c`, modified only by the supplied reference patches. Successful startup with DOS resources was verified before separating the engine. The missing `FTA2WIN.EXE` dependency was resolved by extracting the actual DOS resources.
 
+## Code Health minimum 7.0 (2026-12-02)
+
+Completed checks are recorded in
+[`research/code-health-7-validation.json`](../research/code-health-7-validation.json).
+The complete file-level scan covers 346 C++, header and Python files under
+`src/`, `tests/` and `tools/`: 285 have numeric scores and 61 headers are unscored.
+The minimum is **7.00**. All 49 files previously below 7 meet the target; the new
+shared terrain implementation scores 10. No scoring rules, suppressions,
+thresholds or dependency pins changed.
+
+The refactoring factors tile-volume classification, surface selection, target and
+nearby-cell ordering, tile/roof traversal, motion archive payloads, blocked walks,
+projectiles, morale, equipment restoration, inventory input, dialogue setup and
+pixel operations. Direct and cached terrain queries explicitly retain their
+16-bit and 32-bit height arithmetic and distinct raised-surface tolerances.
+MIDI timer/recycling, XMIDI container parsing, Miles register updates and Nuked
+rhythm/register dispatch preserve event and sample ordering. UI probes own their
+scenario state and advance through explicit phases; all existing cases remain.
+
+Linux Release, Linux ASan/LSan and Zig Windows builds pass, with 12/12 public tests
+in each suite. Windows C++ tests execute on the native Windows host. Release
+classic, widescreen and English/Czech localization with verified optional voices
+match the previously validated minimum-6.5 outputs: all 2,960 image/raw outputs,
+94 metadata files and 2,794 chunks in 90 saves are exact. The starting source
+fingerprints and preserved binary hash were verified before reusing that baseline.
+
+ASan/LSan classic and widescreen (four processes) pass without memory errors and
+match all Release captures, metadata and save chunks. Both classic processes in
+Release and ASan/LSan match the rebuilt pinned ScummVM reference in two images,
+four simulation checkpoints and all original save chunks, allowing only the
+existing 113-pixel About-icon difference. All eight villager-death cases pass.
+
+Focused before/after checks match 1.2 million Nuked four-channel frames, 204,800
+Miles stereo frames, 12 MIDI and 12 XMIDI scenarios with 6,000 timer steps each,
+24,000 lines, 8,000 blits and 4,000 packed images. The shared terrain classifier
+matches 307,200 original-style queries, including 4,570 cases where using the
+wrong height width changes the result. Localization exports match 19,023 entries;
+six generated catalogs and three review audits are identical. All 54 original
+files remain unchanged.
+
+This pass does not execute macOS, ASan/LSan localization, a new complete Windows
+gameplay run, or a full playthrough. No new runtime ZIP was assembled. The product
+remains a development alpha.
+
 ## Code Health minimum 6.5 (2026-12-02)
 
 Completed checks are recorded in

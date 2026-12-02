@@ -23,6 +23,17 @@ void DocumentCursorProbe::cursor(int id) {
                      "document pointer offset does not match its hotspot");
 }
 
+static byte capturedCursorPixel(byte color, const Saga2::Point16& point,
+                                const Saga2::Point16& origin) {
+    int cx = point.x - origin.x, cy = point.y - origin.y;
+    if (!CursorMan.visible || cx < 0 || cy < 0 || cx >= CursorMan.w || cy >= CursorMan.h)
+        return color;
+    const byte pixel = CursorMan.pixels[cy * CursorMan.w + cx];
+    if (pixel != CursorMan.key)
+        color = pixel;
+    return color;
+}
+
 void DocumentCursorProbe::capture(const char* name) {
     auto screen = g_platform->lockScreen();
     byte palette[768];
@@ -37,12 +48,7 @@ void DocumentCursorProbe::capture(const char* name) {
     for (int y = 0; y < 480; ++y) {
         for (int x = 0; x < 640; ++x) {
             byte color = static_cast<byte*>(screen->pixels)[y * screen->pitch + x];
-            int cx = x - origin.x, cy = y - origin.y;
-            if (CursorMan.visible && cx >= 0 && cy >= 0 && cx < CursorMan.w && cy < CursorMan.h) {
-                byte pixel = CursorMan.pixels[cy * CursorMan.w + cx];
-                if (pixel != CursorMan.key)
-                    color = pixel;
-            }
+            color = capturedCursorPixel(color, Saga2::Point16(x, y), origin);
             out.write(reinterpret_cast<char*>(palette + color * 3), 3);
         }
     }
@@ -161,30 +167,31 @@ void DocumentCursorProbe::wheelChecks() {
     actions.push_back([this] { cursor(Saga2::kMousePgUpImage); });
 }
 
-void DocumentCursorProbe::prepare() {
-    options = Saga2::g_vm->_toolBase->topWindow();
-    controls.snapshot();
+void DocumentCursorProbe::openDocument() {
+    if (kind == 0)
+        HotKeysProbe::key(SDLK_C);
+    else if (kind == 1)
+        Saga2::openScroll(Saga2::resImports->reserved[0]);
+    else
+        Saga2::openParchment(Saga2::resImports->reserved[0]);
+}
+
+void DocumentCursorProbe::prepareCycle(int cycle) {
     auto app = appearance();
-    bool vertical = kind != 0;
-    int before = vertical ? Saga2::kMousePgUpImage : Saga2::kMousePgLeftImage;
-    int after = vertical ? Saga2::kMousePgDownImage : Saga2::kMousePgRightImage;
-    for (int cycle = 0; cycle < (kind == 0 ? 4 : 2); ++cycle) {
-        // Position the pointer in the future document, then open without a motion event.
-        int x = vertical ? 80 : cycle % 2 ? 300 : 100;
-        int y = vertical ? cycle % 2 ? 190 : 80 : 120;
-        actions.push_back([=, this] {
-            auto box = options->getExtent();
-            controls.mouseAt(options, app.windowPos.x + x - box.x, app.windowPos.y + y - box.y);
-        });
-        actions.push_back([this] {
-            if (kind == 0)
-                HotKeysProbe::key(SDLK_C);
-            else if (kind == 1)
-                Saga2::openScroll(Saga2::resImports->reserved[0]);
-            else
-                Saga2::openParchment(Saga2::resImports->reserved[0]);
-        });
-        actions.push_back([=, this] {
+    const bool vertical = kind != 0;
+    const int before = vertical ? Saga2::kMousePgUpImage : Saga2::kMousePgLeftImage;
+    const int after = vertical ? Saga2::kMousePgDownImage : Saga2::kMousePgRightImage;
+
+    // Position the pointer in the future document, then open without a motion event.
+    int x = vertical ? 80 : cycle % 2 ? 300 : 100;
+    int y = vertical ? cycle % 2 ? 190 : 80 : 120;
+    actions.push_back([=, this] {
+        auto box = options->getExtent();
+        controls.mouseAt(options, app.windowPos.x + x - box.x, app.windowPos.y + y - box.y);
+    });
+    actions.push_back([this] { openDocument(); });
+    actions.push_back(
+        [=, this] {
             document = dynamic_cast<Saga2::CDocument*>(Saga2::g_vm->_toolBase->topWindow());
             controls.require(document && document != options &&
                                  Saga2::ModalWindow::_current == document,
@@ -192,20 +199,20 @@ void DocumentCursorProbe::prepare() {
             cursor(cycle % 2 ? after : before);
             firstPage = pagePixels();
         });
-        if (vertical) {
-            if (!cycle) {
-                wheelChecks();
-            } else {
-                wheel(-0.25f); // The previous opening left 0.75 of a notch pending.
-                samePage(firstPage);
-                wheel(-0.75f);
-                actions.push_back([this] {
-                    controls.require(pagePixels() != firstPage,
-                                     "fractional wheel input did not accumulate after reopening");
-                });
-                wheel(1);
-                samePage(firstPage);
-            }
+    if (vertical) {
+        if (!cycle) {
+            wheelChecks();
+        } else {
+            wheel(-0.25f); // The previous opening left 0.75 of a notch pending.
+            samePage(firstPage);
+            wheel(-0.75f);
+            actions.push_back([this] {
+                controls.require(pagePixels() != firstPage,
+                                 "fractional wheel input did not accumulate after reopening");
+            });
+            wheel(1);
+            samePage(firstPage);
+        }
         } else if (!cycle) {
             wheel(-2, 100, 120);
             samePage(firstPage);
@@ -297,7 +304,17 @@ void DocumentCursorProbe::prepare() {
             cursor(Saga2::kMouseArrowImage);
             controls.unchanged(false);
         });
-    }
+}
+
+void DocumentCursorProbe::prepare() {
+    options = Saga2::g_vm->_toolBase->topWindow();
+    controls.snapshot();
+    auto app = appearance();
+    bool vertical = kind != 0;
+    int before = vertical ? Saga2::kMousePgUpImage : Saga2::kMousePgLeftImage;
+    int after = vertical ? Saga2::kMousePgDownImage : Saga2::kMousePgRightImage;
+    for (int cycle = 0; cycle < (kind == 0 ? 4 : 2); ++cycle)
+        prepareCycle(cycle);
     actions.push_back([this] {
         done = true;
         if (pregame)

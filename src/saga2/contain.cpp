@@ -763,6 +763,17 @@ void ContainerManager::setPlayerNum(PlayerActorID playerNum) {
 	}
 }
 
+void ContainerManager::performContainerAction(ContainerNode *n) {
+	if (n->_action & ContainerNode::kActionHide) {
+		n->hide();
+	} else {
+		if (n->_action & ContainerNode::kActionShow)
+			n->show();
+		if (n->_action & ContainerNode::kActionUpdate)
+			n->update();
+	}
+}
+
 void ContainerManager::doDeferredActions() {
 	Native::List<ContainerNode *>::iterator nextIt;
 	Actor           *a = getCenterActor();
@@ -795,13 +806,7 @@ void ContainerManager::doDeferredActions() {
 			continue;
 		}
 
-		if (n->_action & ContainerNode::kActionHide) {
-			n->hide();
-		} else {
-			if (n->_action & ContainerNode::kActionShow) n->show();
-			if (n->_action & ContainerNode::kActionUpdate) n->update();
-		}
-
+		performContainerAction(n);
 		n->_action = 0;
 		if (n->_type == ContainerNode::kPhysicalType && n->_window)
 			static_cast<TangibleContainerWindow *>(n->_window)->refreshOwner();

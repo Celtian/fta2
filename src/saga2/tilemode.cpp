@@ -460,6 +460,20 @@ static void evaluateDraggedMouse(GameObject *obj, Actor *a, bool interruptable) 
 	}
 }
 
+static void hoverAttackTarget(GameObject *obj, Actor *a) {
+	//  If center actor is in attack range of
+	//  the picked object, set the intention to
+	//  attack, else set the intention to walk
+	//  to the object
+	if (canAttackPickedObject(a, obj)) {
+		g_vm->_mouseInfo->setIntent(GrabInfo::kIntAttack);
+		g_vm->_mouseInfo->setDoable(true);
+	} else {
+		g_vm->_mouseInfo->setIntent(GrabInfo::kIntWalkTo);
+		walkToPos.set(obj->getLocation().u, obj->getLocation().v, obj->getLocation().z);
+	}
+}
+
 static void evaluateHoverMouse(GameObject *obj, Actor *a, bool interruptable) {
 	//  Determine if mouse is pointing at an object
 	if (pickedObject == Nothing) {
@@ -469,17 +483,7 @@ static void evaluateHoverMouse(GameObject *obj, Actor *a, bool interruptable) {
 
 	//  Determine if the center actor is aggressive
 	if (isCenterActorAggressive() && !isPlayerActor(pickedObject)) {
-		//  If center actor is in attack range of
-		//  the picked object, set the intention to
-		//  attack, else set the intention to walk
-		//  to the object
-		if (canAttackPickedObject(a, obj)) {
-			g_vm->_mouseInfo->setIntent(GrabInfo::kIntAttack);
-			g_vm->_mouseInfo->setDoable(true);
-		} else {
-			g_vm->_mouseInfo->setIntent(GrabInfo::kIntWalkTo);
-			walkToPos.set(obj->getLocation().u, obj->getLocation().v, obj->getLocation().z);
-		}
+		hoverAttackTarget(obj, a);
 		return;
 	}
 
@@ -516,14 +520,13 @@ static void updateMapDragMotion() {
 	//  Since the mouse is being dragged, initiate
 	//  the effects of the mouse drag
 
-	if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntWalkTo) {
-		if (g_vm->_mouseInfo->getDoable() && !navigationDelayed) {
-			updateDraggedWalkTarget(a);
-		}
-	} else if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntAttack) {
-		if (g_vm->_mouseInfo->getDoable())
-			a->attack(GameObject::objectAddress(pickedObject));
+	if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntWalkTo && g_vm->_mouseInfo->getDoable() &&
+		!navigationDelayed) {
+		updateDraggedWalkTarget(a);
+		return;
 	}
+	if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntAttack && g_vm->_mouseInfo->getDoable())
+		a->attack(GameObject::objectAddress(pickedObject));
 }
 
 static void evalMouseState() {
@@ -798,23 +801,7 @@ static void updateMapMouse() {
 	evalMouseState();
 }
 
-static void updateMapInput() {
-	// do an alarm check for container views
-	if (containerObjTextAlarm.check()) {
-		g_vm->_cnm->_objTextAlarm = true;
-	}
-
-	if (g_vm->_cnm->_objTextAlarm == true) {
-		// if the mouse is in a container...
-		if (g_vm->_cnm->_mouseInView) {
-			g_vm->_mouseInfo->setText(g_vm->_cnm->_mouseText);
-		}
-	}
-
-	if (g_vm->_toolBase->isMousePanel(tileMapControl)) {
-		updateMapMouse();
-	}
-
+static void updateDelayedNavigation() {
 	if (navigationDelayed && delayedNavigation.delay.check()) {
 		if (delayedNavigation.pathFindFlag)
 			navigatePath(delayedNavigation.walkToPos);
@@ -822,6 +809,22 @@ static void updateMapInput() {
 			navigateDirect(delayedNavigation.walkToPos, false);
 		navigationDelayed = false;
 	}
+}
+
+static void updateMapInput() {
+	// do an alarm check for container views
+	if (containerObjTextAlarm.check()) {
+		g_vm->_cnm->_objTextAlarm = true;
+	}
+
+	if (g_vm->_cnm->_objTextAlarm && g_vm->_cnm->_mouseInView)
+		g_vm->_mouseInfo->setText(g_vm->_cnm->_mouseText);
+
+	if (g_vm->_toolBase->isMousePanel(tileMapControl)) {
+		updateMapMouse();
+	}
+
+	updateDelayedNavigation();
 }
 
 void TileModeHandleTask() {
@@ -927,12 +930,17 @@ static void dropMapObjectOnObject(Actor *centerActorPtr, gEvent &ev) {
 	}
 }
 
+static void cancelUndeliverableMapUse() {
+
+	if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntUse) {
+		g_vm->_mouseInfo->replaceObject();
+		clickActionDone = true;
+	}
+}
+
 static void dropMapObjectOnTerrain(Actor *centerActorPtr, gEvent &ev) {
 	if (!g_vm->_mouseInfo->getDoable()) {
-		if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntUse) {
-			g_vm->_mouseInfo->replaceObject();
-			clickActionDone = true;
-		}
+		cancelUndeliverableMapUse();
 		return;
 	}
 	if (g_vm->_mouseInfo->getIntent() != GrabInfo::kIntDrop &&
@@ -987,32 +995,30 @@ static void dropMapObjectOnGround(Actor *centerActorPtr, gEvent &ev) {
 static void pressMapObject(Actor *centerActorPtr, ObjectID centerActorID, gEvent &ev) {
 	//GameObject      *obj = GameObject::objectAddress(pickedObject);
 
-	if (g_vm->_mouseInfo->getDoable()) {
-		PlayerActorID   pID;
+	if (!g_vm->_mouseInfo->getDoable())
+		return;
 
-		if (actorIDToPlayerID(pickedObject, pID) && !isBrotherDead(pID)) {
-			setCenterBrother(pID);
+	PlayerActorID pID;
+
+	if (actorIDToPlayerID(pickedObject, pID) && !isBrotherDead(pID)) {
+		setCenterBrother(pID);
+		clickActionDone = true;
+	} else if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntPickUp ||
+			   g_vm->_mouseInfo->getIntent() == GrabInfo::kIntOpen) {
+		GameObject *pickedObjPtr = GameObject::objectAddress(pickedObject);
+		int16 quantity = 1;
+
+		MotionTask::turnTowards(*centerActorPtr,
+								GameObject::objectAddress(pickedObject)->getLocation());
+
+		if (pickedObjPtr->proto()->flags & ResourceObjectPrototype::kObjPropMergeable)
+			quantity = pickedObjPtr->getExtra();
+
+		if (pickedObjPtr->take(centerActorID, quantity))
 			clickActionDone = true;
-		} else if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntPickUp
-		           ||  g_vm->_mouseInfo->getIntent() == GrabInfo::kIntOpen) {
-			GameObject  *pickedObjPtr =
-			    GameObject::objectAddress(pickedObject);
-			int16       quantity = 1;
-
-			MotionTask::turnTowards(
-			    *centerActorPtr,
-			    GameObject::objectAddress(pickedObject)->getLocation());
-
-			if (pickedObjPtr->proto()->flags & ResourceObjectPrototype::kObjPropMergeable)
-				quantity = pickedObjPtr->getExtra();
-
-			if (pickedObjPtr->take(centerActorID, quantity))
-				clickActionDone = true;
-		} else if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntAttack) {
-			centerActorPtr->attack(
-			    GameObject::objectAddress(pickedObject));
-			((gGenericControl *)ev.panel)->disableDblClick();
-		}
+	} else if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntAttack) {
+		centerActorPtr->attack(GameObject::objectAddress(pickedObject));
+		((gGenericControl *)ev.panel)->disableDblClick();
 	}
 }
 
@@ -1106,6 +1112,12 @@ static void releaseMapMouse(bool &dblClick) {
 		navigateDirect(walkToPos, false);
 }
 
+static bool canUseDoubleClickedObject(GameObject *obj) {
+	return g_vm->_mouseInfo->getIntent() == GrabInfo::kIntPickUp ||
+		   g_vm->_mouseInfo->getIntent() == GrabInfo::kIntOpen ||
+		   (isActor(pickedObject) && ((Actor *)obj)->isDead());
+}
+
 static void doubleClickMapObject(GameObject *obj) {
 	if (!g_vm->_mouseInfo->getDoable())
 		return;
@@ -1115,9 +1127,7 @@ static void doubleClickMapObject(GameObject *obj) {
 		ActorProto *proto = (ActorProto *)obj->proto();
 
 		proto->greetActor(pickedObject, getCenterActorID());
-	} else if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntPickUp ||
-			   g_vm->_mouseInfo->getIntent() == GrabInfo::kIntOpen ||
-			   (isActor(pickedObject) && ((Actor *)obj)->isDead())) {
+	} else if (canUseDoubleClickedObject(obj)) {
 		GameObject *pickedObjPtr = GameObject::objectAddress(pickedObject);
 
 		MotionTask::useObject(*getCenterActor(), *pickedObjPtr);

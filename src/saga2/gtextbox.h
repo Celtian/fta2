@@ -136,6 +136,8 @@ protected:
 	bool editKey(gPanelMessage &msg, int16 selStart, int16 selWidth);
 	bool keyStroke(gPanelMessage &msg);
 
+	int scanExistingSelection(int index, int direction) const;
+	int8 existingSelection(int8 initial, int howMany) const;
 	void selectionMove(int howMany = 1);
 
 

@@ -197,6 +197,17 @@ bool GameObject::placeObject(
 //-----------------------------------------------------------------------
 //	Drop the specified object on the ground in a semi-random _data.location
 
+void GameObject::dropInventoryAt(GameObject *obj, const TilePoint &probeLoc,
+								 const StandingTileInfo &sti, int16 count) {
+	//  If we're dropping the object on a TAI, make sure
+	//  we call the correct drop function
+	if (sti.surfaceTAG == nullptr) {
+		obj->drop(thisID(), Location(probeLoc, _data.parentID), count);
+	} else {
+		obj->dropOn(thisID(), sti.surfaceTAG, Location(probeLoc, _data.parentID), count);
+	}
+}
+
 void GameObject::dropInventoryObject(GameObject *obj, int16 count) {
 	assert(isWorld(_data.parentID));
 
@@ -224,20 +235,7 @@ void GameObject::dropInventoryObject(GameObject *obj, int16 count) {
 
 			//  If _data.location is not blocked, drop the object
 			if (checkBlocked(obj, _mapNum, probeLoc) == kBlockageNone) {
-				//  If we're dropping the object on a TAI, make sure
-				//  we call the correct drop function
-				if (sti.surfaceTAG == nullptr) {
-					obj->drop(
-					    thisID(),
-					    Location(probeLoc, _data.parentID),
-					    count);
-				} else {
-					obj->dropOn(
-					    thisID(),
-					    sti.surfaceTAG,
-					    Location(probeLoc, _data.parentID),
-					    count);
-				}
+				dropInventoryAt(obj, probeLoc, sti, count);
 
 				return;
 			}

@@ -154,6 +154,73 @@ static bool nearbyStepTraversable(TilePoint fromSubPt, int16 mapNum, int16 dir) 
 	return true;
 }
 
+struct NearbyExpansion {
+	int16 map;
+	TilePoint tile, center;
+	int32 distance;
+};
+static void expandNearbyCells(const QueueItem &qi, const NearbyExpansion &context,
+							  SimpleCellArray &cells) {
+	const auto &[_mapNum, centerTileCoords, _centerPt, distFromCenter] = context;
+	SimpleCellArray *cellArray1 = &cells;
+	StaticTilePoint *tDir;
+	int16 dir;
+	for (dir = kDirUpLeft; dir <= kDirUpRight; dir += 2) {
+		uint32 terrain;
+		uint8 *cell;
+		TilePoint testPt;
+		StandingTileInfo sti;
+
+		uint16 *moveMask = &sTerrainMasks[dir - 1];
+
+		tDir = &tDirTable2[dir];
+		cell = &(*cellArray1)[qi.u + tDir->u][qi.v + tDir->v];
+
+		//  Only visit each cell once. Do this before terrain
+		//  is checked, to save time.
+		if (*cell & cellVisited)
+			continue;
+
+		testPt = _centerPt + tDirTable3[dir];
+
+		//  Get info about the terrain at that point
+		terrain =
+			tileTerrain(_mapNum, centerTileCoords, moveMask[0], _centerPt.z + 8, _centerPt.z + 68);
+
+		//  Reject if we can't move
+		if ((terrain & (kTerrainImpassable | kTerrainRaised)) && distFromCenter > 0)
+			continue;
+
+		//  Get the height of the terrain at the new point
+		testPt.z = tileSlopeHeight(testPt, _mapNum, 68, &sti);
+
+		//  If it's too high to step, then don't continue
+		//			if (testPt.z - qi.z > kMaxStepHeight) continue;
+		if (!nearbyStepTraversable(_centerPt, _mapNum, dir))
+			continue;
+
+		//  Get info about terrain at new point
+		terrain = tileTerrain(_mapNum, centerTileCoords + *tDir, moveMask[1], testPt.z + 8,
+							  testPt.z + 68);
+
+		//  Reject if terrain allows no entry
+		if (terrain & (kTerrainImpassable | kTerrainRaised))
+			continue;
+
+#if VISUAL6
+		TPLine(_centerPt, testPt);
+#endif
+
+		*cell |= cellVisited;
+
+		//  Push the new point onto the queue->
+		//  (Cost is random so as to allow site selection to
+		//  be somewhat non-deterministic).
+		spush(TilePoint(qi.u + tDir->u, qi.v + tDir->v, testPt.z),
+			  qi.cost + g_vm->_rnd->getRandomNumber(3), dir);
+	}
+}
+
 TilePoint selectNearbySite(ObjectID worldID, const TilePoint &startingCoords, int32 minDist,
                            int32 maxDist,
                            bool offScreenOnly) { // true if we want it off-screen
@@ -222,84 +289,20 @@ TilePoint selectNearbySite(ObjectID worldID, const TilePoint &startingCoords, in
 
 		//  If this is the best cell found so far, and it is not
 		//  occupied, then mark it as the best cell.
-		if (rating > bestRating && !((*cellArray1)[qi.u][qi.v] & cellOccupied)) {
-			bool cellOK = true;
-
-			//  if this point is on-screen, we might want to reject it...
-			cellOK = nearbySiteVisible(_centerPt, offScreenOnly);
-
-			//  Save closest point encountered.
-			if (cellOK) {
-				_bestLoc.u = qi.u;
-				_bestLoc.v = qi.v;
-				_bestLoc.z = qi.z;
-				bestRating = rating;
-
-				if (rating >= bestPossible)
-					break;
-			}
+		if (rating > bestRating && !((*cellArray1)[qi.u][qi.v] & cellOccupied) &&
+			nearbySiteVisible(_centerPt, offScreenOnly)) {
+			_bestLoc.u = qi.u;
+			_bestLoc.v = qi.v;
+			_bestLoc.z = qi.z;
+			bestRating = rating;
+			if (rating >= bestPossible)
+				break;
 		}
 
 		if (distFromCenter >= maxDist)
 			continue;
 
-		for (dir = kDirUpLeft; dir <= kDirUpRight; dir += 2) {
-			uint32 terrain;
-			uint8 *cell;
-			TilePoint testPt;
-			StandingTileInfo sti;
-
-			uint16 *moveMask = &sTerrainMasks[dir - 1];
-
-			tDir = &tDirTable2[dir];
-			cell = &(*cellArray1)[qi.u + tDir->u][qi.v + tDir->v];
-
-			//  Only visit each cell once. Do this before terrain
-			//  is checked, to save time.
-			if (*cell & cellVisited)
-				continue;
-
-			testPt = _centerPt + tDirTable3[dir];
-
-			//  Get info about the terrain at that point
-			terrain = tileTerrain(_mapNum, centerTileCoords, moveMask[0], _centerPt.z + 8,
-			                      _centerPt.z + 68);
-
-			//  Reject if we can't move
-			if (terrain & (kTerrainImpassable | kTerrainRaised)) {
-				//  But only if this is isn't the center point
-				if (distFromCenter > 0)
-					continue;
-			}
-
-			//  Get the height of the terrain at the new point
-			testPt.z = tileSlopeHeight(testPt, _mapNum, 68, &sti);
-
-			//  If it's too high to step, then don't continue
-			//			if (testPt.z - qi.z > kMaxStepHeight) continue;
-			if (!nearbyStepTraversable(_centerPt, _mapNum, dir))
-				continue;
-
-			//  Get info about terrain at new point
-			terrain = tileTerrain(_mapNum, centerTileCoords + *tDir, moveMask[1], testPt.z + 8,
-			                      testPt.z + 68);
-
-			//  Reject if terrain allows no entry
-			if (terrain & (kTerrainImpassable | kTerrainRaised))
-				continue;
-
-#if VISUAL6
-			TPLine(_centerPt, testPt);
-#endif
-
-			*cell |= cellVisited;
-
-			//  Push the new point onto the queue->
-			//  (Cost is random so as to allow site selection to
-			//  be somewhat non-deterministic).
-			spush(TilePoint(qi.u + tDir->u, qi.v + tDir->v, testPt.z),
-			      qi.cost + g_vm->_rnd->getRandomNumber(3), dir);
-		}
+		expandNearbyCells(qi, {_mapNum, centerTileCoords, _centerPt, distFromCenter}, *cellArray1);
 	}
 
 	free(cellArray1);

@@ -319,10 +319,17 @@ private:
 	bool prepareWalk(WalkState &state);
 	void findWalkTarget(WalkState &state);
 	void chooseWalkStep(WalkState &state);
+	void finishBlockedWalk(WalkState &state);
+	void advanceWalkPosition(WalkState &state);
 	void finishWalkStep(WalkState &state);
 	bool finishObjectInteraction(Native::List<MotionTask *>::iterator it, int16 expectedType);
 	bool useObjectNow(Native::List<MotionTask *>::iterator it);
 	void readWalkState(Native::InSaveFile *in);
+	int32 walkArchiveSize();
+	void writeBallisticState(Native::MemoryWriteStreamDynamic *out);
+	void writeObjectActionState(Native::MemoryWriteStreamDynamic *out);
+	void writeAttackState(Native::MemoryWriteStreamDynamic *out);
+	void writeParryState(Native::MemoryWriteStreamDynamic *out);
 	void writeWalkState(Native::MemoryWriteStreamDynamic *out);
 	void continueWalkAnimation(WalkState &state);
 	void advanceWalkAnimation(WalkState &state, int16 action);
@@ -339,6 +346,7 @@ private:
 	//  Offensive combat actions
 	void twoHandedSwingAction();
 	void oneHandedSwingAction();
+	void releaseBowProjectile();
 	void fireBowAction();
 	void castSpellAction();
 	void useWandAction();
@@ -368,6 +376,7 @@ private:
 	void defensiveMeleeAction();
 
 	//  Retrieve the next waypoint from the path list.
+	bool requestNextWayPoint();
 	bool nextWayPoint();
 	bool checkWalk(int16, int16, int16, TilePoint &);
 

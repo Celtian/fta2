@@ -527,7 +527,9 @@ void gPort::drawTextInBox(
 *   SYNOPSIS
 *       width = TextWidth( font, str, len, styles );
 *
-*       int16 TextWidth( gFont *, char *, int16, int16 );
+*
+
+int16 TextWidth( gFont *, char *, int16, int16 );
 *
 *   FUNCTION
 *       This function computes the length of a text string in pixels
@@ -548,6 +550,18 @@ void gPort::drawTextInBox(
 *
 **********************************************************************
 */
+static void addTextStyleWidth(int16 &count, gFont *font, int16 styles) {
+	if (styles & kTextStyleItalics) {
+		count += (font->baseLine + 1) / 2 + (font->height - font->baseLine - 1) / 2;
+	}
+	if (styles & kTextStyleOutline)
+		count += 2;
+	else if (styles & kTextStyleThickOutline)
+		count += 4;
+	if (styles & kTextStyleShadow)
+		count += 1;
+}
+
 int16 TextWidth(gFont *font, const char *s, int16 length, int16 styles) {
 	font = Native::localizedFont(font, Native::language());
 	int16           count = 0;
@@ -564,16 +578,7 @@ int16 TextWidth(gFont *font, const char *s, int16 length, int16 styles) {
 		count += font->charKern[chr] + font->charSpace[chr];
 	}
 
-	if (styles & kTextStyleItalics) {
-		count += (font->baseLine + 1) / 2 +
-		         (font->height - font->baseLine - 1) / 2;
-	}
-	if (styles & kTextStyleOutline)
-		count += 2;
-	else if (styles & kTextStyleThickOutline)
-		count += 4;
-	if (styles & kTextStyleShadow)
-		count += 1;
+	addTextStyleWidth(count, font, styles);
 
 	return count;
 }

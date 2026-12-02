@@ -171,6 +171,14 @@ static void fillRipPlatform(RipTable *ripTable, Platform *p, int16 &tilesToGo) {
 	}
 }
 
+static void fillRipPlatforms(RipTable *table, MetaTile *meta, uint start, int16 &tilesToGo) {
+	for (uint i = start; i < kMaxPlatforms && tilesToGo > 0; i++) {
+		Platform *platform = meta->fetchPlatform(g_vm->_currentMapNum, i);
+		if (platform)
+			fillRipPlatform(table, platform, tilesToGo);
+	}
+}
+
 void buildRipTable(uint16 ripID, RipTable *ripTable, MetaTile *mt) {
 	const int32 initVal = ((int32)maxint16 << 16) | maxint16;
 	int32 *initPtr = (int32 *)ripTable->zTable;
@@ -200,12 +208,7 @@ void buildRipTable(uint16 ripID, RipTable *ripTable, MetaTile *mt) {
 		if (p->roofRipID() != ripID)
 			continue;
 
-		for (; i < kMaxPlatforms && tilesToGo > 0; i++) {
-			if ((p = mt->fetchPlatform(g_vm->_currentMapNum, i)) == nullptr)
-				continue;
-
-			fillRipPlatform(ripTable, p, tilesToGo);
-		}
+		fillRipPlatforms(ripTable, mt, i, tilesToGo);
 
 		break;
 	}

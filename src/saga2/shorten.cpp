@@ -92,6 +92,14 @@ void readLpcCoefficients(RiceReader &reader, std::array<int32, kMaxHistory> &coe
 	}
 }
 
+void configureFixedPredictor(std::array<int32, kMaxHistory> &coefficients, unsigned order) {
+	coefficients[0] = order;
+	if (order >= 2)
+		coefficients[1] = order == 2 ? -1 : -3;
+	if (order == 3)
+		coefficients[2] = 1;
+}
+
 void decodePredictor(RiceReader &reader, std::vector<int32> &data, const PredictorBlock &block) {
 	const auto [command, version, maxLpc, wrap, blockSize, energy, center] = block;
 	unsigned order = command <= 3 ? command : 0;
@@ -104,11 +112,7 @@ void decodePredictor(RiceReader &reader, std::vector<int32> &data, const Predict
 		for (unsigned i = wrap - order; i < wrap; ++i)
 			data[i] = checkedSample(int64(data[i]) - center);
 	} else if (order) {
-		coefficients[0] = order;
-		if (order >= 2)
-			coefficients[1] = order == 2 ? -1 : -3;
-		if (order == 3)
-			coefficients[2] = 1;
+		configureFixedPredictor(coefficients, order);
 	}
 	for (unsigned i = 0; i < blockSize; ++i) {
 		int64 value = 0;
@@ -185,6 +189,31 @@ void appendPcmBlock(std::vector<byte> &output, const std::array<std::vector<int3
 	}
 }
 
+int residualEnergy(RiceReader &reader, unsigned command, unsigned version) {
+	const uint32 residual = command == 8 ? 0 : reader.rice(3);
+	if (residual > 31)
+		throw std::runtime_error("Invalid Shorten residual size");
+	const int energy = int(residual) - (version == 0 && command != 8 ? 1 : 0);
+	if (energy < -1 || energy > 30)
+		throw std::runtime_error("Invalid Shorten residual size");
+	return energy;
+}
+
+void readVerbatimBytes(RiceReader &reader, std::vector<byte> &output) {
+	unsigned count = reader.rice(5);
+	if (count > kMaxDecodedBytes - output.size())
+		throw std::runtime_error("Invalid Shorten verbatim length");
+	while (count--)
+		appendDecodedByte(output, byte(reader.rice(8)));
+}
+
+unsigned readBlockSize(RiceReader &reader, unsigned blockSize, unsigned version, unsigned channel) {
+	const unsigned next = reader.integer(std::bit_width(blockSize) - 1, version);
+	if (channel || !next || next > kMaxBlock)
+		throw std::runtime_error("Invalid Shorten block size");
+	return next;
+}
+
 std::vector<byte> decode(Native::ReadStream& stream, byte& flags) {
     byte header[5];
     if (stream.read(header, sizeof(header)) != sizeof(header) || memcmp(header, "ajkg", 4) != 0 ||
@@ -233,10 +262,8 @@ std::vector<byte> decode(Native::ReadStream& stream, byte& flags) {
             return output;
         }
         if (command == 5) { // Block size.
-            const unsigned next = reader.integer(std::bit_width(blockSize) - 1, version);
-            if (channel || !next || next > kMaxBlock)
-                throw std::runtime_error("Invalid Shorten block size");
-            blockSize = next;
+			const unsigned next = readBlockSize(reader, blockSize, version, channel);
+			blockSize = next;
             for (unsigned c = 0; c < channels; ++c)
                 buffer[c].resize(wrap + blockSize);
             continue;
@@ -248,22 +275,13 @@ std::vector<byte> decode(Native::ReadStream& stream, byte& flags) {
             continue;
         }
         if (command == 9) { // Verbatim bytes (raw SAGA2 streams have no WAV header).
-            unsigned count = reader.rice(5);
-            if (count > kMaxDecodedBytes - output.size())
-                throw std::runtime_error("Invalid Shorten verbatim length");
-            while (count--)
-				appendDecodedByte(output, byte(reader.rice(8)));
+			readVerbatimBytes(reader, output);
 			continue;
 		}
         if (command > 8)
             throw std::runtime_error("Unknown Shorten command");
-        const uint32 residual = command == 8 ? 0 : reader.rice(3);
-        if (residual > 31)
-            throw std::runtime_error("Invalid Shorten residual size");
-        const int energy = int(residual) - (version == 0 && command != 8 ? 1 : 0);
-        if (energy < -1 || energy > 30)
-            throw std::runtime_error("Invalid Shorten residual size");
-        auto& data = buffer[channel];
+		const int energy = residualEnergy(reader, command, version);
+		auto& data = buffer[channel];
         auto& offset = offsets[channel];
 		const int64 center = predictorCenter(offset, {meanCount, version, blockSize, wrap, shift});
 		decodePredictor(reader, data, {command, version, maxLpc, wrap, blockSize, energy, center});

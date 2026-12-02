@@ -119,6 +119,9 @@ private:
 	bool advanceSpeechButton(int16 &buttonNum, int16 &buttonChars, int16 &lineChars,
 							 char *&lineText);
 	void drawTextBitmap();
+	void checkLocalizedBounds();
+	void startVoice();
+	void startTalkAnimation();
 	bool setupActive();                  // render speech into temp image
 	bool displayText();
 	int16 fits(int16 space);

@@ -953,6 +953,8 @@ class TileIterator {
 	TileRegion          _region,
 	                    _tCoordsReg;
 
+	void clipToRegion();
+	bool advancePlatform();
 	bool iterate();
 
 public:

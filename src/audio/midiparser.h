@@ -436,10 +436,17 @@ protected:
 	 * the track has been (partially) looped to prevent the timestamps
 	 * from overflowing.
 	 */
+	void subtractTrackingTime(uint32 time, uint32 tick);
+	void finishTimer(uint32 endTime, bool loopEvent);
 	virtual void rebaseTracking();
 	virtual bool processEvent(const EventInfo &info, bool fireEvents = true);
 
 	void activeNote(byte channel, byte note, bool active);
+	struct HangingSelection {
+		NoteTimer *slot;
+		bool keepExisting;
+	};
+	HangingSelection selectHangingNote(byte channel, byte note, uint32 timeLeft, bool recycle);
 	void hangingNote(byte channel, byte note, uint32 ticksLeft, bool recycle = true);
 	void hangAllActiveNotes();
 

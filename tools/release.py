@@ -62,6 +62,20 @@ def git(root, *args):
     return result.stdout.strip()
 
 
+def commit_version_changes(root, tag, originals, changes):
+    paths = [str(path.relative_to(root)) for path in changes]
+    try:
+        for path, content in changes.items():
+            path.write_bytes(content)
+        git(root, "add", "--", *paths)
+        git(root, "commit", "-m", f"chore(release): {tag}")
+    except (OSError, ValueError):
+        for path, content in originals.items():
+            path.write_bytes(content)
+        git(root, "reset", "--", *paths)
+        raise
+
+
 def prepare_version(root, part, dry_run=False):
     version, originals, changes = version_changes(root, part)
     tag = "v" + version
@@ -74,17 +88,7 @@ def prepare_version(root, part, dry_run=False):
         raise ValueError("Commit or stash working-tree changes before preparing a version")
     if git(root, "tag", "--list", tag):
         raise ValueError(f"Tag already exists: {tag}")
-    paths = [str(path.relative_to(root)) for path in changes]
-    try:
-        for path, content in changes.items():
-            path.write_bytes(content)
-        git(root, "add", "--", *paths)
-        git(root, "commit", "-m", f"chore(release): {tag}")
-    except (OSError, ValueError):
-        for path, content in originals.items():
-            path.write_bytes(content)
-        git(root, "reset", "--", *paths)
-        raise
+    commit_version_changes(root, tag, originals, changes)
     try:
         git(root, "tag", "-a", tag, "-m", f"Community Edition {version} development alpha")
     except ValueError as error:
@@ -122,6 +126,60 @@ def runtime_names(version):
     return {f"fta2-ce-{version}-{platform}.zip" for platform in PLATFORMS}
 
 
+def complete_manifest(archive, root, members):
+    payloads = {str(member.relative_to(root)): archive.read(info)
+                for info, member in members if not info.is_dir() and
+                member.parts[1:2] in (("data",), ("media",))}
+    verify_payloads(payloads)
+    try:
+        package_manifest = json.loads(archive.read(f"{root}/bin/package.json"))
+        files = {name.removeprefix("data/"): {
+            "size": len(payload), "sha256": hashlib.sha256(payload).hexdigest()}
+            for name, payload in payloads.items() if name.startswith("data/")}
+        voice = payloads["media/FTAVOICE.HRS"]
+        expected_voice = {"file": "media/FTAVOICE.HRS", "size": len(voice),
+                          "sha256": hashlib.sha256(voice).hexdigest(), "recordings": 4320,
+                          "license": "Original game audio; not relicensed under the engine GPL"}
+        expected = {"files": files, "voice": expected_voice,
+                    "profile": "english-dos-a7413ddf", "schema_version": 1}
+        if any(package_manifest[key] != value for key, value in expected.items()):
+            raise ValueError("Complete package provenance does not match its contents")
+    except (KeyError, TypeError) as error:
+        raise ValueError("Complete package is missing its data/source provenance") from error
+    return package_manifest
+
+
+def embedded_source_manifest(payload, root, source_name, version):
+    with tempfile.TemporaryDirectory() as temporary:
+        source_path = Path(temporary) / source_name
+        source_path.write_bytes(payload)
+        _, expected_manifest = source_additions(source_path, root)
+        with ZipFile(source_path) as source:
+            content = source.read(f"{source_name.removesuffix('.zip')}/CMakeLists.txt")
+            if cmake_version(content.decode("utf-8")) != version:
+                raise ValueError("Embedded source CMake version does not match release")
+            if source.testzip() is not None:
+                raise ValueError("Embedded source ZIP failed its CRC check")
+    return expected_manifest
+
+
+def engine_members(root, members, complete):
+    return [(info, member) for info, member in members
+                           if member.parts[1:2] != ("source",) and not (complete and
+                           (member.parts[1:2] in (("data",), ("media",)) or
+                            str(member.relative_to(root)) == "bin/package.json"))]
+
+
+def validate_embedded_source_members(root, members, source_name, complete):
+    actual_source = {str(member.relative_to(root)) for info, member in members
+                     if not info.is_dir()}
+    expected_source = {f"source/{source_name}"}
+    if not complete:
+        expected_source.add("source/manifest.json")
+    if actual_source != expected_source:
+        raise ValueError("Runtime ZIP must embed exactly its corresponding source and manifest")
+
+
 def audit_bundle(path, version, complete=False):
     if path.name not in runtime_names(version):
         raise ValueError(f"Unexpected release asset: {path.name}")
@@ -135,50 +193,14 @@ def audit_bundle(path, version, complete=False):
                           if member.parts[1:2] == ("source",)]
         package_manifest = None
         if complete:
-            payloads = {str(member.relative_to(root)): archive.read(info)
-                        for info, member in members if not info.is_dir() and
-                        member.parts[1:2] in (("data",), ("media",))}
-            verify_payloads(payloads)
-            try:
-                package_manifest = json.loads(archive.read(f"{root}/bin/package.json"))
-                files = {name.removeprefix("data/"): {
-                    "size": len(payload), "sha256": hashlib.sha256(payload).hexdigest()}
-                    for name, payload in payloads.items() if name.startswith("data/")}
-                voice = payloads["media/FTAVOICE.HRS"]
-                expected_voice = {"file": "media/FTAVOICE.HRS", "size": len(voice),
-                                  "sha256": hashlib.sha256(voice).hexdigest(), "recordings": 4320,
-                                  "license": "Original game audio; not relicensed under the engine GPL"}
-                if (package_manifest["files"] != files or package_manifest["voice"] != expected_voice or
-                        package_manifest["profile"] != "english-dos-a7413ddf" or
-                        package_manifest["schema_version"] != 1):
-                    raise ValueError("Complete package provenance does not match its contents")
-            except (KeyError, TypeError) as error:
-                raise ValueError("Complete package is missing its data/source provenance") from error
-        runtime_members = [(info, member) for info, member in members
-                           if member.parts[1:2] != ("source",) and not (complete and
-                           (member.parts[1:2] in (("data",), ("media",)) or
-                            str(member.relative_to(root)) == "bin/package.json"))]
+            package_manifest = complete_manifest(archive, root, members)
+        runtime_members = engine_members(root, members, complete)
         validate_runtime_layout(root, runtime_members)
-        actual_source = {str(member.relative_to(root)) for info, member in source_members
-                         if not info.is_dir()}
-        expected_source = {f"source/{source_name}"}
-        if not complete:
-            expected_source.add("source/manifest.json")
-        if actual_source != expected_source:
-            raise ValueError("Runtime ZIP must embed exactly its corresponding source and manifest")
+        validate_embedded_source_members(root, source_members, source_name, complete)
         payload = archive.read(f"{root}/source/{source_name}")
         manifest = (package_manifest.get("source") if complete else
                     json.loads(archive.read(f"{root}/source/manifest.json")))
-        with tempfile.TemporaryDirectory() as temporary:
-            source_path = Path(temporary) / source_name
-            source_path.write_bytes(payload)
-            _, expected_manifest = source_additions(source_path, root)
-            with ZipFile(source_path) as source:
-                content = source.read(f"{source_name.removesuffix('.zip')}/CMakeLists.txt")
-                if cmake_version(content.decode("utf-8")) != version:
-                    raise ValueError("Embedded source CMake version does not match release")
-                if source.testzip() is not None:
-                    raise ValueError("Embedded source ZIP failed its CRC check")
+        expected_manifest = embedded_source_manifest(payload, root, source_name, version)
         if manifest != expected_manifest:
             raise ValueError("Embedded source checksum/size manifest does not match its contents")
         if archive.testzip() is not None:
@@ -221,26 +243,42 @@ def complete_packages(assets, data, voice, output, version):
     return output
 
 
-def checksums(assets, version, all_platforms=False, complete=False):
-    paths = sorted(assets.iterdir())
+def checksum_record(path):
+    with path.open("rb") as stream:
+        hasher = hashlib.sha256()
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            hasher.update(block)
+    return f"{hasher.hexdigest()}  {path.name}\n"
+
+
+def validate_asset_names(paths, version, all_platforms):
     names = {path.name for path in paths}
     expected = runtime_names(version)
     if not paths or names - expected or any(not path.is_file() or path.is_symlink() for path in paths):
         raise ValueError("Release assets must contain only matching public runtime ZIPs")
     if all_platforms and names != expected:
         raise ValueError("Release requires Linux x64, Windows x64 and macOS universal ZIPs")
+
+
+def checksums(assets, version, all_platforms=False, complete=False):
+    paths = sorted(assets.iterdir())
+    validate_asset_names(paths, version, all_platforms)
     records = []
     for path in paths:
         audit_bundle(path, version, complete=complete)
-        with path.open("rb") as stream:
-            hasher = hashlib.sha256()
-            for block in iter(lambda: stream.read(1024 * 1024), b""):
-                hasher.update(block)
-        records.append(f"{hasher.hexdigest()}  {path.name}\n")
+        records.append(checksum_record(path))
     destination = assets / "SHA256SUMS"
     with destination.open("x", encoding="utf-8", newline="\n") as stream:
         stream.writelines(records)
     return destination
+
+
+def resolve_command(args):
+    target = resolve_target(ROOT, args.tag, args.ref)
+    if args.github_output:
+        with args.github_output.open("a", encoding="utf-8", newline="\n") as stream:
+            stream.writelines(f"{key}={value}\n" for key, value in target.items())
+    return json.dumps(target)
 
 
 def main():
@@ -274,11 +312,7 @@ def main():
         if args.command in ("patch", "minor", "major"):
             result = prepare_version(ROOT, args.command, args.dry_run)
         elif args.command == "resolve":
-            target = resolve_target(ROOT, args.tag, args.ref)
-            if args.github_output:
-                with args.github_output.open("a", encoding="utf-8", newline="\n") as stream:
-                    stream.writelines(f"{key}={value}\n" for key, value in target.items())
-            result = json.dumps(target)
+            result = resolve_command(args)
         elif args.command == "version":
             if args.tag:
                 verify_tag(version, args.tag)

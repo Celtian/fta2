@@ -94,6 +94,7 @@ class PathTileRegion {
 		uint16 flags = 0;
 	};
 	void fetchActiveGroup(SubMetaPlatform &context, int u, int v, TileRef *tr);
+	void fetchPlatformCells(SubMetaPlatform &context, Platform *platform);
 	void fetchSubMeta(const TilePoint &subMeta);
 
   public:

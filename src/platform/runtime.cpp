@@ -101,27 +101,22 @@ SeekableReadStream* SeekableReadStream::readStream(uint32 n) {
     auto actual = read(p, n);
     return new MemoryReadStream(p, actual, DisposeAfterUse::YES);
 }
+static Path findCaseInsensitiveChild(const Path& parent, const Path& component) {
+    if (!std::filesystem::is_directory(parent))
+        return {};
+    for (const auto& entry : std::filesystem::directory_iterator(parent))
+        if (Path(entry.path().filename()).toString().equalsIgnoreCase(component.toString()))
+            return entry.path();
+    return {};
+}
 static Path resolveCaseInsensitive(const Path& base, const Path& name) {
     Path current = base;
-
     for (const auto& component : name) {
-        if (component == "..") {
+        if (component == "..")
             return {};
-        }
-        bool matched = false;
-        if (std::filesystem::is_directory(current))
-            for (const auto& entry : std::filesystem::directory_iterator(current)) {
-                if (Path(entry.path().filename())
-                        .toString()
-                        .equalsIgnoreCase(Path(component).toString())) {
-                    current = entry.path();
-                    matched = true;
-                    break;
-                }
-            }
-        if (!matched) {
+        current = findCaseInsensitiveChild(current, Path(component));
+        if (current.empty())
             return {};
-        }
     }
     return current;
 }

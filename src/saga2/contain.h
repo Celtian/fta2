@@ -196,9 +196,15 @@ private:
 	TilePoint _spellDragSlot;
 	Point16 _spellDragStart;
 	bool _spellDragging = false;
+	bool canStartSpellDrag(const gPanelMessage &msg, GameObject *slotObject,
+						   GameObject *mouseObject) const;
+	bool canSwapInView(Point16 position, GameObject *source) const;
+	void releaseSpellDrag(gPanelMessage &msg);
 	bool validSpellDrag() const;
 	bool gridDropInside(Point16 position) const;
 	void drawEmptySlots(gPort &port, Point16 origin);
+	void dispatchDroppedObject(gPanelMessage &msg, GameObject *mouseObject, GameObject *slotObject,
+							   uint16 mouseSet);
 	void dispatchHeldObject(gPanelMessage &msg, GameObject *mouseObject, GameObject *slotObject);
 	bool trySwapPhysical(Point16 position, GameObject *source, GameObject *target, int16 count);
 
@@ -567,6 +573,7 @@ public:
 
 	//  Set which player is viewing the container windows.
 	void setPlayerNum(PlayerActorID playerNum);
+	void performContainerAction(ContainerNode *node);
 	void doDeferredActions();
 	void setUpdate(ObjectID id);
 };

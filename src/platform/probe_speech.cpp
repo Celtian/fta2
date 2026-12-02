@@ -186,21 +186,12 @@ void SpeechFallbackProbe::tick() {
     }
 }
 
-void verifyVoicePlayback(const Path& output) {
-    auto require = [](bool value, const char* message) {
-        if (!value)
-            throw std::runtime_error(std::string("Voice probe: ") + message);
-    };
-    auto vm = Saga2::g_vm;
-    auto audio = vm->_audio;
-    auto mixer = g_platform->getMixer();
-    require(vm->_speechVoice, "validated voice archive was not enabled");
-    require(Saga2::speechList.speechCount() == 0, "unexpected initial dialogue");
-    const auto rng = vm->_rnd->getSeed();
-    const auto actor = Saga2::getCenterActorID();
-    const auto position = Saga2::centerActorCoords();
-    const auto subtitles = ConfMan.getBool("subtitles");
-    const auto volume = ConfMan.getInt("speech_volume");
+static void voiceProbeRequire(bool value, const char* message) {
+    if (!value)
+        throw std::runtime_error(std::string("Voice probe: ") + message);
+}
+static void findVoiceRecordings(std::array<uint32, 3>& ids, std::array<int, 2>& samples) {
+    auto require = voiceProbeRequire;
     std::ifstream input(voiceArchive.c_str(), std::ios::binary);
     byte header[12];
     require(bool(input.read(reinterpret_cast<char*>(header), 12)), "cannot read voice header");
@@ -208,8 +199,6 @@ void verifyVoicePlayback(const Path& output) {
     require(bool(input.read(reinterpret_cast<char*>(header), 12)) && !memcmp(header, "TALK", 4),
             "voice group is missing");
     const uint32 table = READ_LE_UINT32(header + 4), length = READ_LE_UINT32(header + 8);
-    std::array<uint32, 3> ids{};
-    std::array<int, 2> samples{};
     unsigned found = 0;
     for (uint32 entry = 0; entry < length && found < 2; entry += 12) {
         input.seekg(table + entry);
@@ -225,16 +214,39 @@ void verifyVoicePlayback(const Path& output) {
         samples[found++] = small;
     }
     require(found == 2, "not enough test recordings");
-    auto drain = [&] {
-        int ticks = 0;
-        while (audio->saying(ids[0]) || audio->saying(ids[1])) {
-            require(++ticks < 20000, "voice queue did not finish");
-            if (audio->playFlag())
-                audio->playMe();
-            mixer->advance(4800);
-        }
-        require(!audio->talking(), "finished voice still playing");
-    };
+}
+
+static void drainVoiceQueue(const std::array<uint32, 3>& ids) {
+    auto audio = Saga2::g_vm->_audio;
+    auto mixer = g_platform->getMixer();
+    auto require = voiceProbeRequire;
+
+    int ticks = 0;
+    while (audio->saying(ids[0]) || audio->saying(ids[1])) {
+        require(++ticks < 20000, "voice queue did not finish");
+        if (audio->playFlag())
+            audio->playMe();
+        mixer->advance(4800);
+    }
+    require(!audio->talking(), "finished voice still playing");
+}
+
+void verifyVoicePlayback(const Path& output) {
+    auto require = voiceProbeRequire;
+    auto vm = Saga2::g_vm;
+    auto audio = vm->_audio;
+    auto mixer = g_platform->getMixer();
+    require(vm->_speechVoice, "validated voice archive was not enabled");
+    require(Saga2::speechList.speechCount() == 0, "unexpected initial dialogue");
+    const auto rng = vm->_rnd->getSeed();
+    const auto actor = Saga2::getCenterActorID();
+    const auto position = Saga2::centerActorCoords();
+    const auto subtitles = ConfMan.getBool("subtitles");
+    const auto volume = ConfMan.getInt("speech_volume");
+    std::array<uint32, 3> ids{};
+    std::array<int, 2> samples{};
+    findVoiceRecordings(ids, samples);
+    auto drain = [&] { drainVoiceQueue(ids); };
     uint32 missing[] = {ids[0], MKTAG('Z', '9', '9', '9'), 0};
     require(!Saga2::sayVoice(missing) && audio->_speechQueue.empty(),
             "partially missing utterance was queued");

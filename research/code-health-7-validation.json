@@ -1,0 +1,1114 @@
+{
+  "date": "2026-12-02",
+  "baseline_commit": "7f50ce11f5d7fd33a8450dd88e2231a233e0cdbe",
+  "purpose": "Raise every measured file to Code Health 7.0 or above while preserving original engine behavior.",
+  "threshold": 7.0,
+  "threshold_passed": true,
+  "measurement": {
+    "scope": "All .cpp, .h and .py files under src/, tests/ and tools/.",
+    "attempted": 346,
+    "scored": 285,
+    "unscored": 61,
+    "minimum": 7
+  },
+  "original_files": [
+    {
+      "path": "src/saga2/target.cpp",
+      "before": 6.51,
+      "after": 7.55
+    },
+    {
+      "path": "src/audio/nuked.cpp",
+      "before": 6.52,
+      "after": 7.04
+    },
+    {
+      "path": "src/saga2/effects.cpp",
+      "before": 6.52,
+      "after": 7.07
+    },
+    {
+      "path": "src/saga2/path_terrain.cpp",
+      "before": 6.52,
+      "after": 7.64
+    },
+    {
+      "path": "src/audio/midiparser.cpp",
+      "before": 6.54,
+      "after": 7
+    },
+    {
+      "path": "src/saga2/path_nearby.cpp",
+      "before": 6.55,
+      "after": 7.9
+    },
+    {
+      "path": "src/platform/probe_spell_order.cpp",
+      "before": 6.56,
+      "after": 7.18
+    },
+    {
+      "path": "src/saga2/container_input.cpp",
+      "before": 6.56,
+      "after": 7.08
+    },
+    {
+      "path": "src/saga2/tilemode.cpp",
+      "before": 6.56,
+      "after": 7.09
+    },
+    {
+      "path": "tools/release.py",
+      "before": 6.56,
+      "after": 7.03
+    },
+    {
+      "path": "src/saga2/object_view.cpp",
+      "before": 6.57,
+      "after": 7.43
+    },
+    {
+      "path": "src/platform/widescreen_options_probe.cpp",
+      "before": 6.58,
+      "after": 7.08
+    },
+    {
+      "path": "src/saga2/document.cpp",
+      "before": 6.59,
+      "after": 7.55
+    },
+    {
+      "path": "src/saga2/panel_input.cpp",
+      "before": 6.59,
+      "after": 7.22
+    },
+    {
+      "path": "src/saga2/speech.cpp",
+      "before": 6.59,
+      "after": 7.37
+    },
+    {
+      "path": "src/saga2/tile_platform.cpp",
+      "before": 6.59,
+      "after": 7.27
+    },
+    {
+      "path": "src/saga2/terrain.cpp",
+      "before": 6.62,
+      "after": 7.04
+    },
+    {
+      "path": "src/saga2/contain.cpp",
+      "before": 6.63,
+      "after": 7.1
+    },
+    {
+      "path": "src/saga2/path.cpp",
+      "before": 6.63,
+      "after": 7.25
+    },
+    {
+      "path": "src/platform/runtime.cpp",
+      "before": 6.64,
+      "after": 7.16
+    },
+    {
+      "path": "tools/localization.py",
+      "before": 6.64,
+      "after": 7.09
+    },
+    {
+      "path": "src/platform/probe.cpp",
+      "before": 6.65,
+      "after": 7.08
+    },
+    {
+      "path": "src/saga2/motion_archive.cpp",
+      "before": 6.66,
+      "after": 7.73
+    },
+    {
+      "path": "src/saga2/objects.cpp",
+      "before": 6.68,
+      "after": 7.01
+    },
+    {
+      "path": "tools/integration_widescreen.py",
+      "before": 6.71,
+      "after": 7.05
+    },
+    {
+      "path": "src/audio/midiparser_xmidi.cpp",
+      "before": 6.72,
+      "after": 7.74
+    },
+    {
+      "path": "src/saga2/motion_walk.cpp",
+      "before": 6.74,
+      "after": 7.32
+    },
+    {
+      "path": "src/saga2/interface_indicators.cpp",
+      "before": 6.76,
+      "after": 7.17
+    },
+    {
+      "path": "src/saga2/shorten.cpp",
+      "before": 6.76,
+      "after": 7
+    },
+    {
+      "path": "src/platform/probe_carried_storage.cpp",
+      "before": 6.77,
+      "after": 7.03
+    },
+    {
+      "path": "src/saga2/actor_behavior.cpp",
+      "before": 6.79,
+      "after": 7.43
+    },
+    {
+      "path": "src/saga2/object_iterators.cpp",
+      "before": 6.79,
+      "after": 7.43
+    },
+    {
+      "path": "src/saga2/gdraw.cpp",
+      "before": 6.8,
+      "after": 7.09
+    },
+    {
+      "path": "src/saga2/motion_attack.cpp",
+      "before": 6.81,
+      "after": 7.19
+    },
+    {
+      "path": "src/platform/saves.cpp",
+      "before": 6.82,
+      "after": 7.77
+    },
+    {
+      "path": "src/saga2/beegee.cpp",
+      "before": 6.82,
+      "after": 7.23
+    },
+    {
+      "path": "src/audio/miles_adlib.cpp",
+      "before": 6.83,
+      "after": 7.01
+    },
+    {
+      "path": "src/platform/localization_options_probe.cpp",
+      "before": 6.84,
+      "after": 7.33
+    },
+    {
+      "path": "src/saga2/gtext.cpp",
+      "before": 6.84,
+      "after": 7.03
+    },
+    {
+      "path": "src/saga2/blitters.cpp",
+      "before": 6.85,
+      "after": 7.02
+    },
+    {
+      "path": "src/saga2/actor_prototype.cpp",
+      "before": 6.86,
+      "after": 7.18
+    },
+    {
+      "path": "tests/runtime_test.cpp",
+      "before": 6.88,
+      "after": 7.11
+    },
+    {
+      "path": "src/platform/probe_speech.cpp",
+      "before": 6.89,
+      "after": 7.13
+    },
+    {
+      "path": "src/saga2/gtextbox.cpp",
+      "before": 6.89,
+      "after": 7.76
+    },
+    {
+      "path": "src/saga2/object_inventory.cpp",
+      "before": 6.89,
+      "after": 7.32
+    },
+    {
+      "path": "src/saga2/tile.cpp",
+      "before": 6.9,
+      "after": 7.32
+    },
+    {
+      "path": "src/platform/probe_mental_scroll.cpp",
+      "before": 6.97,
+      "after": 7.01
+    },
+    {
+      "path": "src/saga2/tile_render.cpp",
+      "before": 6.97,
+      "after": 7.31
+    },
+    {
+      "path": "src/platform/probe_documents.cpp",
+      "before": 6.98,
+      "after": 7.26
+    }
+  ],
+  "lowest_scores": [
+    {
+      "path": "src/audio/midiparser.cpp",
+      "score": 7
+    },
+    {
+      "path": "src/saga2/shorten.cpp",
+      "score": 7
+    },
+    {
+      "path": "src/audio/miles_adlib.cpp",
+      "score": 7.01
+    },
+    {
+      "path": "src/platform/probe_mental_scroll.cpp",
+      "score": 7.01
+    },
+    {
+      "path": "src/saga2/objects.cpp",
+      "score": 7.01
+    },
+    {
+      "path": "src/saga2/blitters.cpp",
+      "score": 7.02
+    },
+    {
+      "path": "tools/release.py",
+      "score": 7.03
+    },
+    {
+      "path": "src/platform/localization_documents_probe.cpp",
+      "score": 7.03
+    },
+    {
+      "path": "src/platform/probe_carried_storage.cpp",
+      "score": 7.03
+    },
+    {
+      "path": "src/saga2/gtext.cpp",
+      "score": 7.03
+    },
+    {
+      "path": "src/audio/nuked.cpp",
+      "score": 7.04
+    },
+    {
+      "path": "src/saga2/terrain.cpp",
+      "score": 7.04
+    },
+    {
+      "path": "tools/integration_widescreen.py",
+      "score": 7.05
+    },
+    {
+      "path": "src/saga2/dispnode.cpp",
+      "score": 7.06
+    },
+    {
+      "path": "src/saga2/effects.cpp",
+      "score": 7.07
+    }
+  ],
+  "full_local_measurement": ".cache/health7/final-scores.json",
+  "source_sha256": {
+    "src/audio/midi.h": "8f471077c808a4dad1ae98fd5f4d59e8186500e4903f880fec917a749c5dfc3d",
+    "src/audio/midiparser.cpp": "9dd22661de6707d97f4edade80e9e656f7f72ccd842b7f814f3606fb019ccea1",
+    "src/audio/midiparser.h": "443ab24cf83759a7f5748436b315184b2d8982080a78394f755ae8fcfaa94735",
+    "src/audio/midiparser_seek.cpp": "26f90fed568293283c63b962cd34e47b3c297b48647775000b0bceea6ed94a78",
+    "src/audio/midiparser_xmidi.cpp": "ee5f4500cbad2f5017802693965d7d03897e662906ff8d31b3a6f04eae013a75",
+    "src/audio/miles_adlib.cpp": "1880ac18be3d32a180023be4dc1d06658db57b7fda930a88e95b7326a5c75ba9",
+    "src/audio/miles_timbres.cpp": "5749931cbbd96ac51f2545578ec1956120491020595c10cca41f3bef22cfbc75",
+    "src/audio/miles_timbres.h": "dd6441f8ac38dd54eeeeae1bf38d14fa74e4adca6129d4751624dfd1e27128d9",
+    "src/audio/nuked.cpp": "790bd74041af9b7f6c26c5706b36b9a75f48d1aacd92c50a2417f2aa54a32a0b",
+    "src/audio/nuked.h": "673c4bc252fd7c2f50c47f34ad98c27ab5cf97e27b56d89f331b378ee7be563e",
+    "src/audio/nuked_envelope.cpp": "09c48d351b39539416800a5d99779d88855f382f9e38525a31daf56a2444ca7d",
+    "src/audio/nuked_envelope.h": "e7d0a969dc3e84b68aa014911c30fee1acd281d68ee0494e7e6d0e966d6317de",
+    "src/audio/nuked_wf_rom.h": "4ac73f8da856f2c77e240404d8875591438eca68a6c663444fe8b6c3d8f2e891",
+    "src/main.cpp": "4ef776f1c64241ddc19e85d5c9960d1a40de3f89adb276d712c95486cb8189c6",
+    "src/platform/diagnostics.cpp": "f3df7ea49c7dc6a3afa2ea5a1948d206ec2f66ec348fda4a0b4ca9878be48722",
+    "src/platform/diagnostics.h": "975cd5fd1e2471320b40c852e31a4a9667d9c6b3e7f72133b6fa16191f14c65b",
+    "src/platform/display_layout.h": "cd06a9cbe6e013ee5858300b334ecb15559966649d46f6486ddf45aa8599ea13",
+    "src/platform/inventory_probe_internal.h": "1e15da6539be98160c49448bc4526dd11e5813d444b04bfd19b4d8d02cce5c88",
+    "src/platform/localization.cpp": "1c1de6c817ae8ebc1d5ef012cb7f82b16afdd35c5060b0591c8ae3a3d998f7e9",
+    "src/platform/localization.h": "f3a0a5f7d5000cfb76b149570f55927e180602db08cd14154bbcc26bc329136f",
+    "src/platform/localization_documents_probe.cpp": "237930c5c4da9f6b2bfd7414ae9b023bbca21e3bd7f936fa50207d8ca9265fb6",
+    "src/platform/localization_font.cpp": "44e808088c7f3fcc13801f3e0b5e83278e939b55933bed5971ab4ce386a222fa",
+    "src/platform/localization_options_probe.cpp": "d2da050109331ef6000106f6eb14ce905839f142eb1f7c86d1b2231876d4556f",
+    "src/platform/localization_probe.cpp": "80db5333d6fec7c24de272cc33aaa35df7bc53884b86d796ee525ec5ae80a9ea",
+    "src/platform/localization_probe_internal.h": "f018191ee9dbecc6857a2fe5df0da9d8ca7a11b63859552447d79aad46f4b5de",
+    "src/platform/probe.cpp": "777b366f9e890d44791eda02883ea2b9bcc44a5711237e364134a3d6cde02bbf",
+    "src/platform/probe.h": "09c721f5ee5929bd7975ed6a4c96e810f66ad8b6e16465203994b222404b698a",
+    "src/platform/probe_carried_storage.cpp": "7a976804bd640edc4c67c4e131fce26edc815609268cc4bcdff470bab88e9e9f",
+    "src/platform/probe_container_escape.cpp": "838b661d81ac1b07b02b22820273619fff7b778b84e32a203c31d7b72d51697a",
+    "src/platform/probe_container_owners.cpp": "82be71ac7a4e11612ed8fbd3a6ea6086a1ffff6d66fac409dfeec74b331af457",
+    "src/platform/probe_controls.cpp": "3d9339d10e7bb52316699a11c9baab8aca7217cdfe7167325373e009a4b8e802",
+    "src/platform/probe_documents.cpp": "d8a6d373df96f9d56aaf7f65e69a1cb9780ad9a55478634e78cf5a1c7d303788",
+    "src/platform/probe_inventory.cpp": "3a0222b37d08594fcbc3ae3b43a929a3206a5d293d11a49b36964ef67a25eb0f",
+    "src/platform/probe_inventory_options.cpp": "fcd864590e319de5207573628c82504ac48d8e2694222ae32c3c5b4a93067de1",
+    "src/platform/probe_map_shortcut.cpp": "a57b12bcb4291b249aa4801f439f07a6fb8e4d3cadcc623b2b424cca96d46706",
+    "src/platform/probe_mental_owners.cpp": "a3417126e6555bc71400e3a367efb9dc3fe1c7487acaace1c8987241fd68c335",
+    "src/platform/probe_mental_scroll.cpp": "f72acb296922ccfba9bd4dd28e88e895cd011e40ddcd164372ffd25265542dd0",
+    "src/platform/probe_options.cpp": "5b20a36ed9d318f4600ea73cd6a8b3e35cdc9bda320e4a0fed0eb8bf795ed91c",
+    "src/platform/probe_physical_order.cpp": "be2b59d6e36860c5284f3ab7c4db0ad20cb71dcefc0c22e86d9f8fb94daf7100",
+    "src/platform/probe_sidebar.cpp": "32aca42a5823b308e9f5564c580be631a28bac45d016c84711e3fb2f88535ffe",
+    "src/platform/probe_sidebar_mental.cpp": "ef16db08f32c60b8c6f444b2067e2771c7281c1a7de4dd87f95261e358d9ee71",
+    "src/platform/probe_speech.cpp": "804dcb97b218f63aaaa0bf93bc22df0f0d570a6c263e608792331e541e8c21fa",
+    "src/platform/probe_spell_order.cpp": "b3f180bf0eecf10fccf38a679f09299682ff4319dfc8fac7f0af239f54c6375a",
+    "src/platform/resources.cpp": "484eee6168bef5fbcba432222c46259a0f051792a91bd2954c4dbc3f81e7bcb2",
+    "src/platform/resources.h": "9dd1ec0d50d22717020f990de2cb7959a6209ce7e3a79bc1f5e630f8dc4e0a3b",
+    "src/platform/runtime.cpp": "8449eb4b2040aace690711595d03ee0d2b7283adf6a6b3802055e389ccd385af",
+    "src/platform/runtime.h": "318efc1908ecfe15d6f5e1f5cf9593b22aa09f4e8ec21ca7af27621514f95c84",
+    "src/platform/runtime_input.cpp": "98fe7237ad686d4f16557625ab8d53d9a20edc0a9e1e0c2b8060e04c58d01d73",
+    "src/platform/saves.cpp": "1b42933212e57371e15bf7a17ad1f04f37f4e8444fffabaeaa2feaa804908229",
+    "src/platform/saves.h": "244195805e7b53f3e678de482b222283414c43837c8dd4b35b01f6acaf321cce",
+    "src/platform/screenshots.cpp": "7c54602c678657508095925a428df72a4237e2406d841e5605a1e5280c331611",
+    "src/platform/screenshots.h": "62766b8c683bb9b0a802ae6fd160e9b5ae72da4ebf38e3e3d30cbc814293b4e0",
+    "src/platform/sidebar_probe_internal.h": "2443f96efea5112957e79e6300a1028a6013ae7fb62b65f0da3c6896a63c9c8e",
+    "src/platform/smoke_probe_internal.h": "385d2a5211fb541b8cc3eeb117b776c5725cd0d5a46fde72e53ed495b7755ed7",
+    "src/platform/startup.cpp": "f3b3ed9af72408ce785644bca7f2cea2a5402d29b0095b294bef874ebfd10909",
+    "src/platform/startup.h": "0313bf735d1eb0b767d9a1ccad610dab1fec04e6b79335f77a1db69e62f0aad4",
+    "src/platform/widescreen_map_probe.cpp": "25d495e903bfd1cd887196f1e12efe4ebc61f241f8a8bd9dc15efcf68974e320",
+    "src/platform/widescreen_options_probe.cpp": "ec2c9bcbf713a6996ec7fcedfdce1fe79cefade07e6eedc5f767e9c95e3ddce0",
+    "src/platform/widescreen_probe.cpp": "2c34d3d35ec60589f54d8066843cf8f600a29d23dd54769860c449a5331f13c0",
+    "src/platform/widescreen_probe_internal.h": "308de575afc92be5001710d79850fff78c3ca1ccf8a178f92ba70f210098e526",
+    "src/platform/windows_launcher.cpp": "b8d9e3a161ed8f40bb890c37508e12b70f293c0aec85f94785c6727bb8a08565",
+    "src/saga2/actor.cpp": "798296d161609a54867f8ba3434e5dbe8e8d35471e7fa42effe0a08c8374f92e",
+    "src/saga2/actor.h": "71c5f71d383d539d928769832d6f698107b14cb75e63e6d105dda8d459f163ee",
+    "src/saga2/actor_animation.cpp": "38be59fef0e62dcac812cd07c9bdabe080b53e74e8311b74aaba86ff33ea6fc7",
+    "src/saga2/actor_behavior.cpp": "cd4ded479ba259a3dee2f58cbf696a34d38fff0651fb6492cf0fcc5e6f2e9661",
+    "src/saga2/actor_goals.cpp": "0461f80c128484d75f16460ce64aae6098b21f3b65a78bfdd2c4cb4c779d8172",
+    "src/saga2/actor_inventory.cpp": "39cc3be1f2a36052c8a6f0499c967a47e259072e63687bf41e55c63b7454f9f0",
+    "src/saga2/actor_prototype.cpp": "d00ceb7ea7f7bd1c6f8942f9ca9162f4f7c974ce1bb31034c5e485388ff6f746",
+    "src/saga2/annoy.h": "057d45525ffd9c505440fa27d1c47331eed8f7dfe3d922ba9586b79418051ccc",
+    "src/saga2/assign.cpp": "cc93344ca07d2fd61d075a7895b3b5b907fc9f704b99e13a03d76d11c19f6408",
+    "src/saga2/assign.h": "fe9d6365ba3fa9049703e49d6ba2d74771e5bd5fd550d36093e20e2272eb67fb",
+    "src/saga2/audio.cpp": "b65acc4402691dd493ffe0ad3051b7ae30b21c27ac7d5850a8ad04f88828c148",
+    "src/saga2/audio.h": "0ec3923c5de38b69996cde37cd5771ef1fc4b5a5d719780e3fdb71121f82b088",
+    "src/saga2/automap.cpp": "565a208094ae0b8aaaaef8667eec4e91732afeb1e120b2587e918c430a617431",
+    "src/saga2/automap.h": "3eba75cea9f7207c3a7d624cb462bfe8d83f3afb374ae34575c2b559d36f9b86",
+    "src/saga2/band.cpp": "cbc3b1ea9beb120c6cfd7721c7dc2c7fa0b61a361dfebdf4848df62065821675",
+    "src/saga2/band.h": "e17900cc5541a35b701ff455f270e4f632e1d5cfb5b67f73b60061bb4d2e5311",
+    "src/saga2/beegee.cpp": "fa9f2f338a6c638971abff79947c99eb9ddd9da430789324f5d5264f983957f6",
+    "src/saga2/beegee.h": "b2a15b54f70561db2e309ab7147e080d51bc397fc61ddeb8056debf67999d8e2",
+    "src/saga2/blitters.cpp": "a6082cd698095b1849e4947eb0c27fb756302334a94bd81b6777249469490f6e",
+    "src/saga2/blitters.h": "bace38abc4696c0e75e84d3acfacd4bd1761c9fb96354684a69f04188031f801",
+    "src/saga2/button.cpp": "cfd14cc93c1c2210f64214d42f54a06d4e27ec4cfd359addfc73e4415479b2b2",
+    "src/saga2/button.h": "3f713c5cad56f82bd852482fba8b8b75fc962c7f00a8afe57a88f1e6d548b483",
+    "src/saga2/calendar.cpp": "3c85701ad9d3c24cd66b6fcd5e3a3d309f7da25b581c238f8cb4485721ea0735",
+    "src/saga2/calendar.h": "5d3716147213f671a91a4081cbcc54f70b397f75aea670dc12e2ec1f17d3ae65",
+    "src/saga2/cmisc.h": "96462958d1f98cdd9d75490d68ae6a685603be930fb5851e6347461f06e1631b",
+    "src/saga2/code.h": "705f07b03260ddc723a38fafd95bfbbc4d949f84b18d7c0eed8c75cb539c0b18",
+    "src/saga2/combat.h": "ecca478ee183c5e3a67226ec309649b6bee18042236d2aa892d64417fb105420",
+    "src/saga2/console.h": "75f4c9e14848cd44a31a54a3b62ba162f86250d528bc0661bedab02d48be964b",
+    "src/saga2/contain.cpp": "2056a02b638b188cb4408b72e886e155a823da25f100e5f6cf386434c5d89def",
+    "src/saga2/contain.h": "6259b78202f25ac1217512f3424ed8e7919f7fbe59472365e270236dcc6c9106",
+    "src/saga2/container_input.cpp": "6ec23d6352ae7a927db9c05d1e5c7c608aee5d00012b4098e517ec0267c72e63",
+    "src/saga2/container_view.cpp": "1d5475cd02c3506285e3c4d4ccd61fafd309b4f79a800e8289b9df762978e08e",
+    "src/saga2/detection.h": "ee1555ed3e49d65ea516016042d6bd17d6dd14f0a888c888f30d0786200e79fb",
+    "src/saga2/dice.h": "1576ac39d18237012662abe4af0c40f9791a3aa4ac1151c191ab2ddb692151ab",
+    "src/saga2/display.cpp": "acd09b0cc1335ce74fd2c42b3f94f1b3284e30111452ec996ab4cf58424eff1f",
+    "src/saga2/display.h": "d4f8bfff0a01af7c0d423fcdf743fec1b8382ceb32670cd86589d15ab78e3bcf",
+    "src/saga2/display_objects.cpp": "c2f05be32e41e76d56699b750db041d8408beabe9ce99d776523ab4f4c106d96",
+    "src/saga2/dispnode.cpp": "f5a6286c9e16b5a8d4d57e7f18cd9d48eff8c80e027d0bc2c8f9c0982f55be32",
+    "src/saga2/dispnode.h": "bca75c15237c386c375b29b6b20c1c8da32fa02797a4a9103f9eb7a10551566c",
+    "src/saga2/document.cpp": "aa75dcd13087fd448c5d2924375554df041938d4d016cdf20ac8f84124a64d48",
+    "src/saga2/document.h": "6586331f4c9ced1aa0e8e68f9f888935710b998ca8268c5873b04d6b478bd130",
+    "src/saga2/effects.cpp": "c8d655e1d3a923c359b2db0ce23876a113bbeccec07f64291b400e8e4b690486",
+    "src/saga2/effects.h": "98d25ebb8e27e82f6b1caa76e327532cf070398ee0cd4ff6e6543f3b005d51b6",
+    "src/saga2/enchant.cpp": "9e38f56b5d336ca2bf392c969881d0df7b5186d3b703cc2a2ef7f925b475cd8c",
+    "src/saga2/enchant.h": "ad73c74b1ace4ece536d7433d39fa6a2ed0dbd0b66471193ea920de1d4ac7aee",
+    "src/saga2/floating.cpp": "aae19571e9520b51815f13b6c7fc8029c7370d00b7208fb47cc2c2e91895fed5",
+    "src/saga2/floating.h": "9c24ccd539ae55a4989d3cbcb2b2fa3bb3c7bf143af4f6ceb15d7f762db2e27e",
+    "src/saga2/fontlib.h": "7c1bad67ffd4a378e6a1e6557995fc5d70f742380369dffa644661591c8740ec",
+    "src/saga2/fta.h": "b09eb5f27a598638c550e1212fc71b5b48c0137e01459742ce1160f1e5695831",
+    "src/saga2/gamemode.cpp": "272dc0c18a0f4efc67874906b295c515c235909216e7de50bd2577bc48e75794",
+    "src/saga2/gamerate.h": "b79002f10d3f766cab9ef2c890f73af5d9ef686dbe7e02f4ef28b34e13532749",
+    "src/saga2/gbevel.h": "b6a4f3d68fe84ae9eb64c41e71f1511cd3342c44759e65234840c231c138557f",
+    "src/saga2/gblitter.h": "8d3da5a75727764185003508e9f309dfbce701abd15b01d371da4d75448a3e75",
+    "src/saga2/gdraw.cpp": "d73808c4f1c7eebdb218d5d20f476f61b80d2789309fb35590ecb4801bd42903",
+    "src/saga2/gdraw.h": "f39dd15936de5c4a0f7b294a81c26a5edcf652cd8d2c29e71670dffba61998de",
+    "src/saga2/gfx.cpp": "55259df96e879d9f4d7a71e457fb6ab1b5c5347c4397cee5fba6af4cd2df50b1",
+    "src/saga2/gfx.h": "4d5fb6c5c1b3eb800061c9788f57a14bb1490f2bf64b0c2671b388ccf7aa016b",
+    "src/saga2/gpointer.cpp": "5db165f351058521d39c21244884d5b920c5b4da60631b31e620d3ebb0d1deec",
+    "src/saga2/gpointer.h": "e1d8e2975cffb732bfa75c663c865b14c979535c45f85ddaa7c4f37399fb4a4d",
+    "src/saga2/grabinfo.cpp": "c65fef99b03c7c7d1e13a14e190638db1211e3983822ee503d13e703a6ab6c78",
+    "src/saga2/grabinfo.h": "68b8d915b9dcf6d74907bce725a8e1bd575006e38496e28d2693c242d852aa35",
+    "src/saga2/grequest.cpp": "cb81503bb1efdf9deec3118c3336c86dfd38a5bf3f01311b9ffdecb5b33cfbc1",
+    "src/saga2/grequest.h": "e3ddf951ea4ad8125125dcea5d08ab07c7a2e294142f26ca624f13fdf7a0a5da",
+    "src/saga2/gtext.cpp": "580d61206ee0f512c74391b1c5a50718b74b8c9dcc52e19d63eb49923d1b886b",
+    "src/saga2/gtext_glyphs.cpp": "943f0ea642be9d50631839cfe86bb1eb92363f499050a85c04a0c47385984601",
+    "src/saga2/gtext_internal.h": "3e5b9671b8b2e7b60ec027d3b8909bc26f3b7be8652a41c2ec96a9d074b23af3",
+    "src/saga2/gtextbox.cpp": "0a75a5c42ecd6f611a5ef2706deac43a5cc0df4a0b0a62ff0ebea9519f7eb0d8",
+    "src/saga2/gtextbox.h": "9abc5be78db093b6a2cc058220ebb3548cd38bfbdff0e65a13f35147d19b9b7c",
+    "src/saga2/gtextbox_edit.cpp": "7d85c202bcae09d195a98a5c4e8634323e9ae8cdd5f56b38ea9e8506cc185de8",
+    "src/saga2/hresmgr.cpp": "168aaf7e6d206c5f5bed97a8751c6d162d32886456d57f42b921756c145e69bf",
+    "src/saga2/hresmgr.h": "77fb1c8059831457b5baba68929f9cf3f744ce6f59c08edf4a722e4e2d5449f8",
+    "src/saga2/idtypes.h": "61258bc2b020d1246127864e94b536de5853ca265376b454db69528ba8ab1883",
+    "src/saga2/imagcach.cpp": "64db3e5328e13021018309aebf72053b7e52e553901362faa8ba98aa342d7d48",
+    "src/saga2/imagcach.h": "ad152e60969f739d5c7094999b2e2a9faac588b8808848b89a1be82411d171a4",
+    "src/saga2/input.h": "5754a59eac621433c6a698b96bd8829c8a1d763733d6d09b56617cb9fd7c6258",
+    "src/saga2/interface_effects.cpp": "16fcf561ccdda8ad9b488c7f5bf51ad04b0c4878b92d2f8a23fd3c2c5e171c54",
+    "src/saga2/interface_effects.h": "810da15d82642b7cba8fdd3a25f9bbb57cd3160d32d6e79b084d695fe796ed7d",
+    "src/saga2/interface_indicators.cpp": "a42a840bd16771ca6b523d8e67af7d0d21bce7e38978c7335b438f3e28d43fff",
+    "src/saga2/interface_input.cpp": "987f0453a1cafe3d5684db4777ec38bca105fbc3b11111509d2cfa8d5e828dcf",
+    "src/saga2/interface_internal.h": "02ccd1791ec4e01a660d16b0882961800d48a63a4fc611e491380a6ce427a5b7",
+    "src/saga2/interp.cpp": "aaa4c6f7faa949c11a386bb1be241e2286b3ca317b5b196f08ab8fbabb4ba677",
+    "src/saga2/intrface.cpp": "83b0e117b2548c5cd8477adbc96e1c0f4d1be34af98bec9679bc54a76e7b21b7",
+    "src/saga2/intrface.h": "1cafb7a73ce45fbc1548bcee442c76e18c81c1b86ce698923239e98d1a1a1992",
+    "src/saga2/inventory_proto.cpp": "8557a0c49148f046857367ef3c773009604af1e6e3918ee94a1d64cbd2fda6c2",
+    "src/saga2/inventory_ui.h": "ec5888062ab199c963df583b9b82f78e6b64714dad56622fb9b6493fa7c93696",
+    "src/saga2/loadmsg.cpp": "fdc41187ce076def95e0e5977844c3d53869dd099577f3f3a8cd82619e833ae8",
+    "src/saga2/loadmsg.h": "258b987ae527eead8f963feb8bb4f7d18cb21047e87cf9d8f8afa1d3badad242",
+    "src/saga2/localize.h": "2b8beaf2d1ca415ac5533bd56551fd316d833f04a5c3da836fa671af2d211530",
+    "src/saga2/magic.cpp": "d324567de3b5058311398d4a8911270fe717cc2c21d769b803d718600e9b4880",
+    "src/saga2/magic.h": "5656fd9c883c88cd510f59717d75ff4bbe04e935a4472eb083d501923144ec32",
+    "src/saga2/main.cpp": "1408bca1350c293e34274f606d15e9406516f94eaca7e05c6a1669f64b2798ef",
+    "src/saga2/mainmap.cpp": "8ca27e66412fd8149ec9fc04466260c43d84ddeb8dba22efea0c04585e897f3e",
+    "src/saga2/mainmap.h": "d76a89e72d4681ba0b8b916f78d0f4916bf8d330aea984fee1f36c0bfb17fc27",
+    "src/saga2/mapfeatr.cpp": "c76c19f5494c46d3c9e27d96253af2ece62a79068bc0e1b273f69217bce8ce69",
+    "src/saga2/mapfeatr.h": "310fe1d4f48ea665d1eac106d3225cbfd6dddf62b5b00600fe6a4a359fa6369e",
+    "src/saga2/messager.cpp": "20d3fcbe15d891e14209b1aa47d58965ba955a0587e69d44a582bb58e17a0170",
+    "src/saga2/messager.h": "9bad7fa5d4a00df8bad1c78396347f3aa152dbd9142c3249d19cc29ff66dbe9d",
+    "src/saga2/mission.cpp": "a1a1188feba9aec32aaca2aeaf46b6cf81d9746dd0a83930c742f248ab18beb3",
+    "src/saga2/mission.h": "e6bd512aac620a9cf19a256143890327863afbda7212504d2e60dcc8c18f92c2",
+    "src/saga2/modal.cpp": "b5609b161bfd62f339eb415d67c30f57218119adf17e693a6feef0d5cb6b5314",
+    "src/saga2/modal.h": "2bf47c117ac013b6488cbf684ee3ccc0099e9977b864896d0e4c690c24057d55",
+    "src/saga2/motion.cpp": "9c16aba501140dceb8f100306b3e9ec255161cbda6822106fc8a28ac67fa1290",
+    "src/saga2/motion.h": "cfab66cb9468e523cf6495a3d00f8d2d404dc8b19b4930bac346ae51e92e7b29",
+    "src/saga2/motion_archive.cpp": "81556953aa7f546f371929ef473323d7f5a95e3845a7119766f70662eb3bd853",
+    "src/saga2/motion_attack.cpp": "015b32f38b302a9309718a9e76fde138da5b2deecb8d5d8c7064a0509ae4b194",
+    "src/saga2/motion_ballistics.cpp": "4fe36ce9b6266b77ff763bf7b5011fddb641f2d6f8bb383efd05c12ebac2f974",
+    "src/saga2/motion_commands.cpp": "5aabd9664353bd48461ee372abd925bcdc2f6b07d3fd160324555ef2b5932899",
+    "src/saga2/motion_defense.cpp": "a7a40347dd749e515e63af800b2d360f9c1f42c8b175d3bab80bec8d9b97f90d",
+    "src/saga2/motion_fall.cpp": "03be67522f4e3859bf0928db1f6e853ef85d8613be7ae8278c79711a5b0fc367",
+    "src/saga2/motion_internal.h": "58cda17ca5a1981e623132718845cf4bbc11782526e4aa153816c33841a3b150",
+    "src/saga2/motion_ladder.cpp": "5f210d8e635f126bcd37c57901323a8f6fd528d9d4011f2f518416e31d982bf2",
+    "src/saga2/motion_restore.cpp": "1f63037d91ba7e8b01ecf9bdd356f1dda4aa1b46575453c8e519337c2c382d77",
+    "src/saga2/motion_terrain.cpp": "aa2cb0ef142a4c820fb7739e76433adba0be79310bb2a9b96a4324f1e14a85fc",
+    "src/saga2/motion_walk.cpp": "fafcc804bbc44454ca9857c5a331f904706297371d58d0722364f91237d0c25b",
+    "src/saga2/motion_walk_internal.h": "016972f5179509e09f855a1fbe8acb3c5070ecaae0be7646af735e0479cc9e61",
+    "src/saga2/motion_walk_step.cpp": "97fe50166749b9aebea2c424d98efd7abeaefbfb1461182d2c41b936ce302c46",
+    "src/saga2/mouseimg.cpp": "f8a8134902738b0cd7a8e3bc6c260e323a00aa1d76a3ae29b11af237f1c31cdf",
+    "src/saga2/mouseimg.h": "aa2357c530c9b2ef2c0fd63d898ea8e75f5beec9a4aec9e0731a790dc9b15b97",
+    "src/saga2/msgbox.cpp": "d772840c1081929d6e50bcbaa2dddffd629d57b6cee7eabe87ffeb5512964d2c",
+    "src/saga2/msgbox.h": "0fc73f50d3f20c08ee6041775739e5e847a7cbae2d1db88fd77e6caa5caccf07",
+    "src/saga2/music.cpp": "cf9a833497813362aa6ef4dbf3afbad9dc3f2e3b9b38680b1fe27a92b92105f5",
+    "src/saga2/music.h": "a3ab7dedb67bfdbe78d3852c00abe333a90b99c38b35f13e7853076b435b818e",
+    "src/saga2/object_actions.cpp": "2e584aa99be327da4f9f54fd40f962aa525e5e0bf568eb777310627c0d092d7a",
+    "src/saga2/object_inventory.cpp": "5ea347e201b77da07e1352574df84d8ea64edb69b9b176b2213e9655d6f4c4f6",
+    "src/saga2/object_iterators.cpp": "ee9370043e48818541ffc714912f8d8b514a92ff52758304cc4ea101eaac94a6",
+    "src/saga2/object_sensors.cpp": "d1b940f62c1c89ba4ca8c6f624da8140fb051315fd28f577fc3990853716eb9d",
+    "src/saga2/object_simulation.cpp": "2e950797feab9dc4a3917c58aa4d849b7c28e7728f7caa1f6ec72c4e31be12a5",
+    "src/saga2/object_view.cpp": "bcb102c46efd70bbb58c5cbfe9862ee886380f99873357e71c32c5ffeefc123f",
+    "src/saga2/object_world.cpp": "c4c59dd6e7c6f5ba3baeefb842da1661cb0a644da3820f3ebb837e680b158902",
+    "src/saga2/objects.cpp": "26397957845faf5f944ce755d1d4ccb778d95b9b58688845d80633faeb7ab0b8",
+    "src/saga2/objects.h": "0371423defffd39f313e1259250612f43ea2831aefc88860b38b750c07383900",
+    "src/saga2/objproto.cpp": "551c0cf77a7e33bd653c3b470d68f625953a6c90e26fc3c270c5f99f3551992b",
+    "src/saga2/objproto.h": "b299b7f28352db261d646c8ec568c865382445340155186c129e28a85da51373",
+    "src/saga2/oncall.h": "b39be8642442720a4a8e317dd293818b7c78b3cc550e9c0830fd99fc6c2faeb7",
+    "src/saga2/palette.h": "e35796c9a8e9b5ab35f6fbb58e461d4642598e666168f5e014c9ec2f19c3097f",
+    "src/saga2/panel.cpp": "c3652efa8ce4d08ec4ce85290b0b66ed6008446d2edea5db50fb88ad6f0c1d76",
+    "src/saga2/panel.h": "43b7b97eff6bbc4803749147a9749d2144723c60c27d46f92c077f9e7eec4c72",
+    "src/saga2/panel_input.cpp": "f5b8b4e812c48a219d6f83c56989a5ddba75125821ade00ecb6cf9a2297b0484",
+    "src/saga2/panel_keyboard.cpp": "aeb1c201dfe97360d176f456430b48a10020373a09f110f8304bca51387e05e7",
+    "src/saga2/path.cpp": "91720f2de3c958ba649df69910d09aaf303987cbde8ee2ab52adb8e44e4b2eca",
+    "src/saga2/path_check.cpp": "164e32e3f0c02f2574b060588bd503765bf829ac2cab6294ded6a80bbd9d0c7d",
+    "src/saga2/path_nearby.cpp": "52e572bc99ec97c541a7584de8f6a4fa6ce2475aa9f5edf496349b3d9dcef168",
+    "src/saga2/path_nearby_internal.h": "8e98652c5dd391ddb3d80c9ef62d2d35ff1a5c610a2d54ad192814c91be3393a",
+    "src/saga2/path_terrain.cpp": "699fcc10a1c78d5fc1597134d4ef6e042a4f14978c58f21174ff975d5f6cba4c",
+    "src/saga2/path_terrain.h": "a7f46e00a1b2e77a045f4db3803779c24886fbf4a5749af612d361cb41e3083a",
+    "src/saga2/patrol.cpp": "bc720fcffb26d9c5f9025c9b6083b8e7a115889d88d6cd5cf04379d0cc46eeee",
+    "src/saga2/patrol.h": "706cd332f696aaf50e7f32e76160e8694674d2d35e0dfbd69705d39d08b5d4e3",
+    "src/saga2/placard.cpp": "968659a19686e01beff32e8f26d7cd652fcf6555f829f744188d95bc8e98c9a1",
+    "src/saga2/player.cpp": "619d42364011dcff05e49970b382d993c4270fe006f41ebf0ea724c6dadcc8b3",
+    "src/saga2/player.h": "5ba7ea495658439bb5f94ef43ba19dd5dddd2ff5a7874e0a2d143c669e67eded",
+    "src/saga2/playmode.cpp": "ef7fb2adf0d709a192f685d21a0de58a9654a9e9fa962a354e3328c9c4ba604a",
+    "src/saga2/priqueue.h": "5aa5526190be36474268b582a0946827c46cff49347ee87d167c97e91b196ef0",
+    "src/saga2/program.h": "33db8fbc11da60a847108559f362affe7cd2ad7db21ee62148212f4ec27c248f",
+    "src/saga2/property.cpp": "aaf30cd142813996ce2d08b0bee815b90c112b135075ad3500206f9ded05d124",
+    "src/saga2/property.h": "befb080795d160cbd9c1b472475e21728ca313f9ea560680d0f57a5f8aa8e10e",
+    "src/saga2/pt2angle.cpp": "cd21891f70cf40df305c72961bb4c47b74ac0e44d270ae9db50d09b27085a23b",
+    "src/saga2/rect.cpp": "f6e10b7f494499d61598fee9a44b50da40b8f21ad87f097af9bebd79185dc0b9",
+    "src/saga2/rect.h": "4eeaf41507c68e3bd16e427a43a3b2a0fa010075b750df9d67ef2200de3c5837",
+    "src/saga2/saga2.cpp": "b7a7559e8ed973063c97204c16af9a7568fbf49c88416153cb2ce0fe72bd33dc",
+    "src/saga2/saga2.h": "6b04f47ce517809385e8585cb153cfad5b852fa33fc5c1461ca39f5c49f987f0",
+    "src/saga2/sagafunc.cpp": "731f50ea73bbb0d2d63f50c06f5e203fc5086ae593d53d81fd023f9762f6d373",
+    "src/saga2/saveload.cpp": "08036b0cd0df7df514fd7f97e6900ad8a2502bbb27b29f8975df33e5188b9b9a",
+    "src/saga2/saveload.h": "e2eaa17fe5ff2665d93fd9d1e738a841044a80a668e05fe39019e02740f78280",
+    "src/saga2/script.h": "39779251930a877bb57c561d442eba48e68c08362aa1fabdf4b1c7d7c9b06579",
+    "src/saga2/script_actor.cpp": "240e0fd61e40c87a4e9716d4f7d2e9dfc7a72afc4e44c493a431aadc5a77c4b9",
+    "src/saga2/script_actor.h": "bf57773767c0110aad5543675c12d63b9e8467a95d6fb51662b491b57737f953",
+    "src/saga2/script_internal.h": "c5f39a6ca5cc51246d595ab73e1b421c7d5ae75a68d02c859d4b446434dcc18b",
+    "src/saga2/script_objects.cpp": "ab8b28852eb414d81e0957b110db4f478e6830682a865bdfb67888f1328398a2",
+    "src/saga2/script_objects.h": "e511d202246df95484807f2f4a3836f62646469f20a53b53a24cd807168c41a2",
+    "src/saga2/script_opcodes.cpp": "3c5aa67a2b707459ddc736229ced89d68517608f493fcf75f6d6323559babdb3",
+    "src/saga2/script_threads.cpp": "f07874ecc87ac68505a1c1b733c48e93450052bc53684ab5ed72988f1151005e",
+    "src/saga2/sensor.cpp": "cf23f984b6b02473091255a6b876d6eb07e10b7e38f079a4d1c0fb1027fa5b60",
+    "src/saga2/sensor.h": "35fd147258de33f27957e9a641edbd5cabc0b8e892cae3bbdcf2e5076b4fdc8a",
+    "src/saga2/setup.h": "687711b5c1010e5db95c13e7f3b02a55c9b41da135608496ea754dd3252d2b7a",
+    "src/saga2/shorten.cpp": "e16b3924602aacdc5b84dbb41427bcd126179e10a352b338f2af7a8e21b97ad4",
+    "src/saga2/shorten.h": "2afc2fb1e543a6915d6fc18b1136afd2a05b1ea815375f4e963a5d9837fb51d5",
+    "src/saga2/speech.cpp": "f23ec3058ff50fb89d1f62bcf60d479b1560c0844bea70112dbc8c44bfbcacc8",
+    "src/saga2/speech.h": "29d0f663918af6a6427c826ea973dd181ad4607f2588a7dc767a419fc1d3374a",
+    "src/saga2/spelcast.cpp": "b4de05f7c5fa5b02a7ca006780fa2406de8f1793efefab3f6d98aad62ce4b01b",
+    "src/saga2/speldata.cpp": "e289d361c1ce4740c67772753f17a48921961a7ec61db44d6a3471b85a915ef0",
+    "src/saga2/speldefs.h": "81e9c6c5043e2a861e9dcc3577f57ff292380ed1fd36a106adcf783511a0e221",
+    "src/saga2/speldraw.cpp": "8d8c40b25f9aff423e2af64900c47c248c08dfbdda34947eba19ad1804aacedd",
+    "src/saga2/spell_collision.cpp": "c73f7d0b2723c9701e989aee429ee1e7cb2ea732807aaf0c675ed6284945a1c5",
+    "src/saga2/spell_effects.cpp": "d189a43c88faec2fa0797a3b672082f368899250b1bfe65ee98af9c64e328ab9",
+    "src/saga2/spellbuk.h": "bd5300fccb4a6bc488f9dc41c051812dbb611cf95d07df57fcd30df466ea0f6e",
+    "src/saga2/spellini.cpp": "bcb1e794e97574a5f4464ae2fb06ac71f2b0300abed4dc9aa4c1f9f0bb818c45",
+    "src/saga2/spellio.cpp": "d9aed273a0b82b7f01eecfad428afae7c7557e428587481bfcb3acbeb35aaf49",
+    "src/saga2/spellio.h": "0a943662caea96341aacae4e43907942f11a9d8dbfd090f9f249a479008ce2a4",
+    "src/saga2/spellloc.cpp": "77fd53fcbb43c344635fa5e77c87c8c1208b544fdf11b5378dc31bb891d72080",
+    "src/saga2/spells.h": "c6b17b4fb230db11abd0dabdce1da68b2792bafc586b6989f8a24adbcc0e6bb7",
+    "src/saga2/spellsiz.cpp": "ab734898ab5ddba478ee67fd28cd929c77d2983e41a55855c9c39c64d3e79adf",
+    "src/saga2/spellspr.cpp": "dbbec4d31fbd899fba676055d23c4d5c00924b890abd3c2882b51a61fb06c214",
+    "src/saga2/spellsta.cpp": "1f1a0dbc1f3b08431c8d59b2364018d3c5aad70a601e34a8b95fbcf3106d84b2",
+    "src/saga2/spelshow.h": "64d8871e3d3641d7ae715c5dab7c87d5ee4ceb86bf9bb60818766a2c7ffad60c",
+    "src/saga2/spelvals.h": "ff9cd8ac71714a34ad2b095db23626e9cd68033946c717a2784634393bf96b57",
+    "src/saga2/sprite.cpp": "ab41433473c1638dcf0b5028640c8df23b56033987db18bd5b310656aa056878",
+    "src/saga2/sprite.h": "c14a8ffb873f4ca558207765f448f6ae6fbe85544dfcf9ddee13d3fb74d64390",
+    "src/saga2/stimtype.h": "7517a54bb090adcc3a1273c8ac10adef29313a2fbdb6c65b97ab478e68fbe199",
+    "src/saga2/tagnoise.h": "812091759520668bc552267ac8eb6eafd5c731a362fddab9e4cb660a7424b40f",
+    "src/saga2/target.cpp": "c0f0f27192665900966dd31eaf2029c3211d98cb92bed802411ead517f110a70",
+    "src/saga2/target.h": "ea92200e0aed41d2bdba3b0d870ffa43b0da255876156103843d19ca6c34fdc8",
+    "src/saga2/task.cpp": "cfb9f03021055d9b222f4c3bd4ade46618752413621cf65adeaafb400264ec16",
+    "src/saga2/task.h": "46f472fbed35f507837fc21945ad02cce39d9df9b0a98bea629041e863d15ede",
+    "src/saga2/task_band.cpp": "370bb77a644af63c7e7377dad23ff0fad884ad7b899607bf9e10c19d2b50eb7b",
+    "src/saga2/task_hunt.cpp": "d26878c148b1c1d186d8baae39639246d477cfe34c34240b7a0d441575b3166c",
+    "src/saga2/task_internal.h": "0b06f0ee657600e64c51a18f102cda620dc7173b8e3673223104587adcd285c7",
+    "src/saga2/task_navigation.cpp": "36c999d294dbe255d8d2d7c20c54a6b6dcace6e40cc77463d4bed02643962c75",
+    "src/saga2/tcoords.h": "a8280c434646891278099104f05d2a0757e464bdfdcf79f7f7d6935e99ead271",
+    "src/saga2/terrain.cpp": "275fa32d356f0efd3ad7b50d4edeeb25483365ecdfea4ba012ae397c9d203229",
+    "src/saga2/terrain.h": "05336c9eef31d2672dc2d6df0ad269e3ce96c49bbb2f23fc8535c02711a900e9",
+    "src/saga2/terrain_trace.cpp": "9d32e0d80bff538e21ba3b572563574a7c16f17fc525fee3d49a0998c29656eb",
+    "src/saga2/terrain_volume.cpp": "c7dbacb77e359077693c1392051219dd5b53333797767373abbc7cb660cbaa34",
+    "src/saga2/terrain_volume.h": "374fb4d9d13a3f2db4c67816fd1a690870d2b533f2eb65a094e44b38253551e0",
+    "src/saga2/tile.cpp": "9ebb4566ce9fbd0dd6bd6d21523dee77eded439c3f85302e7cd7a7c8b44d7952",
+    "src/saga2/tile.h": "b9de5bf9f2836910f8e39ae4581e77328802dc09ff53a75b591f6d49e545d74d",
+    "src/saga2/tile_active.cpp": "5658ba1194f61f601c2c854ba8fb7756dc177f568d47483bd039eed245fd48b1",
+    "src/saga2/tile_internal.h": "6bebd2ecbd3803189a091e134db97cf1664321a961084457aecb73e44041c577",
+    "src/saga2/tile_keys.cpp": "382adfe1c90541809ce879ed8d540d3f3640f4b831ebd0f14507afcca0af56fd",
+    "src/saga2/tile_pick.cpp": "82d3bded9052d7da504f7fdcfb1c962fa4906d23d08daaa7451c4e03c97a9cc7",
+    "src/saga2/tile_platform.cpp": "e8693685acd0b1c1c425881ff6527467ddee2274ee9184b6944ba1c779a42748",
+    "src/saga2/tile_render.cpp": "603d62c64c29ca6423c0f0e7baa2e47aebb14db3fdb20851f363c063de77a5d2",
+    "src/saga2/tile_resources.cpp": "dc541b12197c3c1f1e03c0ef2484fff19e8b8f5077424303887325f854792ab3",
+    "src/saga2/tile_surface.cpp": "92ccb8956c0b147accccf99991f00d7bde8f92329c9099013f3154ab8e7261c6",
+    "src/saga2/tileline.cpp": "bc52491bdb06814d1b34ad470c6180e88f6257264d76a9de51ee72f3773a826e",
+    "src/saga2/tileline.h": "8faab96fb067252f2ccf2eab4c7bdc19ac39dbab67adad290f0a31dedf993837",
+    "src/saga2/tileload.cpp": "5dba24161b20808f4e79d1a44c639bf2a0479d557d31df54fcaaf41d2b7734cc",
+    "src/saga2/tileload.h": "bd90bc234164a549ed40a583451a6bad84afffc7db475960a6ad00a7338c6376",
+    "src/saga2/tilemode.cpp": "6aa4385e8856f23495e03133af375dff85626c0aa5dce44f8bd1889cf64b01d0",
+    "src/saga2/tilemode.h": "fffce0c5d1df5cbd8aee2233480e4564ae7d0d7ef6d16b63c46d6dd0469c1394",
+    "src/saga2/tilevect.h": "8ee7b39062ac461e34c6a03c36481ae576e8b040b364e047cd9898bc2903da12",
+    "src/saga2/timers.cpp": "61132b7faade138cb4a3b7ee35f79d5f104fe5627c172dda68c8e7e7e0e88fd8",
+    "src/saga2/timers.h": "316e1e7905a37fda056a2fed17b5bd9f0f308e70d8e0d162fae7df6194e6052c",
+    "src/saga2/tower.cpp": "bda66eb5de87066f05ab54f58c89de34af0261f948f1aba4190ed8ec513edd52",
+    "src/saga2/tower.h": "e6b3aa49e3b986c28d53c10ddb64638d40b8a84920fc5b8f858cead4f52d0466",
+    "src/saga2/towerfta.cpp": "5d619bdc8774fbefe8418ec1ad39dfd3cbb731ff7d79b47105e9bd12fcaa5626",
+    "src/saga2/towerfta.h": "a294eca4d6adf1f37a1575d974495651ac0f716cb3f785937a36a9f441324b04",
+    "src/saga2/towerwin.h": "988adb0e77d3ae76a716d32f87936dd18ad7f7385249be28abe40aa4bd8c5113",
+    "src/saga2/transit.cpp": "3a10ab9348e0cabd89311ce3302aea1912802dc628875834de1afdca3f4fa003",
+    "src/saga2/transit.h": "6c4a6f55564b860d7994bb1c36070262e4f9010d047230169f627ea8186e666c",
+    "src/saga2/tromode.cpp": "1b22caaf6240eee8dc0993b870d22fd0df7e3632512dbbe38daa03c3f27f5c8d",
+    "src/saga2/tromode.h": "b88d352557fbfa4b157ef99de323c597e092be9636904950f18eb9d825f9841c",
+    "src/saga2/uidialog.cpp": "f5e0ee38002d9a8da1a5679ced2982b24fb4107b9866b6aea61548bd494ca7ba",
+    "src/saga2/uidialog.h": "0af12ca3fe6e0dd39109659bd9747773c8a77bad77c95b7b7571e390d93eabce",
+    "src/saga2/uimetrcs.h": "efabf1e94f942adc67dd37935b3fbd96571237acf5016e3cf2e94220c42b01e4",
+    "src/saga2/uitext.h": "1ed108776ea34c2a03a5394a240fe45588a132eff95ab549b2f8b4292ee91e48",
+    "src/saga2/vbacksav.cpp": "76fd81ab781cf1b1f188377ce2cc37aa2b889429c5bfd4cdcfeb5e039a7d0985",
+    "src/saga2/vbacksav.h": "6e1d4db82f20bd1d084b56f5ce3bbe78c6e4adb5cde8415663b90e851e74f844",
+    "src/saga2/vdraw.h": "aa36bacb38f53a307810ab8044bdcb4beae47bd876ea102070057cf409c04d55",
+    "src/saga2/version.h": "6067b00aa86392008cd3336b83ddcc6a888e1733cdc4f9b0b4d2c5dce9f6e622",
+    "src/saga2/video.cpp": "87433ec41062d02739c0395d7abfd24b72245caa9765342d4f1efedb19640206",
+    "src/saga2/videobox.cpp": "9fbc5bb3ab085b9c70def339d1f9d18db474db5789b602f7a26c30ed2387a12b",
+    "src/saga2/videobox.h": "80250c7b13555c75c5c8d9b38cbc07e7a8858dc7b71fdc17f358f040f2f6d45a",
+    "src/saga2/vpage.h": "f2855644dc1648cd4a8b44e93da873a57d597a7204bea930ffc25119fb27bc2f",
+    "src/saga2/vpal.cpp": "c4945bbc24c9d423c6d0cf926abcde085dc5ec819e57aa76d381da57bfecf85e",
+    "src/saga2/vpal.h": "c9a25609de4080b972ea6ca9611ad6dfafe1cbb09287bea0560c85e72896bcda",
+    "src/saga2/vwdraw.cpp": "86d1ef94f786bffd414286c5f32c957d0940591c4b4e1718638af2cfc776422a",
+    "src/saga2/weapon_proto.cpp": "d535bf803d5d2748575cdc21d202ab538b067c311aa6e20af9c38c1b02ee4994",
+    "src/saga2/weapons.cpp": "a567093f3aa2c3241866ce9a3637fb37901ba65e1d01ac580a7e9e398c9a29de",
+    "src/saga2/weapons.h": "d2a0e0920cce0f2afe5547fea54bedc9608ca8e2f11f440c8ac7f116c1a83811",
+    "tests/data_test.py": "0152a4c6dc445203a03828cb51d2886a61b868c2de0be0dbb48ece6d6da6925e",
+    "tests/diagnostics_test.cpp": "f292aba47f23cdb546fa1271c58936591244555c9474155a7b641264d9a25024",
+    "tests/diagnostics_test.py": "0328e32a0f4190e1c468dc85f871ce7da29b1f3f2129ee59cf4368970dd20cb1",
+    "tests/localization_test.cpp": "53ca71e693da24c2d2a31e2c28d5d64c5d14e64ce996b75bf8c09a4ff906eeb3",
+    "tests/localization_test.py": "c8bd6c7e8394620c61386efe103690fdd8b69969d24a7c885cd4c2a6c2da97e4",
+    "tests/package_test.py": "bddf135f6f29e1f62e3f7b0c0f70717764979bb2c64e6d450d3a7c02a66eff12",
+    "tests/reference_compare_test.py": "6e697d54de7753ad51e2eb3674757fd964e2a12ac82eceb68fffb169b841483d",
+    "tests/release_test.py": "7c26a51a365dcbdaa9aa1c897070738e63748f894250620b9a79463f54f4eaa5",
+    "tests/runtime_test.cpp": "4f9bc45673cb0b1d28868b3b80d0a72941f7ecab8c4e83ed3258014fcc9638a6",
+    "tests/screenshots_test.cpp": "ea6152ff4ec31b576c99fbb2b7ba8fca5e942ad027f1e73f0e4497554a930aed",
+    "tests/voice_test.cpp": "9ad53ae34f84fdc974cf3a56976daea22a196e1e5a7c43960619547c2287e086",
+    "tools/compare_reference.py": "1eb69658c1c014f8d302438122efa7fbcc0cca4f6e8b2307d5c8a74a859a11aa",
+    "tools/fta2_data.py": "2ae1401e084d6e8ff3ba702223ac2e12f5da68a7036da92ee32569043dccbb61",
+    "tools/integration_diagnostics.py": "82ed40114073e59d7bf571913a91b4e2b8eaaab4aecf3b512b529374398e7a91",
+    "tools/integration_localization.py": "e764210d5b2bb9f4a896055b6a246d59ee0fb3e5f00bf390f0f913acb9aeae6a",
+    "tools/integration_test.py": "c9f4fc3f3e25f2333229aeec72ceed96ebac1220d8dfaf3e0ba505e4f97d2c14",
+    "tools/integration_voices.py": "eb4cd44a97ec6e905f239566026093e79f66857fa40bd7844251578240bfcd82",
+    "tools/integration_widescreen.py": "bcc4732edd4bd41c857780c96be78cc6d86085db12482b05d39da4e3ed191ba9",
+    "tools/localization.py": "f5fd664da1efaf9d2be99e93af323ff51bf3832f808b9e4e2cec9ecc10f5f077",
+    "tools/make_app_icon.cpp": "b769a721a5d1ba122db35e9c823c9f168f9f82bdc65afc9c99eb59280741b984",
+    "tools/package_complete.py": "7225e3381a15b36fc4e64b1a19a84d23d3818f5971d9afc7a94821949c73d9af",
+    "tools/package_release.py": "95ea9da8faecf2f9899170597cc36613a6edce0b71f698c2ebe05710a1761a84",
+    "tools/package_voices.py": "4873c7144b3063efc0e04191cadf136aeda5b2105f812bececd1f0fe647b5f4b",
+    "tools/reference.py": "d8bdd6c11ec81f3cd8287353c1b3c86e801bfc4e77b0d1710a2df71478fced26",
+    "tools/release.py": "ea54f3acc0e0ed38e6fbf506bdb8550bcc6dbd74fd452fafa407052bd3d9e004",
+    "tools/release_data.py": "80587d7b240065fbae3a4ccf6f8e40fe37b589c42d6a9005f0e0f48a9de3297c"
+  },
+  "changes": [
+    "Shared direct/cached tile-volume classification explicitly retains 16-bit versus 32-bit height arithmetic, raised-surface tolerances and sensitive-tile handling.",
+    "Target insertion, child matching, nearby-cell expansion, tile iteration, roof lookup and reverse-path traversal retain ordering and tie behavior.",
+    "Motion archive payloads, blocked walks, projectiles, morale, equipment restoration, inventory input, text measurements, dialogue setup and blitting use focused helpers.",
+    "MIDI recycling/timer rebasing, XMIDI container parsing, Miles register updates and Nuked rhythm/register dispatch retain callback and sample ordering.",
+    "Spell-order and language-menu probes own explicit scenario state and phases; button/runtime cases and release/localization validators retain all original assertions.",
+    "No scoring rules, thresholds, suppressions, dependency versions or original game inputs changed."
+  ],
+  "public_checks": {
+    "linux_release": {
+      "build": "passed",
+      "ctest": {
+        "passed": 12,
+        "total": 12
+      },
+      "logs": [
+        ".cache/health7/build-formatted.log",
+        ".cache/health7/ctest-release.log"
+      ]
+    },
+    "linux_asan_lsan": {
+      "build": "passed",
+      "ctest": {
+        "passed": 12,
+        "total": 12
+      },
+      "logs": [
+        ".cache/health7/asan-build.log",
+        ".cache/health7/ctest-asan.log"
+      ],
+      "options": "detect_leaks=1:halt_on_error=1"
+    },
+    "windows": {
+      "build": "passed",
+      "ctest": {
+        "passed": 12,
+        "total": 12
+      },
+      "logs": [
+        ".cache/health7/windows-build.log",
+        ".cache/health7/ctest-windows.log"
+      ],
+      "execution": "C++ tests execute on the native Windows host through the existing CTest runner; Python package checks execute on Linux. Zig 0.16.0 and SDL 3.4.18 remain pinned."
+    }
+  },
+  "integration": {
+    "release": "Classic, widescreen and English/Czech localization with verified optional English CD voices; two processes per suite; passed.",
+    "baseline": "Reuse of the completed minimum-6.5 validation outputs after verifying all 344 pre-change source fingerprints and the preserved binary hash; baseline source state matches the task starting point.",
+    "baseline_binary_sha256": "e256674ed0e65bb2a16bf5e4d439cc68c5ea3200fd061ada55155aa9e87bbd89",
+    "baseline_comparison": [
+      {
+        "baseline": "health65/classic",
+        "candidate": "health7/classic",
+        "identical_images": 664,
+        "identical_metadata_files": 44,
+        "identical_saves": 34,
+        "identical_chunks": 1052
+      },
+      {
+        "baseline": "health65/wide",
+        "candidate": "health7/wide",
+        "identical_images": 834,
+        "identical_metadata_files": 46,
+        "identical_saves": 44,
+        "identical_chunks": 1362
+      },
+      {
+        "baseline": "health65/localization",
+        "candidate": "health7/localization",
+        "identical_images": 1462,
+        "identical_metadata_files": 4,
+        "identical_saves": 12,
+        "identical_chunks": 380
+      }
+    ],
+    "asan_lsan": "Classic and widescreen (four processes) pass with exact Release parity and no AddressSanitizer/LeakSanitizer errors.",
+    "sanitizer_comparison": [
+      {
+        "baseline": "health7/classic",
+        "candidate": "health7/asan-classic",
+        "identical_images": 664,
+        "identical_metadata_files": 44,
+        "identical_saves": 34,
+        "identical_chunks": 1052
+      },
+      {
+        "baseline": "health7/wide",
+        "candidate": "health7/asan-wide",
+        "identical_images": 834,
+        "identical_metadata_files": 46,
+        "identical_saves": 44,
+        "identical_chunks": 1362
+      }
+    ],
+    "reference": {
+      "revision": "1a3e816afd5ddc41cc2a5c51a5da292e6d61758c",
+      "build": "passed; separate cached reference rebuilt",
+      "comparisons": {
+        "classic-initial": {
+          "screenshots": {
+            "initial.ppm": "821968ab5384f1f1189f2c083419242392f923f3315a4becbe1b774e943725bd",
+            "controlled.ppm": "49d7cdc419622a7ba43478ce89da3d881d8ff56ee30b5271e49f17a1420c4970"
+          },
+          "simulation": {
+            "initial": {
+              "frame": 1,
+              "actor": 32768,
+              "u": 13258,
+              "v": 12521,
+              "z": 8,
+              "rng": 888809617
+            },
+            "moved": {
+              "frame": 180,
+              "actor": 32768,
+              "u": 13258,
+              "v": 12513,
+              "z": 8,
+              "rng": 1260233905
+            },
+            "switched": {
+              "frame": 190,
+              "actor": 32769,
+              "u": 13249,
+              "v": 12497,
+              "z": 8,
+              "rng": 3004664737
+            },
+            "saved": {
+              "frame": 220,
+              "actor": 32769,
+              "u": 13249,
+              "v": 12497,
+              "z": 8,
+              "rng": 81644917
+            }
+          },
+          "save_chunks": {
+            "fta2.999": 30,
+            "fta2.001": 30
+          },
+          "intentional_about_icon_pixels": {
+            "initial.ppm": 113,
+            "controlled.ppm": 113
+          }
+        },
+        "classic-restart": {
+          "screenshots": {
+            "initial.ppm": "821968ab5384f1f1189f2c083419242392f923f3315a4becbe1b774e943725bd",
+            "controlled.ppm": "49d7cdc419622a7ba43478ce89da3d881d8ff56ee30b5271e49f17a1420c4970"
+          },
+          "simulation": {
+            "initial": {
+              "frame": 1,
+              "actor": 32768,
+              "u": 13258,
+              "v": 12521,
+              "z": 8,
+              "rng": 888809617
+            },
+            "moved": {
+              "frame": 180,
+              "actor": 32768,
+              "u": 13258,
+              "v": 12513,
+              "z": 8,
+              "rng": 1260233905
+            },
+            "switched": {
+              "frame": 190,
+              "actor": 32769,
+              "u": 13249,
+              "v": 12497,
+              "z": 8,
+              "rng": 3004664737
+            },
+            "saved": {
+              "frame": 220,
+              "actor": 32769,
+              "u": 13249,
+              "v": 12497,
+              "z": 8,
+              "rng": 81644917
+            }
+          },
+          "save_chunks": {
+            "fta2.999": 30,
+            "fta2.001": 30
+          },
+          "intentional_about_icon_pixels": {
+            "initial.ppm": 113,
+            "controlled.ppm": 113
+          }
+        },
+        "asan-classic-initial": {
+          "screenshots": {
+            "initial.ppm": "821968ab5384f1f1189f2c083419242392f923f3315a4becbe1b774e943725bd",
+            "controlled.ppm": "49d7cdc419622a7ba43478ce89da3d881d8ff56ee30b5271e49f17a1420c4970"
+          },
+          "simulation": {
+            "initial": {
+              "frame": 1,
+              "actor": 32768,
+              "u": 13258,
+              "v": 12521,
+              "z": 8,
+              "rng": 888809617
+            },
+            "moved": {
+              "frame": 180,
+              "actor": 32768,
+              "u": 13258,
+              "v": 12513,
+              "z": 8,
+              "rng": 1260233905
+            },
+            "switched": {
+              "frame": 190,
+              "actor": 32769,
+              "u": 13249,
+              "v": 12497,
+              "z": 8,
+              "rng": 3004664737
+            },
+            "saved": {
+              "frame": 220,
+              "actor": 32769,
+              "u": 13249,
+              "v": 12497,
+              "z": 8,
+              "rng": 81644917
+            }
+          },
+          "save_chunks": {
+            "fta2.999": 30,
+            "fta2.001": 30
+          },
+          "intentional_about_icon_pixels": {
+            "initial.ppm": 113,
+            "controlled.ppm": 113
+          }
+        },
+        "asan-classic-restart": {
+          "screenshots": {
+            "initial.ppm": "821968ab5384f1f1189f2c083419242392f923f3315a4becbe1b774e943725bd",
+            "controlled.ppm": "49d7cdc419622a7ba43478ce89da3d881d8ff56ee30b5271e49f17a1420c4970"
+          },
+          "simulation": {
+            "initial": {
+              "frame": 1,
+              "actor": 32768,
+              "u": 13258,
+              "v": 12521,
+              "z": 8,
+              "rng": 888809617
+            },
+            "moved": {
+              "frame": 180,
+              "actor": 32768,
+              "u": 13258,
+              "v": 12513,
+              "z": 8,
+              "rng": 1260233905
+            },
+            "switched": {
+              "frame": 190,
+              "actor": 32769,
+              "u": 13249,
+              "v": 12497,
+              "z": 8,
+              "rng": 3004664737
+            },
+            "saved": {
+              "frame": 220,
+              "actor": 32769,
+              "u": 13249,
+              "v": 12497,
+              "z": 8,
+              "rng": 81644917
+            }
+          },
+          "save_chunks": {
+            "fta2.999": 30,
+            "fta2.001": 30
+          },
+          "intentional_about_icon_pixels": {
+            "initial.ppm": 113,
+            "controlled.ppm": 113
+          }
+        }
+      },
+      "allowance": "Existing 113-pixel About-icon difference only."
+    },
+    "villager_death": {
+      "status": "passed",
+      "runs": [
+        {
+          "actor": 32788,
+          "widescreen": false,
+          "alternate_sidebar": false,
+          "status": "passed",
+          "original_death_animation": true,
+          "repeated_retirement_rng_unchanged": true
+        },
+        {
+          "actor": 32788,
+          "widescreen": false,
+          "alternate_sidebar": true,
+          "status": "passed",
+          "original_death_animation": true,
+          "repeated_retirement_rng_unchanged": true
+        },
+        {
+          "actor": 32788,
+          "widescreen": true,
+          "alternate_sidebar": false,
+          "status": "passed",
+          "original_death_animation": true,
+          "repeated_retirement_rng_unchanged": true
+        },
+        {
+          "actor": 32788,
+          "widescreen": true,
+          "alternate_sidebar": true,
+          "status": "passed",
+          "original_death_animation": true,
+          "repeated_retirement_rng_unchanged": true
+        },
+        {
+          "actor": 32797,
+          "widescreen": false,
+          "alternate_sidebar": false,
+          "status": "passed",
+          "original_death_animation": true,
+          "repeated_retirement_rng_unchanged": true
+        },
+        {
+          "actor": 32797,
+          "widescreen": false,
+          "alternate_sidebar": true,
+          "status": "passed",
+          "original_death_animation": true,
+          "repeated_retirement_rng_unchanged": true
+        },
+        {
+          "actor": 32797,
+          "widescreen": true,
+          "alternate_sidebar": false,
+          "status": "passed",
+          "original_death_animation": true,
+          "repeated_retirement_rng_unchanged": true
+        },
+        {
+          "actor": 32797,
+          "widescreen": true,
+          "alternate_sidebar": true,
+          "status": "passed",
+          "original_death_animation": true,
+          "repeated_retirement_rng_unchanged": true
+        }
+      ]
+    }
+  },
+  "differential": {
+    "midi": {
+      "status": "passed",
+      "comparison": "scenarios=12 timer_steps=6000 emissions=7158 digest=2e7fba1a990150a2"
+    },
+    "xmidi": {
+      "status": "passed",
+      "scenarios": 12,
+      "timer_steps": 6000,
+      "emissions": 540,
+      "callbacks": 24,
+      "digest": "9c84c2bd266f5dd3"
+    },
+    "nuked": {
+      "0": {
+        "identical_four_channel_frames": 600000,
+        "sha256": "aaca8c5ea7129e2d115117358df609f7ca9018d03f0060a3e9ad13b684dff70d"
+      },
+      "1": {
+        "identical_four_channel_frames": 600000,
+        "sha256": "9e3652f1ca0a183ade17a4235584487396bf5776bf8af4884080406f5e13e583"
+      }
+    },
+    "miles": {
+      "status": "passed",
+      "identical_stereo_frames": 204800,
+      "sha256": "34ceb946298f67c9c087385afaed2f1d870fd9604b530e42a1e49b64e203095c",
+      "checks": [
+        "polyphony",
+        "note-on/off",
+        "modulation",
+        "volume/expression",
+        "panning",
+        "pitch bend",
+        "source volume",
+        "user volume/scaling"
+      ]
+    },
+    "lines": {
+      "status": "passed",
+      "lines": 24000,
+      "digest": "8d2ac912052a7288",
+      "checks": [
+        "all octants",
+        "vertical/horizontal/point lines",
+        "clipped and rejected lines",
+        "translated origins",
+        "inverted rows",
+        "replace/matte/complement modes"
+      ]
+    },
+    "pixels": {
+      "status": "passed",
+      "blits": 8000,
+      "packed_images": 4000,
+      "digest": "8ea53da51c8407ac"
+    },
+    "terrain": {
+      "status": "passed",
+      "identical_terrain_queries": 307200,
+      "width_sensitive_cases": 4570
+    },
+    "localization": {
+      "status": "passed",
+      "exported_entries": 19023,
+      "catalogs": 6,
+      "review_audits": 3,
+      "generated_catalog_sha256": "1c6d51bb86db128ab7f8eb6f71294a38274d36df8f4478731f35297209dda86b"
+    }
+  },
+  "original_data": {
+    "verified_files": 54
+  },
+  "limitations": [
+    "Development alpha; no full playthrough demonstrated.",
+    "macOS build and runtime were not executed locally for this pass.",
+    "Localization and optional voices have full Release parity; ASan/LSan integration in this pass covers classic and widescreen.",
+    "Windows validation covers compilation and the native public tests, not a new complete Windows gameplay run or a newly assembled runtime ZIP."
+  ]
+}

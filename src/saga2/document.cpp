@@ -516,6 +516,16 @@ bool CDocument::scanPageTokens(char *str, int32 &offset, uint16 pageIndex, uint1
 	return newPage;
 }
 
+void CDocument::checkLineFit(const char *str, uint16 length) {
+	if (Native::language() == Native::Language::English)
+		return;
+
+	Native::String line(str, length);
+	while (!line.empty() && (line.back() == ' ' || line.back() == '\n' || line.back() == '\r'))
+		line.pop_back();
+	Native::checkTextFit(line.c_str(), _textFont, _lineWidth, _textHeight, 0, "document line");
+}
+
 void CDocument::makePages() {
 	// copy the original text back to the working buffer
 	Native::strlcpy(text, origText, _textSize + 1);
@@ -548,13 +558,7 @@ void CDocument::makePages() {
 				// remaining number of characters in string
 				_lineLen[pageIndex][lineIndex] = strlen(str);
 			}
-			if (Native::language() != Native::Language::English) {
-				const uint16 length = _lineLen[pageIndex][lineIndex];
-				Native::String line(str, length);
-				while (!line.empty() && (line.back() == ' ' || line.back() == '\n' || line.back() == '\r')) line.pop_back();
-				Native::checkTextFit(line.c_str(), _textFont, _lineWidth, _textHeight, 0, "document line");
-			}
-
+			checkLineFit(str, _lineLen[pageIndex][lineIndex]);
 
 			// increment the str pointer and line index
 			str += offset;

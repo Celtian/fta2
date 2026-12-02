@@ -24,6 +24,7 @@
  */
 
 #include "saga2/saga2.h"
+#include "saga2/terrain_volume.h"
 #include "saga2/idtypes.h"
 #include "saga2/tile.h"
 #include "saga2/tileline.h"
@@ -148,48 +149,8 @@ uint32 tileTerrain(
 
 		if (!ti)
 			continue;
-		int16 tileMinZ = height, tileMaxZ = height;
-		int32 combinedMask = ti->combinedTerrainMask();
-
-		if (combinedMask & kTerrainRaised)
-			tileMaxZ += ti->attrs.terrainHeight;
-		if (combinedMask & kTerrainWater)
-			tileMinZ -= ti->attrs.terrainHeight;
-
-		if (!(tileMinZ < maxZ && tileMaxZ >= minZ))
-			continue;
-
-		uint32 terrainResult = 0, tileFgdTerrain = (1 << ti->attrs.fgdTerrain),
-			   tileBgdTerrain = (1 << ti->attrs.bgdTerrain);
-
-		//  If only checking the top of raised terrain treat it
-		//  as if it were normal terrain.
-		if (minZ >= tileMaxZ) {
-			if (tileFgdTerrain & kTerrainSupportingRaised)
-				tileFgdTerrain = kTerrainNormal;
-			if (tileBgdTerrain & kTerrainSupportingRaised)
-				tileBgdTerrain = kTerrainNormal;
-		}
-
-		//  If this tile is sensitive to being walked on,
-		//  set the "sensitive" flag.
-		if (trFlags & kTrTileSensitive)
-			terrainResult |= kTerrainActive;
-
-		if (mask & ti->attrs.terrainMask)
-			terrainResult |= tileFgdTerrain;
-
-		if (mask & ~ti->attrs.terrainMask)
-			terrainResult |= tileBgdTerrain;
-
-		//  This prevents actors from walking through
-		//  catwalks and other surfaces which have no bottom.
-
-		if ((terrainResult & kTerrainSolidSurface) && height > minZ + kMaxStepHeight) {
-			terrainResult |= kTerrainStone;
-		}
-
-		terrain |= terrainResult;
+		terrain |=
+			queryTileTerrain(*ti, height, {mask, minZ, maxZ, 0, bool(trFlags & kTrTileSensitive)});
 	}
 	return terrain;
 }
@@ -370,6 +331,51 @@ static int16 surfaceSupportHeight(TileInfo &ti, SurfaceSample sample, int16 &til
 	return supportHeight;
 }
 
+struct SurfaceCandidate {
+	TileInfo *info;
+	StandingTileInfo tile;
+	int16 base, height;
+	uint8 platform;
+};
+class SurfaceSelection {
+	StandingTileInfo highest, lowest;
+	int16 highHeight = -100, lowHeight = 0x7fff;
+	uint8 highPlatform = 0, lowPlatform = 0;
+
+	public:
+	SurfaceSelection() { highest.surfaceTile = lowest.surfaceTile = nullptr; }
+	void consider(const SurfaceCandidate &candidate, int objectTop) {
+		if (candidate.base < objectTop && candidate.height >= highHeight &&
+			(candidate.info->combinedTerrainMask() & (kTerrainSurface | kTerrainRaised))) {
+			highest = candidate.tile;
+			highHeight = candidate.height;
+			highPlatform = candidate.platform;
+		} else if (highest.surfaceTile == nullptr && candidate.height <= lowHeight &&
+				   (candidate.info->combinedTerrainMask() & (kTerrainSurface | kTerrainRaised))) {
+			lowest = candidate.tile;
+			lowHeight = candidate.height;
+			lowPlatform = candidate.platform;
+		}
+	}
+	int16 result(StandingTileInfo *tile, uint8 *platform) const {
+		if (highest.surfaceTile) {
+			if (tile)
+				*tile = highest;
+			if (platform)
+				*platform = highPlatform;
+			return highHeight;
+		}
+		if (lowest.surfaceTile) {
+			if (tile)
+				*tile = lowest;
+			if (platform)
+				*platform = lowPlatform;
+			return lowHeight;
+		}
+		return clearStandingSurface(tile, platform);
+	}
+};
+
 int16 tileSlopeHeight(
     const TilePoint     &pt,
     int16               mapNum,
@@ -386,15 +392,8 @@ int16 tileSlopeHeight(
 	                        0);
 
 	MetaTilePtr     metaPtr;
-	StandingTileInfo highestTile,   //  Represents highest tile which is below
-	                 //  object's base
-	                 lowestTile;     //  Represents lowest tile at tile position
-	int16           supportHeight,
-	                highestSupportHeight,
-	                lowestSupportHeight;
-	uint8           i,
-	                highestSupportPlatform = 0,
-	                lowestSupportPlatform = 0;
+	int16 supportHeight;
+	uint8 i;
 
 	//  Look up the metatile on the map.
 	metaPtr = prevMeta = mapList[mapNum].lookupMeta(metaCoords);
@@ -403,9 +402,7 @@ int16 tileSlopeHeight(
 
 	if (metaPtr == nullptr)
 		return clearStandingSurface(stiResult, platformResult);
-	highestTile.surfaceTile = lowestTile.surfaceTile = nullptr;
-	highestSupportHeight = -100;
-	lowestSupportHeight = 0x7FFF;
+	SurfaceSelection selection;
 
 	//  Search each platform until we find a tile which is under
 	//  the character.
@@ -436,35 +433,10 @@ int16 tileSlopeHeight(
 			surfaceSupportHeight(*ti, {pt, subTileTerrain, sti.surfaceHeight}, tileBase);
 
 		//  See if the tile is a potential supporting surface
-		if (tileBase < pt.z + objectHeight && supportHeight >= highestSupportHeight &&
-			(ti->combinedTerrainMask() & (kTerrainSurface | kTerrainRaised))) {
-			highestTile = sti;
-			highestSupportHeight = supportHeight;
-			highestSupportPlatform = i;
-		} else if (highestTile.surfaceTile == nullptr && supportHeight <= lowestSupportHeight &&
-				   (ti->combinedTerrainMask() & (kTerrainSurface | kTerrainRaised))) {
-			lowestTile = sti;
-			lowestSupportHeight = supportHeight;
-			lowestSupportPlatform = i;
-		}
+		selection.consider({ti, sti, tileBase, supportHeight, i}, pt.z + objectHeight);
 	}
 
-	if (highestTile.surfaceTile) {
-		if (stiResult)
-			*stiResult = highestTile;
-		if (platformResult)
-			*platformResult = highestSupportPlatform;
-		return highestSupportHeight;
-	}
-	if (lowestTile.surfaceTile) {
-		if (stiResult)
-			*stiResult = lowestTile;
-		if (platformResult)
-			*platformResult = lowestSupportPlatform;
-		return lowestSupportHeight;
-	}
-
-	return clearStandingSurface(stiResult, platformResult);
+	return selection.result(stiResult, platformResult);
 }
 
 //  Old-style version of tileSlopeHeight()

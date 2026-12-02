@@ -4,6 +4,26 @@ namespace Native {
 std::function<void()> gameFrameHook;
 using namespace Probe;
 
+static void finishDeathProbe(const Path& output, Saga2::Actor* actor, uint16 actorID) {
+    auto vm = Saga2::g_vm;
+    if (!actor->isDead() || actor->_moveTask != nullptr)
+        throw std::runtime_error("Death probe: original death animation did not finish");
+    // Also exercise repeated retirement with the actual dead actor as owner.
+    Saga2::MotionTask::turn(*actor, static_cast<Saga2::Direction>(0));
+    auto motion = actor->_moveTask;
+    motion->finishTurn();
+    const auto seed = vm->_rnd->getSeed();
+    motion->finishTurn();
+    if (vm->_rnd->getSeed() != seed)
+        throw std::runtime_error("Death probe: repeated retirement consumed RNG");
+    vm->_mTaskList->collectRetired();
+    g_platform->capture(output / "villager-death.ppm");
+    std::ofstream(output / "villager-death.json")
+        << "{\"status\":\"passed\",\"actor\":" << actorID
+        << ",\"original_death_animation\":true,\"repeated_retirement_rng_unchanged\":true}\n";
+    vm->_gameRunning = false;
+}
+
 void configureDeathProbe(const Path& output, uint16 actorID) {
     std::filesystem::create_directories(output);
     auto frames = std::make_shared<int>(0);
@@ -21,22 +41,7 @@ void configureDeathProbe(const Path& output, uint16 actorID) {
             Saga2::MotionTask::die(*actor);
         }
         if (*frames == 250) {
-            if (!actor->isDead() || actor->_moveTask != nullptr)
-                throw std::runtime_error("Death probe: original death animation did not finish");
-            // Also exercise repeated retirement with the actual dead actor as owner.
-            Saga2::MotionTask::turn(*actor, static_cast<Saga2::Direction>(0));
-            auto motion = actor->_moveTask;
-            motion->finishTurn();
-            const auto seed = vm->_rnd->getSeed();
-            motion->finishTurn();
-            if (vm->_rnd->getSeed() != seed)
-                throw std::runtime_error("Death probe: repeated retirement consumed RNG");
-            vm->_mTaskList->collectRetired();
-            g_platform->capture(output / "villager-death.ppm");
-            std::ofstream(output / "villager-death.json")
-                << "{\"status\":\"passed\",\"actor\":" << actorID
-                << ",\"original_death_animation\":true,\"repeated_retirement_rng_unchanged\":true}\n";
-            vm->_gameRunning = false;
+            finishDeathProbe(output, actor, actorID);
         }
     };
 }
@@ -199,13 +204,9 @@ struct SmokeProbe {
             throw std::runtime_error("Smoke probe: music did not resume output");
         record("music-toggle-checked");
     }
-    void verifyOptions() {
+    std::vector<std::filesystem::path> hideMenuSaves(const std::filesystem::path& saveDir,
+                                                     const std::filesystem::path& backup) {
         auto vm = Saga2::g_vm;
-        auto parent = vm->_toolBase->topWindow();
-        // Hide only test saves to exercise a fresh user's empty Load state.
-        auto saveDir = std::filesystem::path(g_platform->saves.directory);
-        auto backup = output / "menu-save-backup";
-        std::filesystem::create_directories(backup);
         std::vector<std::filesystem::path> hidden;
         for (int i = 0; i < Saga2::kNumEditLines; ++i) {
             auto name = vm->getSavegameFile(i);
@@ -215,6 +216,17 @@ struct SmokeProbe {
                 hidden.push_back(file);
             }
         }
+        return hidden;
+    }
+    void verifyOptions() {
+        auto vm = Saga2::g_vm;
+        auto parent = vm->_toolBase->topWindow();
+        // Hide only test saves to exercise a fresh user's empty Load state.
+        auto saveDir = std::filesystem::path(g_platform->saves.directory);
+        auto backup = output / "menu-save-backup";
+        std::filesystem::create_directories(backup);
+        std::vector<std::filesystem::path> hidden;
+        hidden = hideMenuSaves(saveDir, backup);
         // A malformed file must not be offered as a loadable game.
         auto damaged = saveDir / "fta2.049";
         std::ofstream(damaged, std::ios::binary) << "Not a saved game";
@@ -413,16 +425,34 @@ struct SmokeProbe {
         if (cursor)
             cursor->tick();
     }
-    void tick() {
-
+    void finishScenario() {
+        if (frame >= frames && speechChecked && map && map->done) {
+            auto [music, effects] = g_platform->getMixer()->sampleCounts();
+            std::ofstream audio(output / "audio.json");
+            audio << "{\"music_nonzero_samples\":" << music
+                  << ",\"effects_nonzero_samples\":" << effects << "}\n";
+            if (!music || !effects)
+                throw std::runtime_error("Smoke probe: silent music/effects");
+            record("finished");
+            g_platform->capture(output / "final.ppm");
+            g_platform->quitting = true;
+        }
+    }
+    bool routeModalProbe() {
         if (map && !map->done && Saga2::ModalWindow::_current) {
             map->modalTick();
-            return;
+            return true;
         }
         if (container && !container->done && Saga2::ModalWindow::_current) {
             container->modalTick();
-            return;
+            return true;
         }
+        return false;
+    }
+    void tick() {
+
+        if (routeModalProbe())
+            return;
         if (active) {
             tickActiveDialog();
             return;
@@ -435,17 +465,7 @@ struct SmokeProbe {
         ++frame;
         runScheduledChecks();
         advanceScenarios();
-        if (frame >= frames && speechChecked && map && map->done) {
-            auto [music, effects] = g_platform->getMixer()->sampleCounts();
-            std::ofstream audio(output / "audio.json");
-            audio << "{\"music_nonzero_samples\":" << music
-                  << ",\"effects_nonzero_samples\":" << effects << "}\n";
-            if (!music || !effects)
-                throw std::runtime_error("Smoke probe: silent music/effects");
-            record("finished");
-            g_platform->capture(output / "final.ppm");
-            g_platform->quitting = true;
-        }
+        finishScenario();
     }
 };
 

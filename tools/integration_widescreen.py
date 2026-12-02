@@ -14,6 +14,12 @@ from compare_reference import chunks
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def checked_capture_header(image, width):
+    header = f"P6\n{width} 480\n255\n".encode()
+    assert image.startswith(header) and len(image) == len(header) + width * 480 * 3
+    return header
+
+
 def validate_mental_owners(output):
     """Check the owning actor's complete diamond, across categories and selection changes."""
     result = json.loads((output / "mental-owner.json").read_text())
@@ -25,8 +31,7 @@ def validate_mental_owners(output):
     for (wide, width), sidebar, group, brother, part in product(((0, 640), (1, 854)), range(2), range(2), range(3), range(3)):
         name = f"mental-owner-{wide}-{sidebar}-{group}-{brother}-{part}.ppm"
         image = (output / name).read_bytes()
-        header = f"P6\n{width} 480\n255\n".encode()
-        assert image.startswith(header) and len(image) == len(header) + width * 480 * 3
+        header = checked_capture_header(image, width)
         pixels = image[len(header):]
         # The diamond overlays the head; compare its opaque pixels only.
         diamond = tuple(pixels[((112 + y) * width + 106 + x) * 3:][:3]
@@ -56,8 +61,7 @@ def validate_mental_scrolling(output):
     for (wide, width), sidebar, group, brother, part in product(((0, 640), (1, 854)), range(2), range(2), range(3), range(3)):
         name = f"mental-scroll-{wide}-{sidebar}-{group}-{brother}-{part}.ppm"
         image = (output / name).read_bytes()
-        header = f"P6\n{width} 480\n255\n".encode()
-        assert image.startswith(header) and len(image) == len(header) + width * 480 * 3
+        header = checked_capture_header(image, width)
     return result
 
 
@@ -70,8 +74,7 @@ def validate_spell_ordering(output):
                       "captures": 24, "fixture_restored": True}
     for (wide, width), sidebar, group, brother in product(((0, 640), (1, 854)), range(2), range(2), range(3)):
         image = (output / f"spell-order-{wide}-{sidebar}-{group}-{brother}.ppm").read_bytes()
-        header = f"P6\n{width} 480\n255\n".encode()
-        assert image.startswith(header) and len(image) == len(header) + width * 480 * 3
+        header = checked_capture_header(image, width)
     return result
 
 
@@ -84,8 +87,7 @@ def validate_physical_ordering(output):
                       "fixture_restored": True}
     for (wide, width), sidebar, brother in product(((0, 640), (1, 854)), range(2), range(3)):
         image = (output / f"physical-order-{wide}-{sidebar}-{brother}.ppm").read_bytes()
-        header = f"P6\n{width} 480\n255\n".encode()
-        assert image.startswith(header) and len(image) == len(header) + width * 480 * 3
+        header = checked_capture_header(image, width)
     return result
 
 
@@ -98,8 +100,7 @@ def validate_carried_storage(output):
                       "save_load_checks": 12, "fixture_restored": True}
     for (wide, width), sidebar, brother in product(((0, 640), (1, 854)), range(2), range(3)):
         image = (output / f"carried-storage-{wide}-{sidebar}-{brother}.ppm").read_bytes()
-        header = f"P6\n{width} 480\n255\n".encode()
-        assert image.startswith(header) and len(image) == len(header) + width * 480 * 3
+        header = checked_capture_header(image, width)
     return result
 
 
@@ -131,8 +132,7 @@ def validate_container_owners(output):
     initials = {}
     for (wide, width), sidebar, decoration, brother in product(((0, 640), (1, 854)), range(2), range(4), range(3)):
         image = (output / f"owner-{wide}-{sidebar}-{decoration}-{brother}.ppm").read_bytes()
-        header = f"P6\n{width} 480\n255\n".encode()
-        assert image.startswith(header) and len(image) == len(header) + width * 480 * 3
+        header = checked_capture_header(image, width)
         # Captured after transferring the outer bag to the next brother.
         carrier = (brother + 1) % 3
         # Sample the left facet, clear of the cursor's opaque hotspot.
@@ -197,8 +197,7 @@ def validate_exploration(output, saves):
     for (mode, width, origin_x), brother in product((("classic", 640, 52), ("wide", 854, 155)), range(3)):
         for step in ((0, 4, 5) if brother == 2 else (0, 4)):
             image = (output / f"exploration-{mode}-{brother}-{step}.ppm").read_bytes()
-            header = f"P6\n{width} 480\n255\n".encode()
-            assert image.startswith(header) and len(image) == len(header) + width * 480 * 3
+            header = checked_capture_header(image, width)
             pixels = image[len(header):]
             # Compare the opaque 524 x 298 map interior, excluding its shadow.
             # Classic retains the original (52,54) dialog position; wide centers at (155,54).
@@ -223,8 +222,7 @@ def validate_buttons(output):
     for (mode, width, shift), panel, method, brother in product((("classic", 640, 0), ("wide", 854, 214)), ("group", "individual"), ("mouse", "key"), range(3)):
         name = f"buttons-{mode}-{panel}-{method}-{brother}.ppm"
         image = (output / name).read_bytes()
-        header = f"P6\n{width} 480\n255\n".encode()
-        assert image.startswith(header) and len(image) == len(header) + width * 480 * 3
+        header = checked_capture_header(image, width)
         pixels = image[len(header):]
         for slot in range(3 if panel == "group" else 1):
             # The compressed image has transparent corners over different panel backgrounds.
@@ -239,6 +237,22 @@ def validate_buttons(output):
                 center_images[selected] = crop
     assert center_images[True] != center_images[False]
     return dict(result, center_images_match_across_modes_and_input=True)
+
+
+def validate_sidebar_checkpoint(saves):
+    before, after = chunks(saves / "fta2.006"), chunks(saves / "fta2.008")
+    # The original loader advances clock/fade timestamps and refreshes sight/animation caches.
+    # Protect all other chunks and every object byte apart from the documented sight counter.
+    transient = {b"TIME", b"PALE", b"ACTR", b"OBJS"}
+    assert before.keys() == after.keys()
+    for tag in before.keys() - transient:
+        assert before[tag] == after[tag], tag
+    objects_before, objects_after = bytearray(before[b"OBJS"]), bytearray(after[b"OBJS"])
+    assert len(objects_before) == len(objects_after) and (len(objects_before) - 6) % 32 == 0
+    for offset in range(6 + 29, len(objects_before), 32):
+        objects_before[offset] = objects_after[offset] = 0
+    assert objects_before == objects_after, "Sidebar fixture altered inventory object records"
+    return len(before.keys() - transient)
 
 
 def validate_sidebar(output, saves, initial):
@@ -262,24 +276,12 @@ def validate_sidebar(output, saves, initial):
                       "options_openings": 13, "fixture_restored": True,
                       "preference_enabled": True}
     assert "alternate_sidebar=true" in (saves / "config.ini").read_text()
-    before, after = chunks(saves / "fta2.006"), chunks(saves / "fta2.008")
-    # The original loader advances clock/fade timestamps and refreshes sight/animation caches.
-    # Protect all other chunks and every object byte apart from the documented sight counter.
-    transient = {b"TIME", b"PALE", b"ACTR", b"OBJS"}
-    assert before.keys() == after.keys()
-    for tag in before.keys() - transient:
-        assert before[tag] == after[tag], tag
-    objects_before, objects_after = bytearray(before[b"OBJS"]), bytearray(after[b"OBJS"])
-    assert len(objects_before) == len(objects_after) and (len(objects_before) - 6) % 32 == 0
-    for offset in range(6 + 29, len(objects_before), 32):
-        objects_before[offset] = objects_after[offset] = 0
-    assert objects_before == objects_after, "Sidebar fixture altered inventory object records"
+    identical_chunks = validate_sidebar_checkpoint(saves)
     panels = {}
     for mode, width, shift in (("classic", 640, 0), ("wide", 854, 214)):
         for brother in range(3):
             image = (output / f"sidebar-{mode}-{brother}.ppm").read_bytes()
-            header = f"P6\n{width} 480\n255\n".encode()
-            assert image.startswith(header) and len(image) == len(header) + width * 480 * 3
+            header = checked_capture_header(image, width)
             tooltip_image = (output / f"gold-tooltip-{mode}-{brother}.ppm").read_bytes()
             assert tooltip_image.startswith(header) and len(tooltip_image) == len(image)
             assert tooltip_image != image, "Gold tooltip capture did not include the cursor"
@@ -305,8 +307,7 @@ def validate_sidebar(output, saves, initial):
                 assert panels["group", brother] == panel, (mode, brother)
         for kind, brother in product(("group", "individual"), range(3)):
             image = (output / f"mental-position-{mode}-{kind}-{brother}.ppm").read_bytes()
-            header = f"P6\n{width} 480\n255\n".encode()
-            assert image.startswith(header) and len(image) == len(header) + width * 480 * 3
+            header = checked_capture_header(image, width)
             pixels = image[len(header):]
             window = b"".join(pixels[(y * width + 478 + shift) * 3:
                                       (y * width + 636 + shift) * 3]
@@ -326,7 +327,7 @@ def validate_sidebar(output, saves, initial):
         for menu, state in product(("game", "pregame"), ("on", "off")):
             image = (output / f"sidebar-options-{mode}-{menu}-{state}.ppm").read_bytes()
             assert image.startswith(f"P6\n{width} 480\n255\n".encode())
-    return dict(result, persisted_startup_checked=True, checkpoint_chunks_identical=len(before.keys() - transient),
+    return dict(result, persisted_startup_checked=True, checkpoint_chunks_identical=identical_chunks,
                 inventory_objects_restored=True,
                 mental_window_images_match_across_modes=True,
                 sidebar_images_match_across_modes=True)
@@ -373,8 +374,7 @@ def main():
             width = 640 if layout < 2 else 854
             for phase in ("up", "restored"):
                 image = (output / f"map-pan-{layout}-{phase}.ppm").read_bytes()
-                header = f"P6\n{width} 480\n255\n".encode()
-                assert image.startswith(header) and len(image) == len(header) + width * 480 * 3
+                header = checked_capture_header(image, width)
         exploration = validate_exploration(output, saves)
         buttons = validate_buttons(output)
         sidebar = validate_sidebar(output, saves, bool(index))
@@ -387,8 +387,7 @@ def main():
         for (mode, width), menu in product((("classic", 640), ("wide", 854)), ("game", "pregame")):
             state = "checked" if mode == "wide" else "unchecked"
             image = (output / f"options-{mode}-{menu}-{state}.ppm").read_bytes()
-            header = f"P6\n{width} 480\n255\n".encode()
-            assert image.startswith(header) and len(image) == len(header) + width * 480 * 3
+            header = checked_capture_header(image, width)
         results.append({"startup": startup, "checks": result, "map_panning": panning, "exploration": exploration, "buttons": buttons, "sidebar": sidebar, "container_owners": owners})
     after = {str(p.relative_to(game)): sha256(p.read_bytes())
              for p in game.rglob("*") if p.is_file()}

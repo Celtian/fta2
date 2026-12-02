@@ -62,6 +62,25 @@ class ReceiveScriptFixture {
     }
 };
 
+static void drainStorageEvents(uint32& timestamp) {
+    using namespace Saga2;
+    auto vm = g_vm;
+
+    if (GameMode::_newmodeFlag)
+        GameMode::update();
+    Event event;
+    while (g_platform->pollEvent(event)) {
+        if (event.type == EVENT_KEYDOWN)
+            vm->_toolBase->handleKeyStroke(event);
+        else if (event.type == EVENT_MOUSEMOVE || event.type == EVENT_LBUTTONDOWN ||
+                 event.type == EVENT_LBUTTONUP) {
+            if (event.type == EVENT_LBUTTONDOWN)
+                timestamp += 400;
+            vm->_toolBase->handleMouse(event, timestamp);
+        }
+    }
+}
+
 void verifyCarriedStorage(const Path& output) {
     using namespace Saga2;
     auto vm = g_vm;
@@ -82,21 +101,7 @@ void verifyCarriedStorage(const Path& output) {
     vm->_objectProtos.push_back(fillerProto);
     uint32 timestamp = g_platform->getMillis();
     int cases = 0, placements = 0, guards = 0, redraws = 0, scripts = 0, ui = 0, loads = 0;
-    auto drain = [&] {
-        if (GameMode::_newmodeFlag)
-            GameMode::update();
-        Event event;
-        while (g_platform->pollEvent(event)) {
-            if (event.type == EVENT_KEYDOWN)
-                vm->_toolBase->handleKeyStroke(event);
-            else if (event.type == EVENT_MOUSEMOVE || event.type == EVENT_LBUTTONDOWN ||
-                     event.type == EVENT_LBUTTONUP) {
-                if (event.type == EVENT_LBUTTONDOWN)
-                    timestamp += 400;
-                vm->_toolBase->handleMouse(event, timestamp);
-            }
-        }
-    };
+    auto drain = [&] { drainStorageEvents(timestamp); };
     for (int wide = 0; wide < 2; ++wide)
         for (int sidebar = 0; sidebar < 2; ++sidebar)
             for (int brother = 0; brother < 3; ++brother) {

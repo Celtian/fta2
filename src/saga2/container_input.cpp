@@ -143,22 +143,27 @@ void ContainerView::pointerMove(gPanelMessage &msg) {
 	}
 }
 
+void ContainerView::dispatchDroppedObject(gPanelMessage &msg, GameObject *mouseObject,
+										  GameObject *slotObject, uint16 mouseSet) {
+	if (mouseSet & ProtoObj::kIsTangible) {
+		dropPhysical(msg, mouseObject, slotObject, g_vm->_mouseInfo->getMoveCount());
+	}
+
+	//  intangibles are used by dropping them
+	else if (mouseSet & (ProtoObj::kIsConcept | ProtoObj::kIsPsych | ProtoObj::kIsSpell |
+						 ProtoObj::kIsSkill)) {
+		useConcept(msg, mouseObject, slotObject);
+	} else {
+		// !!!! bad state, reset cursor
+		g_vm->_mouseInfo->replaceObject();
+	}
+}
+
 void ContainerView::dispatchHeldObject(gPanelMessage &msg, GameObject *mouseObject,
 									   GameObject *slotObject) {
 	const auto mouseSet = mouseObject->containmentSet();
 	if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntDrop) {
-		if (mouseSet & ProtoObj::kIsTangible) {
-			dropPhysical(msg, mouseObject, slotObject, g_vm->_mouseInfo->getMoveCount());
-		}
-
-		//  intangibles are used by dropping them
-		else if (mouseSet & (ProtoObj::kIsConcept | ProtoObj::kIsPsych | ProtoObj::kIsSpell |
-							 ProtoObj::kIsSkill)) {
-			useConcept(msg, mouseObject, slotObject);
-		} else {
-			// !!!! bad state, reset cursor
-			g_vm->_mouseInfo->replaceObject();
-		}
+		dispatchDroppedObject(msg, mouseObject, slotObject, mouseSet);
 		return;
 	}
 	if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntUse) {
@@ -176,6 +181,13 @@ void ContainerView::dispatchHeldObject(gPanelMessage &msg, GameObject *mouseObje
 	g_vm->_mouseInfo->replaceObject();
 }
 
+bool ContainerView::canStartSpellDrag(const gPanelMessage &msg, GameObject *slotObject,
+									  GameObject *mouseObject) const {
+	return _node.getType() == ContainerNode::kMentalType && _node._mindType == 1 && slotObject &&
+		   !mouseObject && msg._leftButton && !msg._rightButton && !msg._doubleClick &&
+		   isReorderableSpell(slotObject);
+}
+
 bool ContainerView::pointerHit(gPanelMessage &msg) {
 	GameObject *mouseObject;
 	GameObject *slotObject;
@@ -185,10 +197,7 @@ bool ContainerView::pointerHit(gPanelMessage &msg) {
 
 	if (!g_vm->_mouseInfo->getDoable())
 		return false;
-	const bool reorderCandidate = _node.getType() == ContainerNode::kMentalType &&
-								  _node._mindType == 1 && slotObject && !mouseObject &&
-								  msg._leftButton && !msg._rightButton && !msg._doubleClick &&
-								  isReorderableSpell(slotObject);
+	const bool reorderCandidate = canStartSpellDrag(msg, slotObject, mouseObject);
 
 	if (msg._doubleClick && !g_vm->_cnm->_alreadyDone) {
 		dblClick(mouseObject, slotObject, msg);
@@ -240,24 +249,30 @@ void ContainerView::reorderSpellAt(Point16 position) {
 	}
 }
 
-void ContainerView::pointerRelease(gPanelMessage &msg) {
-	if (_spellDragging) {
-		if (validSpellDrag() && gridDropInside(msg._pickPos)) {
-			reorderSpellAt(msg._pickPos);
-		}
-		cancelSpellDrag();
-		_wheelRemainder = 0;
-		g_vm->_cnm->_alreadyDone = true;
-		_window.update(_extent);
-		if (gridDropInside(msg._pickPos))
-			updateMouseText(msg._pickPos);
-	} else {
+void ContainerView::releaseSpellDrag(gPanelMessage &msg) {
+	if (!_spellDragging) {
 		// A press/release without a drag retains the original click-to-use cursor.
 		auto object = validSpellDrag() ? GameObject::objectAddress(_spellDragObject) : nullptr;
 		cancelSpellDrag();
 		if (object)
 			clickOn(msg, nullptr, object);
+
+		return;
 	}
+
+	if (validSpellDrag() && gridDropInside(msg._pickPos)) {
+		reorderSpellAt(msg._pickPos);
+	}
+	cancelSpellDrag();
+	_wheelRemainder = 0;
+	g_vm->_cnm->_alreadyDone = true;
+	_window.update(_extent);
+	if (gridDropInside(msg._pickPos))
+		updateMouseText(msg._pickPos);
+}
+
+void ContainerView::pointerRelease(gPanelMessage &msg) {
+	releaseSpellDrag(msg);
 	// see if in multi-item get mode
 	if (g_vm->_cnm->_objToGet) {
 		g_vm->_cnm->_objToGet->take(getCenterActorID(), g_vm->_cnm->_numPicked);
@@ -367,6 +382,15 @@ struct PhysicalSwap {
 };
 
 // Collect the complete destination stack before changing either slot.
+static bool compatibleSwapMember(GameObject *item, const PhysicalSwap &swap,
+								 const TilePoint &slot) {
+	if (item->proto() != swap.target->proto())
+		return false;
+	if (item != swap.target && slot.z != 0)
+		return false;
+	return true;
+}
+
 static bool collectSwapStack(GameObject *container, const PhysicalSwap &swap,
 							 Native::Array<GameObject *> &destination) {
 	ContainerIterator children(container);
@@ -379,9 +403,7 @@ static bool collectSwapStack(GameObject *container, const PhysicalSwap &swap,
 			return false;
 		if (slot.u != swap.to.u || slot.v != swap.to.v)
 			continue;
-		if (item->proto() != swap.target->proto())
-			return false;
-		if (item != swap.target && slot.z != 0)
+		if (!compatibleSwapMember(item, swap, slot))
 			return false;
 		destination.push_back(item);
 	}
@@ -402,11 +424,31 @@ bool ContainerView::validPhysicalSwap(GameObject *source, GameObject *target, Ti
 	return true;
 }
 
-bool ContainerView::trySwapPhysical(Point16 position, GameObject *source, GameObject *target,
-									int16 count) {
+static void moveSwapStack(GameObject *source, const TilePoint &from, const TilePoint &to,
+						  const Native::Array<GameObject *> &destination) {
+	for (auto member : destination) {
+		auto slot = member->getLocation();
+		slot.u = from.u;
+		slot.v = from.v;
+		member->setLocation(slot);
+	}
+	auto slot = from;
+	slot.u = to.u;
+	slot.v = to.v;
+	source->setLocation(slot);
+}
+
+bool ContainerView::canSwapInView(Point16 position, GameObject *source) const {
 	if (_node.getType() != ContainerNode::kPhysicalType ||
 		!_node.isAccessable(getCenterActorID()) || !gridDropInside(position) ||
 		source->parent() != _containerObject)
+		return false;
+	return true;
+}
+
+bool ContainerView::trySwapPhysical(Point16 position, GameObject *source, GameObject *target,
+									int16 count) {
+	if (!canSwapInView(position, source))
 		return false;
 	const auto from = source->getLocation();
 	const auto to = pickObjectSlot(position);
@@ -421,16 +463,7 @@ bool ContainerView::trySwapPhysical(Point16 position, GameObject *source, GameOb
 	Native::Array<GameObject *> destination;
 	if (!collectSwapStack(_containerObject, {source, target, from, to}, destination))
 		return false;
-	for (auto member : destination) {
-		auto slot = member->getLocation();
-		slot.u = from.u;
-		slot.v = from.v;
-		member->setLocation(slot);
-	}
-	auto slot = from;
-	slot.u = to.u;
-	slot.v = to.v;
-	source->setLocation(slot);
+	moveSwapStack(source, from, to, destination);
 	source->updateImage(_containerObject->thisID());
 	g_vm->_cnm->_lastPickedObjectID = Nothing;
 	g_vm->_cnm->_lastPickedObjectQuantity = -1;

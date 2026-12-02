@@ -323,31 +323,26 @@ void gTextBox::reSelect(int which) {
 //-----------------------------------------------------------------------
 // select a nearby line of text
 
+int gTextBox::scanExistingSelection(int index, int direction) const {
+	while (!_exists[index] && (direction > 0 ? index < kNumEditLines - 1 : index > 0))
+		index += direction;
+	return index;
+}
+int8 gTextBox::existingSelection(int8 initial, int howMany) const {
+	const int direction = howMany > 0 ? 1 : -1;
+	int index = scanExistingSelection(initial, direction);
+	if (!_exists[index])
+		index = scanExistingSelection(initial, -direction);
+	return _exists[index] ? index : initial;
+}
+
 void gTextBox::selectionMove(int howMany) {
 	int8    newIndex;
 
 	newIndex = clamp(0, _index + howMany, kNumEditLines - 1);
 #ifndef ALLOW_BAD_LOADS
 	if (_displayOnly) {
-		int i = newIndex;
-		if (howMany > 0) {
-			while (!_exists[i] && i < kNumEditLines - 1) i++;
-			if (!_exists[i]) {
-				i = newIndex;
-				while (!_exists[i] && i > 0) i--;
-			}
-			if (_exists[i])
-				newIndex = i;
-		} else {
-			while (!_exists[i] && i > 0) i--;
-			if (!_exists[i]) {
-				i = newIndex;
-				while (!_exists[i] && i < kNumEditLines - 1) i++;
-			}
-			if (_exists[i])
-				newIndex = i;
-		}
-
+		newIndex = existingSelection(newIndex, howMany);
 	}
 #endif
 	reSelect(newIndex);

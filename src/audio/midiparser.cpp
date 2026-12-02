@@ -149,16 +149,11 @@ void MidiParser::activeNote(byte channel, byte note, bool active) {
 	}
 }
 
-void MidiParser::hangingNote(byte channel, byte note, uint32 timeLeft, bool recycle) {
+MidiParser::HangingSelection MidiParser::selectHangingNote(byte channel, byte note, uint32 timeLeft,
+														   bool recycle) {
 	NoteTimer *best = nullptr;
 	NoteTimer *ptr = _hangingNotes;
 	int i;
-
-	if (_hangingNotesCount >= ARRAYSIZE(_hangingNotes)) {
-		warning("MidiParser::hangingNote(): Exceeded polyphony");
-		return;
-	}
-
 	for (i = ARRAYSIZE(_hangingNotes); i; --i, ++ptr) {
 		if (ptr->channel != channel || ptr->note != note) {
 			if (!best && ptr->timeLeft == 0)
@@ -166,7 +161,7 @@ void MidiParser::hangingNote(byte channel, byte note, uint32 timeLeft, bool recy
 			continue;
 		}
 		if (ptr->timeLeft && ptr->timeLeft < timeLeft && recycle)
-			return;
+			return {nullptr, true};
 		best = ptr;
 		if (ptr->timeLeft) {
 			if (recycle)
@@ -175,6 +170,22 @@ void MidiParser::hangingNote(byte channel, byte note, uint32 timeLeft, bool recy
 		}
 		break;
 	}
+
+	return {best, false};
+}
+
+void MidiParser::hangingNote(byte channel, byte note, uint32 timeLeft, bool recycle) {
+	NoteTimer *best = nullptr;
+
+	if (_hangingNotesCount >= ARRAYSIZE(_hangingNotes)) {
+		warning("MidiParser::hangingNote(): Exceeded polyphony");
+		return;
+	}
+
+	const auto selection = selectHangingNote(channel, note, timeLeft, recycle);
+	if (selection.keepExisting)
+		return;
+	best = selection.slot;
 
 	// Occasionally we might get a zero or negative note
 	// length, if the note should be turned on and off in
@@ -283,6 +294,20 @@ bool MidiParser::loopBeforeEvent(uint32 eventTick, uint32 eventTime, uint32 endT
 	return false;
 }
 
+void MidiParser::finishTimer(uint32 endTime, bool loopEvent) {
+
+	_position._playTime = endTime;
+	_position._playTick =
+		(endTime - _position._lastEventTime) / _psecPerTick + _position._lastEventTick;
+	if (loopEvent) {
+		// One of the processed events has looped (part of) the MIDI data.
+		// Infinite looping will cause the tracker playtime to overflow
+		// eventually. Reset the tracker time and tick values to prevent
+		// this from happening.
+		rebaseTracking();
+	}
+}
+
 void MidiParser::onTimer() {
 	uint32 endTime;
 	uint32 eventTime;
@@ -324,16 +349,34 @@ void MidiParser::onTimer() {
 		}
 	}
 
-	if (!_abortParse) {
-		_position._playTime = endTime;
-		_position._playTick = (endTime - _position._lastEventTime) / _psecPerTick + _position._lastEventTick;
-		if (loopEvent) {
-			// One of the processed events has looped (part of) the MIDI data.
-			// Infinite looping will cause the tracker playtime to overflow
-			// eventually. Reset the tracker time and tick values to prevent
-			// this from happening.
-			rebaseTracking();
+	if (!_abortParse)
+		finishTimer(endTime, loopEvent);
+}
+
+void MidiParser::subtractTrackingTime(uint32 time, uint32 tick) {
+	// Subtract the same value from all time and tick values to keep
+	// a common timebase.
+	for (int i = 0; i < _numSubtracks[_activeTrack]; i++) {
+		if (_position.isTracking(i)) {
+			if (_position._subtracks[i]._lastEventTime >= time) {
+				_position._subtracks[i]._lastEventTime -= time;
+			} else {
+				// This shouldn't happen; maybe due to rounding?
+				// Just to be sure there is no underflow...
+				_position._subtracks[i]._lastEventTime = 0;
+			}
+			_position._subtracks[i]._lastEventTick -= tick;
 		}
+	}
+	if (_position._playTime >= time) {
+		_position._playTime -= time;
+	} else {
+		_position._playTime = 0;
+	}
+	if (_position._lastEventTime >= time) {
+		_position._lastEventTime -= time;
+	} else {
+		_position._lastEventTime = 0;
 	}
 }
 
@@ -341,7 +384,8 @@ void MidiParser::rebaseTracking() {
 	uint32 earliestLastEventTick = 0xFFFFFFFF;
 	int earliestLastEventTickSubtrack = -1;
 	for (int i = 0; i < _numSubtracks[_activeTrack]; i++) {
-		if (_position.isTracking(i) && _position._subtracks[i]._lastEventTick < earliestLastEventTick) {
+		if (_position.isTracking(i) &&
+			_position._subtracks[i]._lastEventTick < earliestLastEventTick) {
 			earliestLastEventTick = _position._subtracks[i]._lastEventTick;
 			earliestLastEventTickSubtrack = i;
 		}
@@ -349,32 +393,10 @@ void MidiParser::rebaseTracking() {
 	if (earliestLastEventTickSubtrack == -1)
 		// Shouldn't happen
 		return;
-	uint32 earliestLastEventTime = _position._subtracks[earliestLastEventTickSubtrack]._lastEventTime;
+	uint32 earliestLastEventTime =
+		_position._subtracks[earliestLastEventTickSubtrack]._lastEventTime;
 
-	// Subtract the same value from all time and tick values to keep
-	// a common timebase.
-	for (int i = 0; i < _numSubtracks[_activeTrack]; i++) {
-		if (_position.isTracking(i)) {
-			if (_position._subtracks[i]._lastEventTime >= earliestLastEventTime) {
-				_position._subtracks[i]._lastEventTime -= earliestLastEventTime;
-			} else {
-				// This shouldn't happen; maybe due to rounding?
-				// Just to be sure there is no underflow...
-				_position._subtracks[i]._lastEventTime = 0;
-			}
-			_position._subtracks[i]._lastEventTick -= earliestLastEventTick;
-		}
-	}
-	if (_position._playTime >= earliestLastEventTime) {
-		_position._playTime -= earliestLastEventTime;
-	} else {
-		_position._playTime = 0;
-	}
-	if (_position._lastEventTime >= earliestLastEventTime) {
-		_position._lastEventTime -= earliestLastEventTime;
-	} else {
-		_position._lastEventTime = 0;
-	}
+	subtractTrackingTime(earliestLastEventTime, earliestLastEventTick);
 	_position._playTick -= earliestLastEventTick;
 	_position._lastEventTick -= earliestLastEventTick;
 }
