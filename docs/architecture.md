@@ -64,6 +64,23 @@ independently of tremolo/vibrato. Miles timbre selection retains file-over-strea
 precedence and the original OPL3/AdLib fallback order. These are local adaptations
 of the pinned imported algorithms.
 
+SDL event translation lives in `runtime_input.cpp`. Panel event routing and
+container drag/drop handling are separate from their drawing implementations.
+Glyph rasterization, tile-surface picking, object sprite preparation and terrain
+rays have their own implementation units. Shared line stepping, glyph runs and
+visible-platform collection preserve the original integer widths and draw order.
+Localized Options, widescreen modal and mental-sidebar scenarios use private
+fixtures with the same case enumeration, assertions, counters and captures.
+
+Script thread scheduling/persistence and actor-native script bridges are separate
+from opcode decoding and global call tables. Actor goals and automatic carried
+storage are separate from combat reactions. Object action bridges, inventory
+prototypes, background simulation, motion terrain support, walk-step selection,
+motion restoration, point-to-point path checks and spell collisions each retain
+their existing shared state and serialization order. MIDI seek state, Miles
+timbre loading and Nuked OPL3 envelopes have explicit private boundaries; imported
+versions and licences remain pinned.
+
 | Component | Responsibility |
 |---|---|
 | `src/main.cpp` | CLI, user paths, data validation and direct game startup |

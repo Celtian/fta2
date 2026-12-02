@@ -157,14 +157,10 @@ static CompositeBounds compositeBounds(SpriteComponent *scList, int16 numParts,
 			result.yMin = top;
 			result.yMax = bottom;
 		} else {
-			if (left < result.xMin)
-				result.xMin = left;
-			if (right > result.xMax)
-				result.xMax = right;
-			if (top < result.yMin)
-				result.yMin = top;
-			if (bottom > result.yMax)
-				result.yMax = bottom;
+			result.xMin = MIN(result.xMin, left);
+			result.xMax = MAX(result.xMax, right);
+			result.yMin = MIN(result.yMin, top);
+			result.yMax = MAX(result.yMax, bottom);
 		}
 	}
 

@@ -2,6 +2,20 @@
 #include "platform/widescreen_probe_internal.h"
 namespace Native {
 using namespace Probe;
+static void drainInventoryEvents() {
+    using namespace Saga2;
+    auto vm = g_vm;
+    if (GameMode::_newmodeFlag)
+        GameMode::update();
+    Event event;
+    while (g_platform->pollEvent(event)) {
+        if (event.type == EVENT_KEYDOWN)
+            vm->_toolBase->handleKeyStroke(event);
+        else if (event.type == EVENT_MOUSEMOVE || event.type == EVENT_LBUTTONDOWN ||
+                 event.type == EVENT_LBUTTONUP || event.type == EVENT_MOUSEWHEEL)
+            vm->_toolBase->handleMouse(event, g_platform->getMillis());
+    }
+}
 void verifyInventoryUI(const Path& output) {
     using namespace Saga2;
     auto vm = g_vm;
@@ -33,18 +47,7 @@ void verifyInventoryUI(const Path& output) {
             child->move(Location(TilePoint(0, 0, 0), getCenterActorID()));
         bag->move(Location(TilePoint(0, 0, 0), getCenterActorID()));
     }
-    auto drain = [&] {
-        if (GameMode::_newmodeFlag)
-            GameMode::update();
-        Event event;
-        while (g_platform->pollEvent(event)) {
-            if (event.type == EVENT_KEYDOWN)
-                vm->_toolBase->handleKeyStroke(event);
-            else if (event.type == EVENT_MOUSEMOVE || event.type == EVENT_LBUTTONDOWN ||
-                     event.type == EVENT_LBUTTONUP || event.type == EVENT_MOUSEWHEEL)
-                vm->_toolBase->handleMouse(event, g_platform->getMillis());
-        }
-    };
+    const auto drain = drainInventoryEvents;
     auto wheel = [&](int x, int y, float delta) {
         int count = 0;
         auto windows = SDL_GetWindows(&count);

@@ -1,0 +1,55 @@
+{
+  "date": "2026-12-02",
+  "failed_commit": "8b05486cc18bb6a6b0ee39d8e735c8075d1f5d67",
+  "reported_failures": [
+    "Linux GNU 11.4.0: path.cpp:767 expected primary-expression before closing brace",
+    "Windows MSVC 19.44.35230.0: path.cpp:767 error C2059"
+  ],
+  "input_log_sha256": [
+    "1ba5a66a49eb737ef0b02bbbb5ec82e8e4414fedff1ad8636a35ee290ebe6f5c",
+    "88a6ca71856e5380ad1374b06ca77d84da1904d1d54fad5a0678cc48634890c0"
+  ],
+  "root_cause": "The big_break label ends collectObstacleVolumes without a following statement, a C++23 extension in a C++20 project.",
+  "fix": "Extract obstacle-volume cell registration, retain pool exhaustion order, and leave the outer loop with break; remove the goto and terminal label.",
+  "strict_check": {
+    "compiler": "c++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+    "command": "c++ -std=c++20 -pedantic-errors -fsyntax-only -Isrc -I.cache/toolchain/local/include <translation-unit>",
+    "before": "failed with label at end of compound statement only available with C++23",
+    "after": "passed",
+    "logs": [
+      ".cache/health6/path-ci-before.log",
+      ".cache/health6/path-ci-after.log"
+    ]
+  },
+  "windows_cross_build": "passed; Zig 0.16.0, SDL 3.4.18",
+  "windows_native_ctest": {
+    "passed": 12,
+    "total": 12,
+    "log": ".cache/health6/windows-ctest-cleanup.log"
+  },
+  "workflow_lint": "passed",
+  "limitations": [
+    "Hosted GNU 11/MSVC jobs have not been rerun.",
+    "Existing SDL capability checks, Wayland XML warnings and Node.js action warnings did not cause these build failures."
+  ],
+  "linux_release": {
+    "build": "passed with GNU C++ 15 in C++20 mode",
+    "ctest": {
+      "passed": 12,
+      "total": 12
+    },
+    "logs": [
+      ".cache/health6/build-cleanup.log",
+      ".cache/health6/ctest-cleanup.log"
+    ]
+  },
+  "sanitizer_public_tests": {
+    "passed": 12,
+    "total": 12,
+    "log": ".cache/health6/asan-ctest-cleanup.log"
+  },
+  "path_sha256": {
+    "before": "836814e70f18eede5ff81494c0657758da2e173b7a8a5a85514a748f9500a781",
+    "after": "7cd159846c28f9cc20d3e06089c3ca9c5936b04aa8c0b3cf61d6acf6a151fc34"
+  }
+}

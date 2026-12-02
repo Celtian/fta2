@@ -314,6 +314,79 @@ struct SmokeProbe {
         speech = std::make_unique<SpeechFallbackProbe>();
         speech->controls.output = output;
     }
+    void advanceScenarios() {
+        if (speech && !speechChecked) {
+            speech->tick();
+            if (speech->done) {
+                speechChecked = true;
+                record("speech-text-checked");
+            }
+        }
+        if (speechChecked && !container) {
+            container = std::make_unique<ContainerEscapeProbe>();
+            container->controls.output = output;
+        }
+        if (container && !container->done) {
+            container->tick();
+            if (container->done)
+                record("container-escape-checked");
+        }
+        if (container && container->done && !map) {
+            map = std::make_unique<MapShortcutProbe>();
+            map->controls.output = output;
+        }
+        if (map && !map->done) {
+            map->tick();
+            if (map->done)
+                record("map-shortcut-checked");
+        }
+    }
+    void moveMouse() {
+        Event ev;
+        ev.mouse = {380, 330};
+        ev.type = frame == 20 ? EVENT_MOUSEMOVE : frame == 21 ? EVENT_LBUTTONDOWN : EVENT_LBUTTONUP;
+        Saga2::g_vm->_toolBase->handleMouse(ev, g_platform->getMillis());
+    }
+    void verifyKevinSelection() {
+        if (Saga2::getCenterActorID() != 32770)
+            throw std::runtime_error("Smoke probe: keypad 3 did not select Kevin");
+    }
+    void selectJulian() { keypad(SDL_SCANCODE_KP_1, SDLK_KP_1); }
+    void verifyJulianSelection() {
+        if (Saga2::getCenterActorID() != 32768)
+            throw std::runtime_error("Smoke probe: keypad 1 did not select Julian");
+    }
+    void runScheduledChecks() {
+        struct Check {
+            int frame;
+            void (SmokeProbe::*run)();
+        };
+        static constexpr Check checks[] = {{1, &SmokeProbe::captureInitialState},
+                                           {20, &SmokeProbe::moveMouse},
+                                           {21, &SmokeProbe::moveMouse},
+                                           {100, &SmokeProbe::moveMouse},
+                                           {180, &SmokeProbe::verifyMovement},
+                                           {181, &SmokeProbe::selectPhillip},
+                                           {190, &SmokeProbe::verifyPhillip},
+                                           {220, &SmokeProbe::saveCheckpoint},
+                                           {221, &SmokeProbe::selectKevin},
+                                           {222, &SmokeProbe::verifyKevinSelection},
+                                           {230, &SmokeProbe::restoreCheckpoint},
+                                           {235, &SmokeProbe::selectJulian},
+                                           {236, &SmokeProbe::verifyJulianSelection},
+                                           {240, &SmokeProbe::loadOriginalSave},
+                                           {241, &SmokeProbe::verifyHotKeys},
+                                           {242, &SmokeProbe::muteMusic},
+                                           {243, &SmokeProbe::verifyMutedMixer},
+                                           {244, &SmokeProbe::verifyMusicResume},
+                                           {245, &SmokeProbe::verifyOptions},
+                                           {246, &SmokeProbe::verifyDocumentsAndSubtitles},
+                                           {247, &SmokeProbe::verifyMutedSubtitles},
+                                           {248, &SmokeProbe::prepareSpeechFallback}};
+        for (const auto& check : checks)
+            if (frame == check.frame)
+                (this->*check.run)();
+    }
     void tick() {
 
         if (map && !map->done && Saga2::ModalWindow::_current) {
@@ -340,79 +413,9 @@ struct SmokeProbe {
             bool& flag;
             ~Guard() { flag = false; }
         } guard{active};
-        auto vm = Saga2::g_vm;
         ++frame;
-        if (frame == 1)
-            captureInitialState();
-        if (frame == 20 || frame == 21 || frame == 100) {
-            Event ev;
-            ev.mouse = {380, 330};
-            ev.type = frame == 20   ? EVENT_MOUSEMOVE
-                      : frame == 21 ? EVENT_LBUTTONDOWN
-                                    : EVENT_LBUTTONUP;
-            vm->_toolBase->handleMouse(ev, g_platform->getMillis());
-        }
-        if (frame == 180)
-            verifyMovement();
-        if (frame == 181)
-            selectPhillip();
-        if (frame == 190)
-            verifyPhillip();
-        if (frame == 220)
-            saveCheckpoint();
-        if (frame == 221)
-            selectKevin();
-        if (frame == 222 && Saga2::getCenterActorID() != 32770)
-            throw std::runtime_error("Smoke probe: keypad 3 did not select Kevin");
-        if (frame == 230)
-            restoreCheckpoint();
-        if (frame == 235)
-            keypad(SDL_SCANCODE_KP_1, SDLK_KP_1);
-        if (frame == 236 && Saga2::getCenterActorID() != 32768)
-            throw std::runtime_error("Smoke probe: keypad 1 did not select Julian");
-        if (frame == 240)
-            loadOriginalSave();
-        if (frame == 241)
-            verifyHotKeys();
-        if (frame == 242)
-            muteMusic();
-        if (frame == 243)
-            verifyMutedMixer();
-        if (frame == 244)
-            verifyMusicResume();
-        if (frame == 245)
-            verifyOptions();
-        if (frame == 246)
-            verifyDocumentsAndSubtitles();
-        if (frame == 247)
-            verifyMutedSubtitles();
-        if (frame == 248)
-            prepareSpeechFallback();
-        if (speech && !speechChecked) {
-            speech->tick();
-            if (speech->done) {
-                speechChecked = true;
-                record("speech-text-checked");
-            }
-        }
-        if (speechChecked && !container) {
-            container = std::make_unique<ContainerEscapeProbe>();
-            container->controls.output = output;
-        }
-        if (container && !container->done) {
-            container->tick();
-            if (container->done)
-                record("container-escape-checked");
-        }
-        if (container && container->done && !map) {
-            map = std::make_unique<MapShortcutProbe>();
-            map->controls.output = output;
-        }
-        if (map && !map->done) {
-            map->tick();
-            if (map->done)
-                record("map-shortcut-checked");
-        }
+        runScheduledChecks();
+        advanceScenarios();
         if (frame >= frames && speechChecked && map && map->done) {
             auto [music, effects] = g_platform->getMixer()->sampleCounts();
             std::ofstream audio(output / "audio.json");

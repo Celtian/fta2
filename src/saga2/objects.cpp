@@ -630,6 +630,13 @@ GameWorld *GameObject::world() {
 	}
 }
 
+static bool cannotUnstack(GameObject &object) {
+	if (isWorld(&object) || isWorld(object.parent()) || object.IDParent() == Nothing ||
+		object._data.location.z == 1 || object.proto() == nullptr ||
+		(object.proto()->containmentSet() & ProtoObj::kIsIntangible))
+		return true;
+	return false;
+}
 
 bool GameObject::unstack() {
 	GameObject  *item = nullptr,
@@ -640,12 +647,8 @@ bool GameObject::unstack() {
 	//  If this is a world, or it's parent object is a world, or it is
 	//  an intangible object, then it cannot be stacked so ignore. If it's
 	//  Z-coord == 1 then it is not stacked now.
-	if (isWorld(this)
-	        ||  isWorld(parent())
-	        ||  IDParent() == Nothing
-	        ||  _data.location.z == 1
-	        ||  _prototype == nullptr
-	        || (_prototype->containmentSet() & ProtoObj::kIsIntangible)) return false;
+	if (cannotUnstack(*this))
+		return false;
 
 	ContainerIterator   iter(parent());
 
@@ -1264,223 +1267,6 @@ bool GameObject::isContaining(ObjectTarget *objTarget) {
 	}
 
 	return false;
-}
-
-const int32 harmfulTerrain = kTerrainHot | kTerrainCold | kTerrainIce | kTerrainSlash | kTerrainBash;
-
-void GameObject::updateState() {
-	int16            tHeight;
-	static TilePoint nullVelocity(0, 0, 0);
-	StandingTileInfo sti;
-
-	tHeight = tileSlopeHeight(_data.location, this, &sti);
-
-	if (!(_data.location.z >= 0 || _prototype->height > 8 - _data.location.z))
-		drown(this);
-
-	TilePoint subTile((_data.location.u >> kSubTileShift) & kSubTileMask,
-	                  (_data.location.v >> kSubTileShift) & kSubTileMask,
-	                  0);
-
-
-	int32 subTileTerrain =
-	    sti.surfaceTile != nullptr
-	    ?   sti.surfaceTile->attrs.testTerrain(calcSubTileMask(subTile.u,
-	            subTile.v))
-	    :   0;
-
-	if (isActor(this) && 0 != (subTileTerrain & harmfulTerrain)) {
-		if (subTileTerrain & kTerrainHot)
-			lavaDamage(this);
-		if (subTileTerrain & (kTerrainCold | kTerrainIce))
-			coldDamage(this);
-		if (subTileTerrain & kTerrainSlash)
-			terrainDamageSlash(this);
-		if (subTileTerrain & kTerrainBash)
-			terrainDamageBash(this);
-	}
-	//  If terrain is HIGHER (or even sligtly lower) than we are
-	//  currently at, then raise us up a bit.
-	if (isMoving()) return;
-
-	if (_data.objectFlags & kObjectFloating) return;
-
-	if (tHeight > _data.location.z + kMaxStepHeight) {
-		unstickObject(this);
-		tHeight = tileSlopeHeight(_data.location, this, &sti);
-	}
-	if (tHeight >= _data.location.z - kGravity * 4) {
-		setObjectSurface(this, sti);
-		_data.location.z = tHeight;
-		return;
-	}
-
-	//  We're due for a fall, I think...
-	MotionTask::throwObject(*this, nullVelocity);
-}
-
-/* ======================================================================= *
-   Background simulation code
- * ======================================================================= */
-
-//  This is the time, in game ticks, that we want each
-//  actor or object to be visited
-//  Let's assume that we want each object and/or actor
-//  to be updated once every 10 seconds.
-const int32         objectCycleTime = (10 * kFrameRate),
-                    actorCycleTime = (5 * kFrameRate);
-
-//  Indexes into the array of actors and objects
-int32               objectIndex,
-                    actorIndex;
-
-//  Indicates paused state of background simulation
-bool                backgroundSimulationPaused;
-
-// ------------------------------------------------------------------------
-//	Main background simulation function
-//	This function does background processing on a few actors, objects
-
-static void updateBackgroundObject(GameObject *obj) {
-	//  If object is not deleted, then tell that object to do
-	//  a background update
-	if (obj->IDParent() > ImportantLimbo) {
-		assert(obj->proto());
-
-		//  If an object has been abandoned by the player,
-		//  and is not sitting inside a container,
-		//  then the object will be scavenged after an average
-		//  of 600 seconds (10 minutes).
-
-		if (obj->isScavengable()
-		        &&  !obj->isActivated()
-		        &&  isWorld(obj->IDParent())
-		        &&  g_vm->_rnd->getRandomNumber(MIN(objectLimboCount / 2, 60) - 1) == 0) {
-			obj->deleteObjectRecursive();
-		}
-
-		//  REM: might want to check for object abandonment here
-		obj->proto()->doBackgroundUpdate(obj);
-	}
-}
-
-void doBackgroundSimulation() {
-	// TODO: doBackgroundSimulation() for Dino
-	if (g_vm->getGameId() == GID_DINO)
-		return;
-
-	if (backgroundSimulationPaused) return;
-
-	//  Debug code to verify the validity of the limbo counts
-#if DEBUG
-	int16       count;
-	ObjectID    _data.childID;
-
-	count = 0;
-	for (_data.childID = GameObject::objectAddress(ObjectLimbo)->IDChild();
-	        _data.childID != Nothing;
-	        _data.childID = GameObject::objectAddress(_data.childID)->IDNext())
-		count++;
-	assert(objectLimboCount == count);
-
-	count = 0;
-	for (_data.childID = GameObject::objectAddress(ActorLimbo)->IDChild();
-	        _data.childID != Nothing;
-	        _data.childID = GameObject::objectAddress(_data.childID)->IDNext())
-		count++;
-	assert(actorLimboCount == count);
-
-	count = 0;
-	for (_data.childID = GameObject::objectAddress(ImportantLimbo)->IDChild();
-	        _data.childID != Nothing;
-	        _data.childID = GameObject::objectAddress(_data.childID)->IDNext())
-		count++;
-	assert(importantLimboCount == count);
-#endif
-
-	int32           objectUpdateCount,
-	                actorUpdateCount;
-
-	//  Calculate how many actors and/or objects we want to
-	//  update in this cycle
-	objectUpdateCount = objectCount / objectCycleTime;
-	actorUpdateCount = kActorCount / actorCycleTime;
-
-	//  do background processing on a few objects, based on clock time.
-	while (objectUpdateCount--) {
-		GameObject      *obj;
-
-		obj = &objectList[objectIndex++];
-
-		//  Wrap the counter around to the beginning if needed
-		if (objectIndex >= objectCount) objectIndex = 0;
-
-		updateBackgroundObject(obj);
-	}
-
-	//  do background processing on a few actors, based on clock time
-	while (actorUpdateCount--) {
-		Actor           *a;
-
-		a = g_vm->_act->_actorList[actorIndex++];
-
-		//  Wrap the counter around to the beginning if needed
-		if (actorIndex >= kActorCount) actorIndex = 0;
-
-		//  If actor is not deleted, then tell that actor to do
-		//  a background update
-		if (a->IDParent() > ImportantLimbo) {
-			assert(a->proto());
-
-			a->proto()->doBackgroundUpdate(a);
-		}
-	}
-}
-
-// ------------------------------------------------------------------------
-
-void pauseBackgroundSimulation() {
-	backgroundSimulationPaused = true;
-}
-
-// ------------------------------------------------------------------------
-
-void resumeBackgroundSimulation() {
-	backgroundSimulationPaused = false;
-}
-
-//-------------------------------------------------------------------
-//	This function simply calls the GameObject::updateState() method
-//	for all active objects directly within a world.
-
-void updateObjectStates() {
-	if (objectStatesPaused) return;
-
-	GameObject          *obj,
-	                    *last = &objectList[objectCount];
-
-	static int16        baseIndex = 0;
-
-//	baseIndex = (baseIndex + 1) & ~3;
-	baseIndex = 0;
-
-//	for (    obj = &objectList[baseIndex]; obj < last; obj += 4 )
-	for (obj = &objectList[baseIndex]; obj < last; obj++) {
-		if (isWorld(obj->IDParent()) && obj->isActivated())
-			obj->updateState();
-	}
-}
-
-//-------------------------------------------------------------------
-
-void pauseObjectStates() {
-	objectStatesPaused = true;
-}
-
-//-------------------------------------------------------------------
-
-void resumeObjectStates() {
-	objectStatesPaused = false;
 }
 
 } // end of namespace Saga2

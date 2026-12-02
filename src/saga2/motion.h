@@ -274,6 +274,7 @@ private:
 	bool dropObjectAction(Native::List<MotionTask *>::iterator it);
 	bool dropObjectOnObjectAction(Native::List<MotionTask *>::iterator it);
 	bool dropObjectOnTAIAction(Native::List<MotionTask *>::iterator it);
+	void finishDeath();
 	bool dieAction();
 	bool matchesMotion(std::initializer_list<uint8> types) const;
 	bool archivesObjectAction() const;
@@ -321,6 +322,7 @@ private:
 	void finishWalkStep(WalkState &state);
 	bool finishObjectInteraction(Native::List<MotionTask *>::iterator it, int16 expectedType);
 	bool useObjectNow(Native::List<MotionTask *>::iterator it);
+	void readWalkState(Native::InSaveFile *in);
 	void writeWalkState(Native::MemoryWriteStreamDynamic *out);
 	void continueWalkAnimation(WalkState &state);
 	void advanceWalkAnimation(WalkState &state, int16 action);
@@ -342,6 +344,7 @@ private:
 	void useWandAction();
 
 	//  Defensive combat actions
+	int16 startDefenseAnimation(int16 action, bool anyDirection, uint8 facing, int16 fallback);
 	void twoHandedParryAction();
 	void oneHandedParryAction();
 	void shieldParryAction();

@@ -509,20 +509,21 @@ public:
 	}
 
 private:
-	void pressMousePanel();
-	bool activateAccelerator(gWindow *window, uint16 key);
-	bool updateMousePanel();
-	void handleWheel(const Native::Event &event, ContainerView *wheelView);
-	void dispatchMouseButtons(const gMouseState &previous, int32 &lastClickTime,
-	                          Point16 &lastClickPos);
-	void setMsgQ(gPanelMessage &msg_, gPanel *panel) {
-		if (panel == &panel->_window)
-			msg_._pickPos = _pickPos;
-		else {
-			_msg._pickPos.x = (int16)(_pickPos.x - panel->_extent.x);
-			_msg._pickPos.y = (int16)(_pickPos.y - panel->_extent.y);
-		}
+void prepareMouseMessage(gWindow *window, uint32 time);
+void deliverMouseMove(const gMouseState &previous);
+void pressMousePanel();
+bool activateAccelerator(gWindow *window, uint16 key);
+bool updateMousePanel();
+void handleWheel(const Native::Event &event, ContainerView *wheelView);
+void dispatchMouseButtons(const gMouseState &previous, int32 &lastClickTime, Point16 &lastClickPos);
+void setMsgQ(gPanelMessage &msg_, gPanel *panel) {
+	if (panel == &panel->_window)
+		msg_._pickPos = _pickPos;
+	else {
+		_msg._pickPos.x = (int16)(_pickPos.x - panel->_extent.x);
+		_msg._pickPos.y = (int16)(_pickPos.y - panel->_extent.y);
 	}
+}
 
 	void setMsg(gPanelMessage &msg_, gPanel *panel) {
 		setMsgQ(msg_, panel);

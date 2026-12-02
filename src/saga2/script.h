@@ -260,6 +260,8 @@ public:
 	//  Dispatch all asynchronous threads
 	static void dispatch();
 	void wakeIfReady();
+	bool executeMember(uint8 op, uint8 *&pc, int16 *&stack);
+	bool executeStack(uint8 op, uint8 *&pc, int16 *&stack);
 	bool executeBinary(uint8 op, const uint8 *pc, int16 *&stack);
 	void switchBranch(uint8 *&pc, int16 *&stack);
 	void randomBranch(uint8 op, uint8 *&pc, int16 *&stack);

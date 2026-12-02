@@ -353,65 +353,72 @@ struct NoteTimer {
  */
 class MidiParser {
 protected:
-	void restoreTracking(const Tracker &position, EventInfo *event, const EventInfo *subtracks);
-	bool loopBeforeEvent(uint32 eventTick, uint32 eventTime, uint32 endTime);
-	void finishTrack(const EventInfo &info, bool fireEvents);
-	bool processMetaEvent(const EventInfo &info, bool fireEvents);
-	bool processSysEx(const EventInfo &info, bool fireEvents);
-	bool processTimedEvent(EventInfo &info, uint32 endTime, uint32 eventTime);
-	void expireHangingNotes();
-	void advanceTracking(uint8 subtrack, uint32 eventTick, uint32 eventTime);
-	void sendRemainingNoteOffs(const uint16 *active);
-	static const uint8 MAXIMUM_TRACKS = 120;
-	static const uint8 MAXIMUM_SUBTRACKS = AUDIO_MIDIPARSER_MAXIMUM_SUBTRACKS;
+bool seekToTick(uint32 tick, bool fireEvents, bool dontSendNoteOn);
+void restoreTracking(const Tracker &position, EventInfo *event, const EventInfo *subtracks);
+bool loopBeforeEvent(uint32 eventTick, uint32 eventTime, uint32 endTime);
+void finishTrack(const EventInfo &info, bool fireEvents);
+bool processMetaEvent(const EventInfo &info, bool fireEvents);
+bool processSysEx(const EventInfo &info, bool fireEvents);
+bool processTimedEvent(EventInfo &info, uint32 endTime, uint32 eventTime);
+void expireHangingNotes();
+void advanceTracking(uint8 subtrack, uint32 eventTick, uint32 eventTime);
+void sendRemainingNoteOffs(const uint16 *active);
+static const uint8 MAXIMUM_TRACKS = 120;
+static const uint8 MAXIMUM_SUBTRACKS = AUDIO_MIDIPARSER_MAXIMUM_SUBTRACKS;
 
-	uint16    _activeNotes[128];   ///< Each uint16 is a bit mask for channels that have that note on.
-	NoteTimer _hangingNotes[32];   ///< Maintains expiration info for up to 32 notes.
-	                                ///< Used for "Smart Jump" and MIDI formats that do not include explicit Note Off events.
-	byte      _hangingNotesCount; ///< Count of hanging notes, used to optimize expiration.
+uint16 _activeNotes[128];	 ///< Each uint16 is a bit mask for channels that have that note on.
+NoteTimer _hangingNotes[32]; ///< Maintains expiration info for up to 32 notes.
+							 ///< Used for "Smart Jump" and MIDI formats that do not include
+							 ///< explicit Note Off events.
+byte _hangingNotesCount;	 ///< Count of hanging notes, used to optimize expiration.
 
-	MidiDriver_BASE *_driver;    ///< The device to which all events will be transmitted.
-	uint32 _timerRate;     ///< The time in microseconds between onTimer() calls. Obtained from the MidiDriver.
-	uint32 _ppqn;           ///< Pulses Per Quarter Note. (We refer to "pulses" as "ticks".)
-	uint32 _tempo;          ///< Microseconds per quarter note.
-	uint32 _psecPerTick;  ///< Microseconds per tick (_tempo / _ppqn).
-	uint32 _sysExDelay;     ///< Number of microseconds until the next SysEx event can be sent.
-	bool   _autoLoop;       ///< For lightweight clients that don't provide their own flow control.
-	uint32 _loopStartPoint;   ///< Start point (in ticks) of the looping section of the track.
-	uint32 _loopEndPoint;     ///< End point (in ticks) of the looping section of the track.
-	uint32 _loopStartPointMs; ///< Start point (in microseconds) of the looping section of the track.
-	uint32 _loopEndPointMs;   ///< End point (in microseconds) of the looping section of the track.
-	bool   _smartJump;      ///< Support smart expiration of hanging notes when jumping
-	bool   _centerPitchWheelOnUnload;  ///< Center the pitch wheels when unloading a song
-	bool   _sendSustainOffOnNotesOff;   ///< Send a sustain off on a notes off event, stopping hanging notes
-	bool   _disableAllNotesOffMidiEvents;   ///< Don't send All Notes Off MIDI messages
-	bool   _disableAutoStartPlayback;  ///< Do not automatically start playback after parsing MIDI data or setting the track
-	const byte  *_tracks[MAXIMUM_TRACKS][MAXIMUM_SUBTRACKS]; ///< Multi-track MIDI formats are supported, up to 120 tracks with 20 subtracks each.
-	byte   _numTracks;     ///< Count of total tracks for multi-track MIDI formats. 1 for single-track formats.
-	byte   _numSubtracks[MAXIMUM_TRACKS]; ///< The number of subtracks for each track.
-	byte   _activeTrack;   ///< Keeps track of the currently active track, in multi-track formats.
+MidiDriver_BASE *_driver; ///< The device to which all events will be transmitted.
+uint32
+	_timerRate; ///< The time in microseconds between onTimer() calls. Obtained from the MidiDriver.
+uint32 _ppqn;	///< Pulses Per Quarter Note. (We refer to "pulses" as "ticks".)
+uint32 _tempo;	///< Microseconds per quarter note.
+uint32 _psecPerTick;	  ///< Microseconds per tick (_tempo / _ppqn).
+uint32 _sysExDelay;		  ///< Number of microseconds until the next SysEx event can be sent.
+bool _autoLoop;			  ///< For lightweight clients that don't provide their own flow control.
+uint32 _loopStartPoint;	  ///< Start point (in ticks) of the looping section of the track.
+uint32 _loopEndPoint;	  ///< End point (in ticks) of the looping section of the track.
+uint32 _loopStartPointMs; ///< Start point (in microseconds) of the looping section of the track.
+uint32 _loopEndPointMs;	  ///< End point (in microseconds) of the looping section of the track.
+bool _smartJump;		  ///< Support smart expiration of hanging notes when jumping
+bool _centerPitchWheelOnUnload; ///< Center the pitch wheels when unloading a song
+bool _sendSustainOffOnNotesOff; ///< Send a sustain off on a notes off event, stopping hanging notes
+bool _disableAllNotesOffMidiEvents; ///< Don't send All Notes Off MIDI messages
+bool _disableAutoStartPlayback; ///< Do not automatically start playback after parsing MIDI data or
+								///< setting the track
+const byte
+	*_tracks[MAXIMUM_TRACKS][MAXIMUM_SUBTRACKS]; ///< Multi-track MIDI formats are supported, up to
+												 ///< 120 tracks with 20 subtracks each.
+byte
+	_numTracks; ///< Count of total tracks for multi-track MIDI formats. 1 for single-track formats.
+byte _numSubtracks[MAXIMUM_TRACKS]; ///< The number of subtracks for each track.
+byte _activeTrack; ///< Keeps track of the currently active track, in multi-track formats.
 
-	Tracker _position;      ///< The current time/position in the active track.
-	EventInfo *_nextEvent;  ///< The next event to transmit. Points to one of the _nextSubtrackEvents
-							///< entries. Will always point to _nextSubtrackEvents[0] for tracks without
-							///< subtracks.
-	EventInfo _nextSubtrackEvents[MAXIMUM_SUBTRACKS]; ///< The next event to process for each subtrack
-													  ///< of the active track. Events are preparsed
-													  ///< so each event is parsed only once; this permits
-													  ///< simulated events in certain formats.
-	bool   _abortParse;    ///< If a jump or other operation interrupts parsing, flag to abort.
-	bool   _jumpingToTick; ///< True if currently inside jumpToTick
-	bool   _doParse;       ///< True if the parser should be parsing; false if it should not be active
-	bool   _pause;		   ///< True if the parser has paused parsing
+Tracker _position;	   ///< The current time/position in the active track.
+EventInfo *_nextEvent; ///< The next event to transmit. Points to one of the _nextSubtrackEvents
+					   ///< entries. Will always point to _nextSubtrackEvents[0] for tracks without
+					   ///< subtracks.
+EventInfo _nextSubtrackEvents[MAXIMUM_SUBTRACKS]; ///< The next event to process for each subtrack
+												  ///< of the active track. Events are preparsed
+												  ///< so each event is parsed only once; this
+												  ///< permits simulated events in certain formats.
+bool _abortParse;	 ///< If a jump or other operation interrupts parsing, flag to abort.
+bool _jumpingToTick; ///< True if currently inside jumpToTick
+bool _doParse;		 ///< True if the parser should be parsing; false if it should not be active
+bool _pause;		 ///< True if the parser has paused parsing
 
-	/**
-	 * The source number to use when sending MIDI messages to the driver.
-	 * When using multiple sources, use source 0 and higher. This must be
-	 * used when source volume or channel locking is used.
-	 * By default this is -1, which means the parser is the only source
-	 * of MIDI messages and multiple source functionality is disabled.
-	 */
-	int8   _source;
+/**
+ * The source number to use when sending MIDI messages to the driver.
+ * When using multiple sources, use source 0 and higher. This must be
+ * used when source volume or channel locking is used.
+ * By default this is -1, which means the parser is the only source
+ * of MIDI messages and multiple source functionality is disabled.
+ */
+int8 _source;
 
 protected:
 	static uint32 readVLQ(const byte * &data);

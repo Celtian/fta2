@@ -133,6 +133,7 @@ protected:
 	bool pointerHit(gPanelMessage &msg);
 	void pointerDrag(gPanelMessage &msg);
 	void pointerRelease(gPanelMessage &msg);
+	bool editKey(gPanelMessage &msg, int16 selStart, int16 selWidth);
 	bool keyStroke(gPanelMessage &msg);
 
 	void selectionMove(int howMany = 1);

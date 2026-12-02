@@ -29,6 +29,7 @@
 #include "saga2/objects.h"
 #include "saga2/contain.h"
 #include "saga2/interface_internal.h"
+#include "saga2/interface_effects.h"
 #include "saga2/grabinfo.h"
 #include "saga2/uidialog.h"
 #include "saga2/motion.h"
@@ -61,140 +62,6 @@ extern uint8                fixedColors[16];
  * ===================================================================== */
 
 //	Private subclass of GfxCompImage for armor display
-
-class gArmorIndicator : public GfxCompImage {
-public:
-	ArmorAttributes  _attr;
-	void drawClipped(gPort &,
-	                 const   Point16 &,
-	                 const   Rect16 &) override;
-
-	void setValue(PlayerActorID pID);
-
-	gArmorIndicator(gPanelList &list, const Rect16 &box, void *img, uint16 ident, AppFunc *cmd = nullptr)
-		: GfxCompImage(list, box, img, ident, cmd) {
-		_attr.damageAbsorbtion = 0;
-		_attr.damageDivider = 1;
-		_attr.defenseBonus = 0;
-	}
-};
-
-//	Private subclass of gControl for enchantment display
-//	REM: Some of this should probably be moved to a header file, even though no-one
-//	is ever going to need it other than this file.
-
-enum enchantmentIcons {
-	iconInvisible = 0,
-	iconDetectPoison,
-	iconSoulSight,
-	iconPoisoned,
-	iconParalysed,
-	iconClumsy,
-	iconFrozen,
-	iconConstrained,
-	iconAfraid,
-	iconSeawalk,
-	iconHaste,
-	iconFirewalk,
-	iconSurestrike,
-	iconAdrenalFervor,
-	iconInnerBalance,
-	iconShadowWalk,
-	iconBattleFever,
-	iconSunWard,
-	iconNetherWard,
-	iconSpellBarrier,
-	iconIronskin,
-	iconNumbscent,
-	iconProtectEvil,
-	iconProtectUndead,
-	iconProtectGhosts,
-	iconCushionAir,
-	iconResistImpact,
-	iconResistSlash,
-	iconResistProjectile,
-	iconResistFire,
-	iconResistAcid,
-	iconResistHeat,
-	iconResistCold,
-	iconResistLightning,
-	iconResistPoison,
-	iconResistPsionic,
-	iconResistDirectMagic,
-	iconImmuneFire,
-	iconImmuneAcid,
-	iconImmuneHeat,
-	iconImmuneCold,
-	iconImmuneLightning,
-	iconImmunePoison,
-	iconImmunePsionic,
-
-	iconCount
-};
-
-const char *enchantmentNames[] = {
-	"Invisible",
-	"Detect Poison",
-	"Soul Sight",
-	"Poisoned",
-	"Paralysed",
-	"Clumsy",
-	"Frozen",
-	"Constrained",
-	"Afraid",
-	"Seawalk",
-	"Haste",
-	"Fire Walk",
-	"Surestrike",
-	"Adrenal Fervor",
-	"Inner Balance",
-	"Shadow Walk",
-	"Battle Fever",
-	"Sun Ward",
-	"Nether Ward",
-	"Spell Barrier",
-	"Ironskin",
-	"Numbscent",
-	"Protection from Evil",
-	"Protection from Undead",
-	"Protection from Ghosts",
-	"Cushion of Air",
-	"Resist impact damage",
-	"Resist slashing damage",
-	"Resist projectile damage",
-	"Resist Fire / Yellow Magic",
-	"Resist Acid / Violet Magic",
-	"Resist Heat / Red Magic",
-	"Resist Cold / Blue Magic",
-	"Resist Lightning / Orange Magic",
-	"Resist Poison / Green Magic",
-	"Resist Mental Damage",
-	"Resist Direct Magic",
-	"Immunity to Fire / Yellow Magic",
-	"Immunity to Acid / Violet Magic",
-	"Immunity to Heat / Red Magic",
-	"Immunity to Cold / Blue Magic",
-	"Immunity to Lightning / Orange Magic",
-	"Immunity to Poison / Green Magic",
-	"Immunity to Mental Damage",
-
-	nullptr
-};
-
-class gEnchantmentDisplay : public gControl {
-
-	uint8       _iconFlags[iconCount];
-
-	void drawClipped(gPort &, const Point16 &, const Rect16 &) override;
-	void pointerMove(gPanelMessage &msg) override;
-public:
-	void setValue(PlayerActorID pID);
-
-	gEnchantmentDisplay(gPanelList &list, uint16 ident, AppFunc *cmd = nullptr)
-		: gControl(list, Rect16(0, 0, 630, 18), nullptr, ident, cmd) {
-		memset(_iconFlags, 0, sizeof(_iconFlags));
-	}
-};
 
 /* ===================================================================== *
    Imports
@@ -1298,59 +1165,45 @@ void updateBrotherArmor(uint16 brotherID) {
 	}
 }
 
-void updateAllUserControls() {
-	if (displayEnabled()) {
-		if (g_vm->_userControlsSetup && g_vm->getGameId() == GID_FTA2) {
-			uint16      centerBrotherID = getCenterActorPlayerID(),
-			            brotherID;
+static void refreshBrotherControls(PlayerActorID brotherID) {
+	bool dead = isBrotherDead(brotherID);
 
-			if (g_vm->_indivControlsFlag)
-				setControlPanelsToIndividualMode(indivBrother);
-			else
-				setControlPanelsToTrioMode();
+	updateBrotherBandingButton(brotherID, isBanded(brotherID));
+	updateBrotherAggressionButton(brotherID, isAggressive(brotherID));
+	updateBrotherPortrait(brotherID, getPortraitType(brotherID));
+	updateBrotherArmor(brotherID);
 
-			updateBrotherRadioButtons(centerBrotherID);
-			for (brotherID = 0; brotherID < kNumViews; brotherID++) {
-				bool    dead = isBrotherDead(brotherID);
-
-				updateBrotherBandingButton(brotherID, isBanded(brotherID));
-				updateBrotherAggressionButton(brotherID, isAggressive(brotherID));
-				updateBrotherPortrait(brotherID, getPortraitType(brotherID));
-				updateBrotherArmor(brotherID);
-
-				// if in individual mode, ghost containers if he's dead
-				if (brotherID == indivBrother) {
-					indivCviewTop->ghost(dead);
-					indivCviewBot->ghost(dead);
-				}
-
-				//  Ghost the ready container if he's dead.
-				TrioCviews[brotherID]->ghost(dead);
-			}
-		}
-	} else {
-		reDrawScreen();
+	// if in individual mode, ghost containers if he's dead
+	if (brotherID == indivBrother) {
+		indivCviewTop->ghost(dead);
+		indivCviewBot->ghost(dead);
 	}
+
+	//  Ghost the ready container if he's dead.
+	TrioCviews[brotherID]->ghost(dead);
+}
+
+void updateAllUserControls() {
+	if (!displayEnabled()) {
+		reDrawScreen();
+		return;
+	}
+	if (!g_vm->_userControlsSetup || g_vm->getGameId() != GID_FTA2)
+		return;
+	const uint16 centerBrotherID = getCenterActorPlayerID();
+	if (g_vm->_indivControlsFlag)
+		setControlPanelsToIndividualMode(indivBrother);
+	else
+		setControlPanelsToTrioMode();
+	updateBrotherRadioButtons(centerBrotherID);
+	for (uint16 brotherID = 0; brotherID < kNumViews; ++brotherID)
+		refreshBrotherControls(brotherID);
 }
 
 void updateBrotherControls(PlayerActorID brotherID) {
 	if (g_vm->_userControlsSetup) {
-		bool    dead = isBrotherDead(brotherID);
-
 		updateBrotherRadioButtons(getCenterActorPlayerID());
-		updateBrotherBandingButton(brotherID, isBanded(brotherID));
-		updateBrotherAggressionButton(brotherID, isAggressive(brotherID));
-		updateBrotherPortrait(brotherID, getPortraitType(brotherID));
-		updateBrotherArmor(brotherID);
-
-		// if in individual mode, ghost containers if he's dead
-		if (brotherID == indivBrother) {
-			indivCviewTop->ghost(dead);
-			indivCviewBot->ghost(dead);
-		}
-
-		//  Ghost the ready container if he's dead.
-		TrioCviews[brotherID]->ghost(dead);
+		refreshBrotherControls(brotherID);
 	}
 }
 
@@ -1394,6 +1247,30 @@ static void dropOnPortrait(GameObject *mouseObject, uint16 panID) {
 		g_vm->_mouseInfo->replaceObject();
 //				clickActionDone = true;
 	}
+}
+
+static void showPortraitStatus(uint16 panID) {
+	constexpr int bufSize = 80, stateBufSize = 60;
+	// working buffer
+	char buf[bufSize];
+	char state[stateBufSize];
+	uint16 brotherID = translatePanID(panID);
+
+	Portrait->getStateString(state, stateBufSize, brotherID);
+
+	switch (brotherID) {
+	case kUiJulian:
+		Native::sprintf_s(buf, "%s %s", JULIAN_BROSTATE, state);
+		break;
+	case kUiPhillip:
+		Native::sprintf_s(buf, "%s %s", PHILLIP_BROSTATE, state);
+		break;
+	case kUiKevin:
+		Native::sprintf_s(buf, "%s %s", KEVIN_BROSTATE, state);
+		break;
+	}
+	// set the text in the cursor
+	g_vm->_mouseInfo->setText(buf);
 }
 
 APPFUNC(cmdPortrait) {
@@ -1443,26 +1320,7 @@ APPFUNC(cmdPortrait) {
 				}
 			} else {
 
-				// working buffer
-				char buf[bufSize];
-				char state[stateBufSize];
-				uint16 brotherID = translatePanID(panID);
-
-				Portrait->getStateString(state, stateBufSize, brotherID);
-
-				switch (brotherID) {
-				case kUiJulian:
-					Native::sprintf_s(buf, "%s %s", JULIAN_BROSTATE, state);
-					break;
-				case kUiPhillip:
-					Native::sprintf_s(buf, "%s %s", PHILLIP_BROSTATE, state);
-					break;
-				case kUiKevin:
-					Native::sprintf_s(buf, "%s %s", KEVIN_BROSTATE, state);
-					break;
-				}
-				// set the text in the cursor
-				g_vm->_mouseInfo->setText(buf);
+				showPortraitStatus(panID);
 			}
 		}
 		break;
@@ -1633,26 +1491,7 @@ APPFUNC(cmdBroChange) {
 		uint16  panID = ev.panel->_id;
 
 		if (ev.value == GfxCompImage::kEnter) {
-			// working buffer
-			char buf[bufSize];
-			char state[stateBufSize];
-			uint16 brotherID = translatePanID(panID);
-
-			Portrait->getStateString(state, stateBufSize, brotherID);
-
-			switch (brotherID) {
-			case kUiJulian:
-				Native::sprintf_s(buf, "%s %s", JULIAN_BROSTATE, state);
-				break;
-			case kUiPhillip:
-				Native::sprintf_s(buf, "%s %s", PHILLIP_BROSTATE, state);
-				break;
-			case kUiKevin:
-				Native::sprintf_s(buf, "%s %s", KEVIN_BROSTATE, state);
-				break;
-			}
-			// set the text in the cursor
-			g_vm->_mouseInfo->setText(buf);
+			showPortraitStatus(panID);
 		} else if (ev.value == GfxCompImage::kLeave) {
 			g_vm->_mouseInfo->setText(nullptr);
 		}
@@ -1789,39 +1628,15 @@ APPFUNC(cmdManaInd) {
 				baseMana    = baseStatsRef.mana(clamp(0, manaType, numManaRegions));
 			}
 
-			switch (manaType) {
-			case 0:
-				Native::sprintf_s(textBuffer, "%s %d/%d", RED_MANA, curMana, baseMana);
-				break;
-
-			case 1:
-				Native::sprintf_s(textBuffer, "%s %d/%d", ORANGE_MANA, curMana, baseMana);
-				break;
-
-			case 2:
-				Native::sprintf_s(textBuffer, "%s %d/%d", YELLOW_MANA, curMana, baseMana);
-				break;
-
-			case 3:
-				Native::sprintf_s(textBuffer, "%s %d/%d", GREEN_MANA, curMana, baseMana);
-				break;
-
-			case 4:
-				Native::sprintf_s(textBuffer, "%s %d/%d", BLUE_MANA, curMana, baseMana);
-				break;
-
-			case 5:
-				Native::sprintf_s(textBuffer, "%s %d/%d", VIOLET_MANA, curMana, baseMana);
-				break;
-
-			case -1:
-				textBuffer[0] = 0;
-				textBuffer[1] = 0;
-				break;
-
-			default:
-				assert(false);   // should never get here
-				break;
+			const char *(*labels[])() = {+[] { return RED_MANA; },	 +[] { return ORANGE_MANA; },
+										 +[] { return YELLOW_MANA; }, +[] { return GREEN_MANA; },
+										 +[] { return BLUE_MANA; },	+[] { return VIOLET_MANA; }};
+			if (manaType == -1) {
+				textBuffer[0] = textBuffer[1] = 0;
+			} else if (manaType >= 0 && manaType < 6) {
+				Native::sprintf_s(textBuffer, "%s %d/%d", labels[manaType](), curMana, baseMana);
+			} else {
+				assert(false);
 			}
 
 			// set the text in the cursor
@@ -1871,281 +1686,6 @@ void loadUIState(Native::InSaveFile *in) {
 void cleanupUIState() {
 	if (StatusLine != nullptr)
 		StatusLine->clear();
-}
-
-void gArmorIndicator::setValue(PlayerActorID brotherID) {
-	Actor *bro = g_vm->_playerList[brotherID]->getActor();
-	bro->totalArmorAttributes(_attr);
-	invalidate();
-}
-
-// getCurrentCompImage() is virtual function that should return
-// the current image to be displayed (to be used across all sub-classes)
-void gArmorIndicator::drawClipped(gPort &port,
-                                  const Point16 &offset,
-                                  const Rect16 &r) {
-	if (!_extent.overlap(r))    return;
-
-	SAVE_GPORT_STATE(port);
-
-	// get the current image
-	void *dispImage = getCurrentCompImage();
-
-	// make sure the image is valid
-	if (dispImage) {
-		// will part of this be drawn on screen?
-		if (_extent.overlap(r)) {
-			char buf[8];
-
-			// offset the image?
-			Point16 pos(_extent.x - offset.x,
-			            _extent.y - offset.y
-			           );
-			// draw the compressed image
-			if (isGhosted()) {
-				drawCompressedImageGhosted(port, pos, dispImage);
-				return;
-			} else drawCompressedImage(port, pos, dispImage);
-
-			// draw the armor numebrs
-			port.setFont(&Helv11Font);
-			port.setColor(11);                   // set color to white
-			port.setStyle(kTextStyleThickOutline);
-			port.setOutlineColor(24);                // set outline color to black
-			port.setMode(kDrawModeMatte);
-
-			if (_attr.damageAbsorbtion == 0 && _attr.defenseBonus == 0)
-				Native::sprintf_s(buf, "-");
-			else if (_attr.damageDivider > 1)
-				Native::sprintf_s(buf, "%d/%d", _attr.damageAbsorbtion, _attr.damageDivider);
-			else Native::sprintf_s(buf, "%d", _attr.damageAbsorbtion);
-
-			port.drawTextInBox(buf, -1, Rect16(pos.x, pos.y, _extent.width, _extent.height),
-			                   kTextPosRight | kTextPosHigh, Point16(0,  2));
-
-			if (_attr.damageAbsorbtion == 0 && _attr.defenseBonus == 0)
-				Native::sprintf_s(buf, "-");
-			else Native::sprintf_s(buf, "%d", _attr.defenseBonus);
-			port.drawTextInBox(buf, -1, Rect16(pos.x, pos.y, _extent.width, _extent.height),
-			                   kTextPosRight | kTextPosLow, Point16(0,  2));
-		}
-	}
-}
-
-void gEnchantmentDisplay::drawClipped(gPort &port, const    Point16 &offset, const Rect16 &r) {
-	Point16     pos(_extent.x + _extent.width - 10, _extent.y + 1);
-
-	pos += offset;
-
-	if (!_extent.overlap(r)) return;
-
-	for (int i = 0; i < iconCount; i++) {
-		if (_iconFlags[i]) {
-			Sprite      *sp = mentalSprites->sprite(i + 162);
-
-			pos.x -= sp->size.x + 2;
-			DrawSprite(port, pos, sp);
-		}
-	}
-}
-
-void gEnchantmentDisplay::pointerMove(gPanelMessage &msg) {
-	if (msg._pointerLeave) {
-		g_vm->_mouseInfo->setText(nullptr);
-		return;
-	}
-	int16 x = _extent.width - 10;
-	setMousePoll(true);
-	setValue(getCenterActorPlayerID());
-	for (int i = 0; i < iconCount; i++) {
-		if (!_iconFlags[i])
-			continue;
-		Sprite *sp = mentalSprites->sprite(i + 162);
-		x -= sp->size.x + 2;
-		if (msg._pickPos.x < x)
-			continue;
-		char buf[128];
-		if (_iconFlags[i] == 255)
-			Native::sprintf_s(buf, "%s", Native::ui(enchantmentNames[i], true));
-		else
-			Native::sprintf_s(buf, "%s : %d", Native::ui(enchantmentNames[i], true), _iconFlags[i]);
-		g_vm->_mouseInfo->setText(buf);
-		return;
-	}
-}
-
-// Keep the original display mapping separate from effect iteration.
-static void recordEnchantmentIcon(uint8 *flags, uint16 enchantment, uint8 duration) {
-	struct Mapping {
-		uint16 type, subtype;
-		uint8 positive, negative;
-	};
-	static const Mapping mappings[] = {
-	    {kEffectAttrib, kSkillIDBludgeon, iconSurestrike, iconClumsy},
-	    {kEffectAttrib, kSkillIDSwordcraft, iconSurestrike, iconClumsy},
-	    {kEffectAttrib, kSkillIDAgility, iconInnerBalance, iconClumsy},
-	    {kEffectAttrib, kSkillIDBrawn, iconBattleFever, iconBattleFever},
-	    {kEffectResist, kDamageImpact, iconResistImpact, iconResistImpact},
-	    {kEffectResist, kDamageSlash, iconResistSlash, iconResistSlash},
-	    {kEffectResist, kDamageProjectile, iconResistProjectile, iconResistProjectile},
-	    {kEffectResist, kDamageFire, iconResistFire, iconResistFire},
-	    {kEffectResist, kDamageAcid, iconResistAcid, iconResistAcid},
-	    {kEffectResist, kDamageHeat, iconResistHeat, iconResistHeat},
-	    {kEffectResist, kDamageCold, iconResistCold, iconResistCold},
-	    {kEffectResist, kDamageLightning, iconResistLightning, iconResistLightning},
-	    {kEffectResist, kDamagePoison, iconResistPoison, iconResistPoison},
-	    {kEffectResist, kDamageMental, iconResistPsionic, iconResistPsionic},
-	    {kEffectResist, kDamageDirMagic, iconResistDirectMagic, iconResistDirectMagic},
-	    {kEffectImmune, kDamageImpact, iconIronskin, iconIronskin},
-	    {kEffectImmune, kDamageSlash, iconIronskin, iconIronskin},
-	    {kEffectImmune, kDamageFire, iconImmuneFire, iconImmuneFire},
-	    {kEffectImmune, kDamageAcid, iconImmuneAcid, iconImmuneAcid},
-	    {kEffectImmune, kDamageHeat, iconImmuneHeat, iconImmuneHeat},
-	    {kEffectImmune, kDamageCold, iconImmuneCold, iconImmuneCold},
-	    {kEffectImmune, kDamageLightning, iconImmuneLightning, iconImmuneLightning},
-	    {kEffectImmune, kDamagePoison, iconImmunePoison, iconImmunePoison},
-	    {kEffectImmune, kDamageMental, iconImmunePsionic, iconImmunePsionic},
-	    {kEffectOthers, kActorPoisoned, iconPoisoned, iconPoisoned},
-	    {kEffectOthers, kActorDiseased, iconPoisoned, iconPoisoned},
-	    {kEffectOthers, kActorFear, iconAfraid, iconAfraid},
-	    {kEffectOthers, kActorParalyzed, iconParalysed, iconParalysed},
-	    {kEffectOthers, kActorSlowFall, iconCushionAir, iconCushionAir},
-	    {kEffectOthers, kActorImmobile, iconConstrained, iconConstrained},
-	    {kEffectOthers, kActorSeeInvis, iconSoulSight, iconSoulSight},
-	    {kEffectOthers, kActorInvisible, iconInvisible, iconInvisible},
-	    {kEffectOthers, kActorUndetectable, iconNumbscent, iconNumbscent},
-	    {kEffectOthers, kActorDetPoison, iconDetectPoison, iconDetectPoison},
-	    {kEffectOthers, kActorNoDrain, iconNetherWard, iconNetherWard},
-	    {kEffectOthers, kActorWaterBreathe, iconSeawalk, iconSeawalk},
-	    {kEffectOthers, kActorRepelEvil, iconProtectEvil, iconProtectEvil},
-	};
-	const auto type = getEnchantmentType(enchantment);
-	const auto subtype = getEnchantmentSubType(enchantment);
-	for (const auto &mapping : mappings) {
-		if (mapping.type != type || mapping.subtype != subtype)
-			continue;
-		const auto icon =
-		    getEnchantmentAmount(enchantment) > 0 ? mapping.positive : mapping.negative;
-		flags[icon] = duration;
-		return;
-	}
-}
-
-static void recordEquipmentIcons(uint8 *flags, const ProtoObj &proto) {
-	struct Mapping {
-		uint8 immunityBit, immuneIcon, resistanceBit, resistIcon;
-	};
-	static const Mapping mappings[] = {
-	    {kResistImpact, iconResistImpact, kResistImpact, iconResistImpact},
-	    {kResistSlash, iconResistSlash, kResistSlash, iconResistSlash},
-	    {kResistProjectile, iconResistProjectile, kResistProjectile, iconResistProjectile},
-	    {kImmuneFire, iconImmuneFire, kResistFire, iconResistFire},
-	    {kImmuneAcid, iconImmuneAcid, kResistAcid, iconResistAcid},
-	    {kImmuneHeat, iconImmuneHeat, kResistHeat, iconResistHeat},
-	    {kImmuneCold, iconImmuneCold, kResistCold, iconResistCold},
-	    {kImmuneLightning, iconImmuneLightning, kResistLightning, iconResistLightning},
-	    {kImmunePoison, iconImmunePoison, kResistPoison, iconResistPoison},
-	    {kImmuneMental, iconImmunePsionic, kResistMental, iconResistPsionic},
-	    {kResistDirMagic, iconResistDirectMagic, kResistDirMagic, iconResistDirectMagic},
-	};
-	for (const auto &mapping : mappings) {
-		if (proto.immunity & (1 << mapping.immunityBit))
-			flags[mapping.immuneIcon] = 255;
-		else if (proto.resistance & (1 << mapping.resistanceBit))
-			flags[mapping.resistIcon] = 255;
-	}
-}
-
-void gEnchantmentDisplay::setValue(PlayerActorID pID) {
-	Actor           *a = g_vm->_playerList[pID]->getActor();
-	uint8           newIconFlags[iconCount];
-	EnchantmentIterator iter(a);
-	ContainerIterator   cIter(a);
-
-	GameObject *obj = nullptr;
-
-	memset(newIconFlags, 0, sizeof newIconFlags);
-
-	/*
-	x   iconHaste,
-	    iconFirewalk,
-	x   iconAdrenalFervor,
-	x   iconShadowWalk,
-	    iconSunWard,
-	    iconSpellBarrier,
-	*/
-
-	for (ObjectID id1 = iter.first(&obj); id1 != Nothing; id1 = iter.next(&obj)) {
-		uint16 enchantmentID = obj->getExtra();
-		uint8   duration = obj->getHitPoints();             // get hitpoints of enchant
-
-		recordEnchantmentIcon(newIconFlags, enchantmentID, duration);
-	}
-
-	while (cIter.next(&obj)) {
-		ProtoObj        *proto = obj->proto();
-		uint16          cSet = proto->containmentSet();
-
-		if ((cSet & (ProtoObj::kIsArmor | ProtoObj::kIsWeapon | ProtoObj::kIsWearable))
-		        &&  proto->isObjectBeingUsed(obj)) {
-			recordEquipmentIcons(newIconFlags, *proto);
-		}
-	}
-
-	//  Compute icon flags for resistances and immunities
-
-#if 0
-	enum effectOthersTypes {
-		// Movement flags
-		o   kActorNoncorporeal   = 1,    // The creature can walk through things
-		x   kActorWaterBreathe   = 2,    // death spell
-		x   kActorSlowFall       = 3,    // the creature is not harmed by falling (but falls none the less)
-		-   kActorLevitate       = 4,    // flying with no height control ?
-		-   kActorFlying         = 5,    // the creature flys
-		// speed flags
-		-   kActorFastMove       = 6,    //
-		-   kActorFastAttack     = 7,    //
-		kActorSlowAttack     = 8,    // come... back... here... lit... tle... bun... ny...
-		x   actorSlowMove       = 9,    // I thought I told you to leave the piano at home
-		// ill effects
-		-   kActorAsleep         = 10,   // Zzzzzzzzzzz
-		x   kActorParalyzed      = 11,   // the creature can't move an inch
-		x   kActorFear           = 12,   // run away! run away
-		x   kActorDiseased       = 13,   // cannot heal
-		x   kActorPoisoned       = 14,   // death spell
-		// perception & perceivability flags
-		x   kActorBlind          = 15,   // can't see
-		x   kActorSeeInvis       = 16,   // can see invisible
-		-   kActorClairvoyant    = 17,  // unknown effects
-		x   kActorInvisible      = 18,   // is invisible
-		x   kActorUndetectable   = 19,   // can't be seen, smelled
-		x   kActorDetPoison      = 20,   // poison things glow green
-		// flags preventing changes to other flags
-		kActorNoEnchant      = 21,   // no bad enchantments
-		x   kActorNoDrain        = 22,   // no mana / food drains
-		// flags that make things run away
-		x   kActorRepelEvil      = 23,   // death spell
-		x   kActorRepelGood      = 24,   // death spell
-		x   kActorRepelUndead    = 25,   // death spell
-		// dead or moved flags
-//		actorMapping        =15,    //
-//		actorLandWalk       =0 ,    // someone else had this I have no idea what it is
-//		actorFloat          =2 ,    // the creature can travel through malts shakes & sundaes
-		kActorWaterWalk,          // can walk on water (same as float ?)
-//		actorPanic          =13,    // creature takes off randomly
-//		actorSpotHidden     =17,    // can see hidden
-//		actorDetTraps       =22,    // traps glow green
-//		actorFlameAura      =23,    // has a flaming aura
-//		actorDead           =25,    // death spell
-	};
-#endif
-
-	//  If icon flags changed, then redraw the control.
-
-	if (memcmp(_iconFlags, newIconFlags, sizeof _iconFlags)) {
-		memcpy(_iconFlags, newIconFlags, sizeof _iconFlags);
-		invalidate();
-	}
 }
 
 bool isBrotherDead(PlayerActorID brotherID) {

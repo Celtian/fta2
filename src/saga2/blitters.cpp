@@ -187,6 +187,46 @@ void unpackSprite(gPixelMap *map, uint8 *sprData, uint32 dataSize) {
 	}
 }
 
+struct TileRun {
+	int &col;
+	int length;
+	byte *destination;
+	const byte *source;
+};
+static void drawTileRun(const gPixelMap &target, TileRun run, bool mask) {
+	int &col = run.col;
+	const int fgRunCount = run.length;
+	byte *drawPointer = run.destination;
+	const byte *readPointer = run.source;
+	const gPixelMap *map = &target;
+	int count;
+	count = 0;
+	int colDiff = -col;
+	if (colDiff > 0) {
+		if (colDiff > fgRunCount)
+			colDiff = fgRunCount;
+
+		count = colDiff;
+		col += colDiff;
+	}
+
+	colDiff = map->_size.x - col;
+	if (colDiff > 0) {
+		int countDiff = fgRunCount - count;
+		if (colDiff > countDiff)
+			colDiff = countDiff;
+
+		if (colDiff > 0) {
+			byte *dst = (byte *)(drawPointer + count);
+			if (mask)
+				memset(dst, 0, colDiff);
+			else
+				memcpy(dst, (readPointer + count), colDiff);
+			col += colDiff;
+		}
+	}
+}
+
 void drawTile(gPixelMap *map, int32 x, int32 y, int32 height, uint8 *srcData, bool mask) {
 	const byte *tilePointer;
 	const byte *readPointer;
@@ -232,31 +272,7 @@ void drawTile(gPixelMap *map, int32 x, int32 y, int32 height, uint8 *srcData, bo
 				fgRunCount = *readPointer++;
 				widthCount += fgRunCount;
 
-				count = 0;
-				int colDiff = - col;
-				if (colDiff > 0) {
-					if (colDiff > fgRunCount)
-						colDiff = fgRunCount;
-
-					count = colDiff;
-					col += colDiff;
-				}
-
-				colDiff = map->_size.x - col;
-				if (colDiff > 0) {
-					int countDiff = fgRunCount - count;
-					if (colDiff > countDiff)
-						colDiff = countDiff;
-
-					if (colDiff > 0) {
-						byte *dst = (byte *)(drawPointer + count);
-						if (mask)
-							memset(dst, 0, colDiff);
-						else
-							memcpy(dst, (readPointer + count), colDiff);
-						col += colDiff;
-					}
-				}
+				drawTileRun(*map, {col, fgRunCount, drawPointer, readPointer}, mask);
 
 				readPointer += fgRunCount;
 				drawPointer += fgRunCount;
@@ -283,14 +299,6 @@ void drawTile(gPixelMap *map, int32 x, int32 y, int32 height, uint8 *srcData, bo
 	int rectY2 = lowBound;
 	debugC(3, kDebugTiles, "Rect = (%d,%d,%d,%d)", rectX, rectY, rectX2, rectY2);
 
-#if 0
-	Native::Surface sur;
-	sur.create(map->_size.x, map->_size.y, Native::PixelFormat::createFormatCLUT8());
-	sur.setPixels(map->_data);
-	//sur.debugPrint();
-	g_platform->copyRectToScreen(sur.getPixels(), sur.pitch, 0, 0, sur.w, sur.h);
-	g_platform->updateScreen();
-#endif
 }
 
 

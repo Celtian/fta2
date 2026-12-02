@@ -683,9 +683,41 @@ void PathRequest::seedStartingCells(const TilePoint &startingCoords, uint8 pCros
 	}
 }
 
+static bool registerObstacleVolume(TileRegion *objRegion, int &nextAvailableLookupNode) {
+	int curTileRegU, curTileRegV, minTileRegU, minTileRegV, maxTileRegU, maxTileRegV;
+	//  Compute the tile region which this object overlays
+	minTileRegU = MAX(objRegion->min.u >> kTileUVShift, 0);
+	maxTileRegU = MIN((objRegion->max.u + kTileUVMask) >> kTileUVShift, searchDiameter);
+	minTileRegV = MAX(objRegion->min.v >> kTileUVShift, 0);
+	maxTileRegV = MIN((objRegion->max.v + kTileUVMask) >> kTileUVShift, searchDiameter);
+
+	for (curTileRegU = minTileRegU; curTileRegU < maxTileRegU; curTileRegU++) {
+		assert(curTileRegU >= 0 && curTileRegU < searchDiameter);
+
+		for (curTileRegV = minTileRegV; curTileRegV < maxTileRegV; curTileRegV++) {
+			assert(curTileRegV >= 0 && curTileRegV < searchDiameter);
+
+			VolumeLookupNode *node;
+			VolumeLookupNode **tablePtrPtr;
+
+			//  Get the next lookup node
+			node = &volumeLookupNodePool[nextAvailableLookupNode++];
+			tablePtrPtr = &volumeLookupTable[curTileRegU][curTileRegV];
+
+			//  Link into lookup table
+			node->volume = objRegion;
+			node->next = *tablePtrPtr;
+			*tablePtrPtr = node;
+
+			if (nextAvailableLookupNode >= ARRAYSIZE(volumeLookupNodePool))
+				return false;
+		}
+	}
+	return true;
+}
+
 void PathRequest::collectObstacleVolumes() {
 	int objectVolumes = 0, nextAvailableLookupNode = 0;
-	int curTileRegU, curTileRegV, minTileRegU, minTileRegV, maxTileRegU, maxTileRegV;
 	RegionalObjectIterator  iter(
 	    currentWorld,
 	    _baseCoords,
@@ -723,47 +755,11 @@ void PathRequest::collectObstacleVolumes() {
 		objRegion->max.v = objLoc.v + poCross;
 		objRegion->max.z = objLoc.z + objProto->height;
 
-		//  Compute the tile region which this object overlays
-		minTileRegU =   MAX(objRegion->min.u >> kTileUVShift, 0);
-		maxTileRegU =   MIN(
-		                    (objRegion->max.u + kTileUVMask) >> kTileUVShift,
-		                    searchDiameter);
-		minTileRegV =   MAX(objRegion->min.v >> kTileUVShift, 0);
-		maxTileRegV =   MIN(
-		                    (objRegion->max.v + kTileUVMask) >> kTileUVShift,
-		                    searchDiameter);
-
-		for (curTileRegU = minTileRegU;
-		        curTileRegU < maxTileRegU;
-		        curTileRegU++) {
-			assert(curTileRegU >= 0 && curTileRegU < searchDiameter);
-
-			for (curTileRegV = minTileRegV;
-			        curTileRegV < maxTileRegV;
-			        curTileRegV++) {
-				assert(curTileRegV >= 0 && curTileRegV < searchDiameter);
-
-				VolumeLookupNode    *node;
-				VolumeLookupNode    **tablePtrPtr;
-
-				//  Get the next lookup node
-				node = &volumeLookupNodePool[nextAvailableLookupNode++];
-				tablePtrPtr = &volumeLookupTable[curTileRegU][curTileRegV];
-
-				//  Link into lookup table
-				node->volume = objRegion;
-				node->next = *tablePtrPtr;
-				*tablePtrPtr = node;
-
-				if (nextAvailableLookupNode
-				        >=  ARRAYSIZE(volumeLookupNodePool))
-					goto big_break;
-			}
-		}
+		if (!registerObstacleVolume(objRegion, nextAvailableLookupNode))
+			break;
 
 		if (++objectVolumes >= kObjectVolumeArraySize) break;
 	}
-big_break:
 }
 
 void PathRequest::initialize() {

@@ -19,7 +19,7 @@
  *
  */
 
-#include "audio/midi.h"
+#include "audio/miles_timbres.h"
 
 #include "platform/runtime.h"
 #include "platform/runtime.h"
@@ -71,23 +71,6 @@ const uint16 milesAdLibOperator2Register[MILES_ADLIB_PHYSICAL_FMVOICES_COUNT_MAX
 const uint16 milesAdLibChannelRegister[MILES_ADLIB_PHYSICAL_FMVOICES_COUNT_MAX] = {
 	0x0000, 0x0001, 0x0002, 0x0003, 0x0004, 0x0005, 0x0006, 0x0007, 0x0008,
 	0x0100, 0x0101, 0x0102, 0x0103, 0x0104, 0x0105, 0x0106, 0x0107, 0x0108
-};
-
-struct InstrumentEntry {
-	byte bankId;
-	byte patchId;
-	int16 transposition;
-	byte reg20op1;
-	byte reg40op1;
-	byte reg60op1;
-	byte reg80op1;
-	byte regE0op1;
-	byte reg20op2;
-	byte reg40op2;
-	byte reg60op2;
-	byte reg80op2;
-	byte regE0op2;
-	byte regC0;
 };
 
 // hardcoded, dumped from ADLIB.MDI
@@ -639,21 +622,16 @@ void MidiDriver_Miles_AdLib::noteOn(byte midiChannel, byte note, byte velocity) 
 }
 
 void MidiDriver_Miles_AdLib::noteOff(byte midiChannel, byte note) {
-	//warning("Note Off: channel %d, note %d", midiChannel, note);
-
-	// Search through all virtual FM-Voices for current midiChannel + note
-	for (byte virtualFmVoice = 0; virtualFmVoice < _modeVirtualFmVoicesCount; virtualFmVoice++) {
-		if (_virtualFmVoices[virtualFmVoice].inUse) {
-			if ((_virtualFmVoices[virtualFmVoice].actualMidiChannel == midiChannel) && (_virtualFmVoices[virtualFmVoice].currentOriginalMidiNote == note)) {
-				// found one
-				if (_midiChannels[midiChannel].currentSustain >= 64) {
-					_virtualFmVoices[virtualFmVoice].sustained = true;
-					continue;
-				}
-				//
-				releaseFmVoice(virtualFmVoice);
-			}
+	for (byte voice = 0; voice < _modeVirtualFmVoicesCount; ++voice) {
+		auto &current = _virtualFmVoices[voice];
+		if (!current.inUse || current.actualMidiChannel != midiChannel ||
+			current.currentOriginalMidiNote != note)
+			continue;
+		if (_midiChannels[midiChannel].currentSustain >= 64) {
+			current.sustained = true;
+			continue;
 		}
+		releaseFmVoice(voice);
 	}
 }
 
@@ -698,21 +676,20 @@ void MidiDriver_Miles_AdLib::prioritySort() {
 		byte   voicedLowestFmVoice = 0;
 
 		for (virtualFmVoice = 0; virtualFmVoice < _modeVirtualFmVoicesCount; virtualFmVoice++) {
-			if (_virtualFmVoices[virtualFmVoice].inUse) {
-				virtualPriority = virtualPriorities[virtualFmVoice];
-				if (!_virtualFmVoices[virtualFmVoice].isPhysical) {
-					// currently not physical, so unvoiced
-					if (virtualPriority >= unvoicedHighestPriority) {
-						unvoicedHighestPriority = virtualPriority;
-						unvoicedHighestFmVoice  = virtualFmVoice;
-					}
-				} else {
-					// currently physical, so voiced
-					if (virtualPriority <= voicedLowestPriority) {
-						voicedLowestPriority = virtualPriority;
-						voicedLowestFmVoice  = virtualFmVoice;
-					}
+			if (!_virtualFmVoices[virtualFmVoice].inUse)
+				continue;
+			virtualPriority = virtualPriorities[virtualFmVoice];
+			if (!_virtualFmVoices[virtualFmVoice].isPhysical) {
+				// Equal priorities select the last unvoiced candidate, as in Miles.
+				if (virtualPriority >= unvoicedHighestPriority) {
+					unvoicedHighestPriority = virtualPriority;
+					unvoicedHighestFmVoice = virtualFmVoice;
 				}
+				continue;
+			}
+			if (virtualPriority <= voicedLowestPriority) {
+				voicedLowestPriority = virtualPriority;
+				voicedLowestFmVoice = virtualFmVoice;
 			}
 		}
 
@@ -1152,13 +1129,10 @@ void MidiDriver_Miles_AdLib::controlChange(byte midiChannel, byte controllerNumb
 
 	case MIDI_CONTROLLER_ALL_NOTES_OFF:
 		for (byte virtualFmVoice = 0; virtualFmVoice < _modeVirtualFmVoicesCount; virtualFmVoice++) {
-			if (_virtualFmVoices[virtualFmVoice].inUse) {
-				// used
-				if (_virtualFmVoices[virtualFmVoice].actualMidiChannel == midiChannel) {
-					// by our current MIDI channel -> noteOff
-					noteOff(midiChannel, _virtualFmVoices[virtualFmVoice].currentNote);
-				}
-			}
+			if (!_virtualFmVoices[virtualFmVoice].inUse)
+				continue;
+			if (_virtualFmVoices[virtualFmVoice].actualMidiChannel == midiChannel)
+				noteOff(midiChannel, _virtualFmVoices[virtualFmVoice].currentNote);
 		}
 		break;
 
@@ -1169,13 +1143,10 @@ void MidiDriver_Miles_AdLib::controlChange(byte midiChannel, byte controllerNumb
 
 	if (registerUpdateFlags) {
 		for (byte virtualFmVoice = 0; virtualFmVoice < _modeVirtualFmVoicesCount; virtualFmVoice++) {
-			if (_virtualFmVoices[virtualFmVoice].inUse) {
-				// used
-				if (_virtualFmVoices[virtualFmVoice].actualMidiChannel == midiChannel) {
-					// by our current MIDI channel -> update
-					updatePhysicalFmVoice(virtualFmVoice, true, registerUpdateFlags);
-				}
-			}
+			if (!_virtualFmVoices[virtualFmVoice].inUse)
+				continue;
+			if (_virtualFmVoices[virtualFmVoice].actualMidiChannel == midiChannel)
+				updatePhysicalFmVoice(virtualFmVoice, true, registerUpdateFlags);
 		}
 	}
 }
@@ -1307,184 +1278,8 @@ void MidiDriver_Miles_AdLib::setRegisterStereo(uint8 reg, uint8 valueLeft, uint8
 	_opl->write(0x223, valueRight);
 }
 
-static Native::SeekableReadStream *selectTimbreStream(bool preferOPL3,
-													  Native::SeekableReadStream *adlib,
-													  Native::SeekableReadStream *opl3) {
-	if (preferOPL3 && opl3)
-		return opl3;
-	return adlib ? adlib : opl3;
-}
-
-static Native::Path selectTimbreFile(bool preferOPL3, Native::File &file, const Native::Path &adlib,
-									 const Native::Path &opl3) {
-	const Native::Path &preferred = preferOPL3 ? opl3 : adlib;
-	const Native::Path &fallback = preferOPL3 ? adlib : opl3;
-	if (!preferred.empty() && file.exists(preferred))
-		return preferred;
-	if (!fallback.empty() && file.exists(fallback))
-		return fallback;
-	return Native::Path();
-}
-
-static uint16 countTimbreEntries(const byte *data, uint32 size) {
-	uint16 count = 0;
-	uint32 offset = 0;
-	while (1) {
-		if (size < 6)
-			error("MILES-ADLIB: unexpected EOF in instrument file");
-		const byte patch = data[offset++];
-		const byte bank = data[offset++];
-		if (bank == 0xFF && patch == 0xFF)
-			break;
-		offset += 4;
-		count++;
-	}
-	if (count == 0)
-		error("MILES-ADLIB: no instruments in instrument file");
-	return count;
-}
-
-MidiDriver_Multisource *MidiDriver_Miles_AdLib_create(const Native::Path &filenameAdLib, const Native::Path &filenameOPL3, Native::SeekableReadStream *streamAdLib, Native::SeekableReadStream *streamOPL3) {
-	// Load adlib instrument data from file SAMPLE.AD (OPL3: SAMPLE.OPL)
-	Native::Path                timbreFilename;
-	Native::SeekableReadStream *timbreStream = nullptr;
-
-	bool          preferOPL3 = false;
-
-	Native::File *fileStream = new Native::File();
-	uint32        fileSize = 0;
-	uint32        fileDataOffset = 0;
-	uint32        fileDataLeft = 0;
-
-
-	uint32        streamSize = 0;
-	byte         *streamDataPtr = nullptr;
-
-	byte curBankId = 0;
-	byte curPatchId = 0;
-
-	InstrumentEntry *instrumentTablePtr = nullptr;
-	uint16           instrumentTableCount = 0;
-	InstrumentEntry *instrumentPtr = nullptr;
-	uint32           instrumentOffset = 0;
-	uint16           instrumentDataSize = 0;
-
-	// Logic:
-	// We prefer OPL3 timbre data in case OPL3 is available in ScummVM
-	// If it's not or OPL3 timbre data is not available, we go for AdLib timbre data
-	// And if OPL3 is not available in ScummVM and also AdLib timbre data is not available,
-	// we then still go for OPL3 timbre data.
-	//
-	// Note: for most games OPL3 timbre data + AdLib timbre data is the same.
-	//       And at least in theory we should still be able to use OPL3 timbre data even for AdLib.
-	//       However there is a special OPL3-specific timbre format, which is currently not supported.
-	//       In this case the error message "unsupported instrument size" should appear. I haven't found
-	//       a game that uses it, which is why I haven't implemented it yet.
-
-	if (OPL::Config::detect(OPL::Config::kOpl3) >= 0) {
-		// OPL3 available, prefer OPL3 timbre data because of this
-		preferOPL3 = true;
-	}
-
-	timbreStream = selectTimbreStream(preferOPL3, streamAdLib, streamOPL3);
-	timbreFilename = selectTimbreFile(preferOPL3, *fileStream, filenameAdLib, filenameOPL3);
-	if ((!filenameAdLib.empty() || !filenameOPL3.empty()) && timbreFilename.empty() &&
-		!timbreStream) {
-		if (filenameAdLib.empty())
-			error("MILES-ADLIB: could not open timbre file (%s)",
-				  filenameOPL3.toString('/').c_str());
-		else if (filenameOPL3.empty())
-			error("MILES-ADLIB: could not open timbre file (%s)",
-				  filenameAdLib.toString('/').c_str());
-		else
-			error("MILES-ADLIB: could not open timbre file (%s or %s)",
-				  filenameAdLib.toString('/').c_str(), filenameOPL3.toString('/').c_str());
-	}
-
-	if (!timbreFilename.empty()) {
-		// Filename was passed to us and file exists (this is the common case for most games)
-		// We prefer this situation
-
-		if (!fileStream->open(timbreFilename))
-			error("MILES-ADLIB: could not open timbre file (%s)", timbreFilename.toString('/').c_str());
-
-		streamSize = fileStream->size();
-
-		streamDataPtr = new byte[streamSize];
-
-		if (fileStream->read(streamDataPtr, streamSize) != streamSize)
-			error("MILES-ADLIB: error while reading timbre file (%s)", timbreFilename.toString('/').c_str());
-		fileStream->close();
-
-	} else if (timbreStream) {
-		// Timbre data was passed directly (possibly read from resource file by caller)
-		// Currently used by "Amazon Guardians of Eden", "Simon 2" and "Return To Zork"
-		streamSize = timbreStream->size();
-
-		streamDataPtr = new byte[streamSize];
-
-		if (timbreStream->read(streamDataPtr, streamSize) != streamSize)
-			error("MILES-ADLIB: error while reading timbre stream");
-
-	} else {
-		error("MILES-ADLIB: timbre filenames nor timbre stream were passed");
-	}
-
-	delete fileStream;
-
-	// File is like this:
-	// [patch:BYTE] [bank:BYTE] [patchoffset:UINT32]
-	// ...
-	// until patch + bank are both 0xFF, which signals end of header
-
-	instrumentTableCount = countTimbreEntries(streamDataPtr, streamSize);
-
-	// Allocate space for instruments
-	instrumentTablePtr = new InstrumentEntry[instrumentTableCount];
-
-	// Now actually read all entries
-	instrumentPtr = instrumentTablePtr;
-
-	fileDataOffset = 0;
-	fileDataLeft = fileSize;
-	while (1) {
-		curPatchId = streamDataPtr[fileDataOffset++];
-		curBankId  = streamDataPtr[fileDataOffset++];
-
-		if ((curBankId == 0xFF) && (curPatchId == 0xFF))
-			break;
-
-		instrumentOffset = READ_LE_UINT32(streamDataPtr + fileDataOffset);
-		fileDataOffset += 4;
-
-		instrumentPtr->bankId = curBankId;
-		instrumentPtr->patchId = curPatchId;
-
-		instrumentDataSize = READ_LE_UINT16(streamDataPtr + instrumentOffset);
-		if (instrumentDataSize != 14)
-			error("MILES-ADLIB: unsupported instrument size");
-
-		instrumentPtr->transposition = (signed char)streamDataPtr[instrumentOffset + 2];
-		instrumentPtr->reg20op1 = streamDataPtr[instrumentOffset + 3];
-		instrumentPtr->reg40op1 = streamDataPtr[instrumentOffset + 4];
-		instrumentPtr->reg60op1 = streamDataPtr[instrumentOffset + 5];
-		instrumentPtr->reg80op1 = streamDataPtr[instrumentOffset + 6];
-		instrumentPtr->regE0op1 = streamDataPtr[instrumentOffset + 7];
-		instrumentPtr->regC0    = streamDataPtr[instrumentOffset + 8];
-		instrumentPtr->reg20op2 = streamDataPtr[instrumentOffset + 9];
-		instrumentPtr->reg40op2 = streamDataPtr[instrumentOffset + 10];
-		instrumentPtr->reg60op2 = streamDataPtr[instrumentOffset + 11];
-		instrumentPtr->reg80op2 = streamDataPtr[instrumentOffset + 12];
-		instrumentPtr->regE0op2 = streamDataPtr[instrumentOffset + 13];
-
-		// Instrument read, next instrument please
-		instrumentPtr++;
-	}
-
-	// Free instrument file/stream data
-	delete[] streamDataPtr;
-
-	return new MidiDriver_Miles_AdLib(instrumentTablePtr, instrumentTableCount);
+MidiDriver_Multisource *createMilesDriver(InstrumentEntry *entries, uint16 count) {
+	return new MidiDriver_Miles_AdLib(entries, count);
 }
 
 } // End of namespace Audio

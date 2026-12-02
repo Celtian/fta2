@@ -3,13 +3,26 @@
 The product is GPL-3.0-or-later. Original game data is neither relicensed nor included in packages.
 
 * `src/saga2/`: SAGA2 from ScummVM revision `1a3e816afd5ddc41cc2a5c51a5da292e6d61758c`, GPL-3.0-or-later. Copyright notices remain in every imported file; see `SCUMMVM-COPYRIGHT` and the root `LICENSE`. [Source](https://github.com/scummvm/scummvm/tree/1a3e816afd5ddc41cc2a5c51a5da292e6d61758c/engines/saga2).
-* `src/audio/midiparser.{h,cpp}`, `midiparser_xmidi.cpp`, `miles_adlib.cpp`: selected portable MIDI algorithms from that same ScummVM revision, GPL-3.0-or-later. `midi.h` provides a new one-source native interface, with MIDI constants from upstream `audio/mididrv.h` and Miles constants from `audio/miles.h`.
-* `src/audio/nuked.{h,cpp}`, `nuked_wf_rom.h`: Nuked-OPL3-fast 1.8-fast.2 as distributed in that revision, LGPL-2.1-or-later, Nuke.YKT and Tony Gies. See `NUKED-LGPL-2.1`; original notices are retained. Only the chip algorithms remain; the ScummVM audio-chip adapter was removed.
+* `src/audio/midiparser.{h,cpp}`, `midiparser_seek.cpp`, `midiparser_xmidi.cpp`, `miles_adlib.cpp`, `miles_timbres.{h,cpp}`: selected portable MIDI algorithms from that same ScummVM revision, GPL-3.0-or-later. `midi.h` provides a new one-source native interface, with MIDI constants from upstream `audio/mididrv.h` and Miles constants from `audio/miles.h`.
+* `src/audio/nuked.{h,cpp}`, `nuked_envelope.{h,cpp}`, `nuked_wf_rom.h`: Nuked-OPL3-fast 1.8-fast.2 as distributed in that revision, LGPL-2.1-or-later, Nuke.YKT and Tony Gies. See `NUKED-LGPL-2.1`; original notices are retained. Only the chip algorithms remain; the ScummVM audio-chip adapter was removed.
 * SDL 3.4.18: zlib licence, `SDL-LICENSE.txt`. Fetched as a checksum-pinned release archive, or provided by the builder. Bundled as a shared runtime library.
 * `assets/fta2.png` and `assets/fta2.ico`: the ScummVM community game icon and its converted Windows sizes. See `APP-ICON.md` for pinned source, contributors, checksums and the supplied upstream GPL version 2 text. The icon is bundled explicitly; it is not verified as the original Windows release icon.
 * The Windows cross-build uses Zig 0.16.0 and its statically linked C++/compiler runtimes. Notices for libc++, libc++abi and libunwind (Apache-2.0 with LLVM exceptions), MinGW-w64 (its supplied COPYING notice), and Zig compiler runtime code (MIT) are preserved in `windows-runtime/`. These build-runtime components are separate from the imported SAGA2 code.
 
 ## Changes to imported code
+
+The 2026-12-02 minimum-6.0 pass separates script thread persistence/scheduling,
+actor script bridges and goals, carried storage, object actions and simulation,
+inventory input, HUD effects, glyph drawing, sprite preparation, terrain rays,
+tile surfaces, keyboard shortcuts, motion restoration, walking-step selection,
+point-to-point path checks and spell collisions. Common line stepping, glyph runs,
+platform visibility, damage reactions and defense-animation setup retain their
+original ordering and integer conversions. Unreachable `#if 0` DOS bank-switching
+and abandoned diagnostic fragments are removed; the native display-port stub is
+unchanged. MIDI seeking, Miles timbre parsing and Nuked envelopes are separated
+without importing new upstream code. Original notices and licences remain in
+all derived files. See `research/code-health-6-validation.json` for measured scores
+and the checks actually executed.
 
 The 2026-12-02 minimum-5.5 pass separates rendering bounds, terrain/path traversal,
 dialogue layout, actor lifecycle/combat phases, spell target/effect iteration,

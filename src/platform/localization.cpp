@@ -45,52 +45,71 @@ void missing(const String& key, Language value) {
 }
 
 // Only the accent recipes are source assets. Base glyphs come from the user's EXE.
-void extendFont(FontCopy& copy, const Saga2::gFont& original, Language value) {
+template <class Pixel>
+void drawAccent(Pixel&& pixel, char mark, int width, int newTop, int newBottom) {
+    const int mid = width / 2;
+    const int y = std::max(0, newTop - 3);
+    if (mark == 'a') {
+        pixel(mid + 1, y);
+        pixel(mid, y + 1);
+    }
+    if (mark == '\'') {
+        pixel(width - 1, y);
+        pixel(width - 1, y + 1);
+        pixel(width - 2, y + 2);
+    }
+    if (mark == 'v') {
+        pixel(mid - 1, y);
+        pixel(mid + 1, y);
+        pixel(mid, y + 1);
+    }
+    if (mark == '`') {
+        pixel(mid - 1, y);
+        pixel(mid, y + 1);
+    }
+    if (mark == '^') {
+        pixel(mid, y);
+        pixel(mid - 1, y + 1);
+        pixel(mid + 1, y + 1);
+    }
+    if (mark == ':') {
+        pixel(mid - 1, y);
+        pixel(mid + 1, y);
+    }
+    if (mark == '~') {
+        pixel(mid - 2, y + 1);
+        pixel(mid - 1, y);
+        pixel(mid, y + 1);
+        pixel(mid + 1, y);
+    }
+    if (mark == ',') {
+        pixel(mid, newBottom + 1);
+        pixel(mid - 1, newBottom + 2);
+    }
+    if (mark == 'o') {
+        pixel(mid, y);
+        pixel(mid - 1, y + 1);
+        pixel(mid + 1, y + 1);
+        pixel(mid, y + 2);
+    }
+}
+
     struct Accent {
         byte target;
         char base;
         char mark;
     };
-    static constexpr Accent czechAccents[] = {
-        {0xc1, 'A', 'a'},  {0xe1, 'a', 'a'},  {0xc8, 'C', 'v'}, {0xe8, 'c', 'v'}, {0xcf, 'D', 'v'},
-        {0xef, 'd', '\''}, {0xc9, 'E', 'a'},  {0xe9, 'e', 'a'}, {0xcc, 'E', 'v'}, {0xec, 'e', 'v'},
-        {0xcd, 'I', 'a'},  {0xed, 'i', 'a'},  {0xd2, 'N', 'v'}, {0xf2, 'n', 'v'}, {0xd3, 'O', 'a'},
-        {0xf3, 'o', 'a'},  {0xd8, 'R', 'v'},  {0xf8, 'r', 'v'}, {0x8a, 'S', 'v'}, {0x9a, 's', 'v'},
-        {0x8d, 'T', 'v'},  {0x9d, 't', '\''}, {0xda, 'U', 'a'}, {0xfa, 'u', 'a'}, {0xd9, 'U', 'o'},
-        {0xf9, 'u', 'o'},  {0xdd, 'Y', 'a'},  {0xfd, 'y', 'a'}, {0x8e, 'Z', 'v'}, {0x9e, 'z', 'v'}};
-    static constexpr Accent westernAccents[] = {
-        {0xc0, 'A', '`'}, {0xe0, 'a', '`'}, {0xc1, 'A', 'a'}, {0xe1, 'a', 'a'}, {0xc2, 'A', '^'},
-        {0xe2, 'a', '^'}, {0xc4, 'A', ':'}, {0xe4, 'a', ':'}, {0xc7, 'C', ','}, {0xe7, 'c', ','},
-        {0xc8, 'E', '`'}, {0xe8, 'e', '`'}, {0xc9, 'E', 'a'}, {0xe9, 'e', 'a'}, {0xca, 'E', '^'},
-        {0xea, 'e', '^'}, {0xcb, 'E', ':'}, {0xeb, 'e', ':'}, {0xcc, 'I', '`'}, {0xec, 'i', '`'},
-        {0xcd, 'I', 'a'}, {0xed, 'i', 'a'}, {0xce, 'I', '^'}, {0xee, 'i', '^'}, {0xcf, 'I', ':'},
-        {0xef, 'i', ':'}, {0xd1, 'N', '~'}, {0xf1, 'n', '~'}, {0xd2, 'O', '`'}, {0xf2, 'o', '`'},
-        {0xd3, 'O', 'a'}, {0xf3, 'o', 'a'}, {0xd4, 'O', '^'}, {0xf4, 'o', '^'}, {0xd6, 'O', ':'},
-        {0xf6, 'o', ':'}, {0xd9, 'U', '`'}, {0xf9, 'u', '`'}, {0xda, 'U', 'a'}, {0xfa, 'u', 'a'},
-        {0xdb, 'U', '^'}, {0xfb, 'u', '^'}, {0xdc, 'U', ':'}, {0xfc, 'u', ':'}, {0xff, 'y', ':'},
-        {0x9f, 'Y', ':'}, {0xa1, '!', '!'}, {0xbf, '?', '!'}};
-    const std::span<const Accent> accents = value == Language::Czech
-                                                ? std::span<const Accent>(czechAccents)
-                                                : std::span<const Accent>(westernAccents);
-    copy.font = original;
-    int extra = 0;
-    for (auto a : accents)
-        extra += (original.charWidth[byte(a.base)] + 7) / 8;
-    // Reserve four paired Latin ligatures in addition to the accent recipes.
-    for (const auto& pair : {std::pair{'O', 'E'}, {'o', 'e'}, {'A', 'E'}, {'a', 'e'}})
-        extra +=
-            (original.charWidth[byte(pair.first)] + original.charWidth[byte(pair.second)] + 7) / 8;
-    const int stride = original.rowMod + extra;
-    copy.pixels.assign(stride * original.height, 0);
-    for (int y = 0; y < original.height; ++y)
-        std::memcpy(copy.pixels.data() + y * stride, original.fontdata + y * original.rowMod,
-                    original.rowMod);
-    int offset = original.rowMod;
-    for (auto a : accents) {
+    struct AccentLayout {
+        Accent accent;
+        int stride;
+    };
+    void extendAccent(FontCopy& copy, const Saga2::gFont& original, AccentLayout layout,
+                      int& offset) {
+        const auto [a, stride] = layout;
         const byte base = byte(a.base);
         const int width = original.charWidth[base];
         if (width <= 0)
-            continue;
+            return;
         auto sourcePixel = [&](int x, int y) {
             return (original.fontdata[y * original.rowMod + original.charXOffset[base] + x / 8] &
                     (0x80 >> (x % 8))) != 0;
@@ -134,86 +153,87 @@ void extendFont(FontCopy& copy, const Saga2::gFont& original, Language value) {
                           : bottom == top
                               ? newBottom
                               : newTop + (y - top) * (newBottom - newTop) / (bottom - top));
-        const int mid = width / 2;
-        const int y = std::max(0, newTop - 3);
-        if (a.mark == 'a') {
-            pixel(mid + 1, y);
-            pixel(mid, y + 1);
-        }
-        if (a.mark == '\'') {
-            pixel(width - 1, y);
-            pixel(width - 1, y + 1);
-            pixel(width - 2, y + 2);
-        }
-        if (a.mark == 'v') {
-            pixel(mid - 1, y);
-            pixel(mid + 1, y);
-            pixel(mid, y + 1);
-        }
-        if (a.mark == '`') {
-            pixel(mid - 1, y);
-            pixel(mid, y + 1);
-        }
-        if (a.mark == '^') {
-            pixel(mid, y);
-            pixel(mid - 1, y + 1);
-            pixel(mid + 1, y + 1);
-        }
-        if (a.mark == ':') {
-            pixel(mid - 1, y);
-            pixel(mid + 1, y);
-        }
-        if (a.mark == '~') {
-            pixel(mid - 2, y + 1);
-            pixel(mid - 1, y);
-            pixel(mid, y + 1);
-            pixel(mid + 1, y);
-        }
-        if (a.mark == ',') {
-            pixel(mid, newBottom + 1);
-            pixel(mid - 1, newBottom + 2);
-        }
-        if (a.mark == 'o') {
-            pixel(mid, y);
-            pixel(mid - 1, y + 1);
-            pixel(mid + 1, y + 1);
-            pixel(mid, y + 2);
-        }
+        drawAccent(pixel, a.mark, width, newTop, newBottom);
         copy.font.charXOffset[a.target] = offset;
         copy.font.charWidth[a.target] = width;
         copy.font.charKern[a.target] = original.charKern[base];
         copy.font.charSpace[a.target] = original.charSpace[base];
         offset += (width + 7) / 8;
     }
-    if (value != Language::Czech) {
-        struct Ligature {
-            byte target;
-            char left, right;
-        };
-        for (auto a :
-             {Ligature{0x8c, 'O', 'E'}, {0x9c, 'o', 'e'}, {0xc6, 'A', 'E'}, {0xe6, 'a', 'e'}}) {
-            const int leftWidth = original.charWidth[byte(a.left)];
-            const int width = leftWidth + original.charWidth[byte(a.right)];
-            for (int y = 0; y < original.height; ++y)
-                for (int x = 0; x < width; ++x) {
-                    const byte base = byte(x < leftWidth ? a.left : a.right);
-                    const int sx = x < leftWidth ? x : x - leftWidth;
-                    if (original
-                            .fontdata[y * original.rowMod + original.charXOffset[base] + sx / 8] &
-                        (0x80 >> (sx % 8)))
-                        copy.pixels[y * stride + offset + x / 8] |= 0x80 >> (x % 8);
-                }
-            copy.font.charXOffset[a.target] = offset;
-            copy.font.charWidth[a.target] = width;
-            copy.font.charKern[a.target] = original.charKern[byte(a.left)];
-            copy.font.charSpace[a.target] =
-                original.charSpace[byte(a.left)] + original.charSpace[byte(a.right)];
-            offset += (width + 7) / 8;
+
+    void extendFont(FontCopy& copy, const Saga2::gFont& original, Language value) {
+        static constexpr Accent czechAccents[] = {
+            {0xc1, 'A', 'a'}, {0xe1, 'a', 'a'},  {0xc8, 'C', 'v'}, {0xe8, 'c', 'v'},
+            {0xcf, 'D', 'v'}, {0xef, 'd', '\''}, {0xc9, 'E', 'a'}, {0xe9, 'e', 'a'},
+            {0xcc, 'E', 'v'}, {0xec, 'e', 'v'},  {0xcd, 'I', 'a'}, {0xed, 'i', 'a'},
+            {0xd2, 'N', 'v'}, {0xf2, 'n', 'v'},  {0xd3, 'O', 'a'}, {0xf3, 'o', 'a'},
+            {0xd8, 'R', 'v'}, {0xf8, 'r', 'v'},  {0x8a, 'S', 'v'}, {0x9a, 's', 'v'},
+            {0x8d, 'T', 'v'}, {0x9d, 't', '\''}, {0xda, 'U', 'a'}, {0xfa, 'u', 'a'},
+            {0xd9, 'U', 'o'}, {0xf9, 'u', 'o'},  {0xdd, 'Y', 'a'}, {0xfd, 'y', 'a'},
+            {0x8e, 'Z', 'v'}, {0x9e, 'z', 'v'}};
+        static constexpr Accent westernAccents[] = {
+            {0xc0, 'A', '`'}, {0xe0, 'a', '`'}, {0xc1, 'A', 'a'}, {0xe1, 'a', 'a'},
+            {0xc2, 'A', '^'}, {0xe2, 'a', '^'}, {0xc4, 'A', ':'}, {0xe4, 'a', ':'},
+            {0xc7, 'C', ','}, {0xe7, 'c', ','}, {0xc8, 'E', '`'}, {0xe8, 'e', '`'},
+            {0xc9, 'E', 'a'}, {0xe9, 'e', 'a'}, {0xca, 'E', '^'}, {0xea, 'e', '^'},
+            {0xcb, 'E', ':'}, {0xeb, 'e', ':'}, {0xcc, 'I', '`'}, {0xec, 'i', '`'},
+            {0xcd, 'I', 'a'}, {0xed, 'i', 'a'}, {0xce, 'I', '^'}, {0xee, 'i', '^'},
+            {0xcf, 'I', ':'}, {0xef, 'i', ':'}, {0xd1, 'N', '~'}, {0xf1, 'n', '~'},
+            {0xd2, 'O', '`'}, {0xf2, 'o', '`'}, {0xd3, 'O', 'a'}, {0xf3, 'o', 'a'},
+            {0xd4, 'O', '^'}, {0xf4, 'o', '^'}, {0xd6, 'O', ':'}, {0xf6, 'o', ':'},
+            {0xd9, 'U', '`'}, {0xf9, 'u', '`'}, {0xda, 'U', 'a'}, {0xfa, 'u', 'a'},
+            {0xdb, 'U', '^'}, {0xfb, 'u', '^'}, {0xdc, 'U', ':'}, {0xfc, 'u', ':'},
+            {0xff, 'y', ':'}, {0x9f, 'Y', ':'}, {0xa1, '!', '!'}, {0xbf, '?', '!'}};
+        const std::span<const Accent> accents = value == Language::Czech
+                                                    ? std::span<const Accent>(czechAccents)
+                                                    : std::span<const Accent>(westernAccents);
+        copy.font = original;
+        int extra = 0;
+        for (auto a : accents)
+            extra += (original.charWidth[byte(a.base)] + 7) / 8;
+        // Reserve four paired Latin ligatures in addition to the accent recipes.
+        for (const auto& pair : {std::pair{'O', 'E'}, {'o', 'e'}, {'A', 'E'}, {'a', 'e'}})
+            extra +=
+                (original.charWidth[byte(pair.first)] + original.charWidth[byte(pair.second)] + 7) /
+                8;
+        const int stride = original.rowMod + extra;
+        copy.pixels.assign(stride * original.height, 0);
+        for (int y = 0; y < original.height; ++y)
+            std::memcpy(copy.pixels.data() + y * stride, original.fontdata + y * original.rowMod,
+                        original.rowMod);
+        int offset = original.rowMod;
+        for (auto a : accents) {
+            extendAccent(copy, original, {a, stride}, offset);
         }
+        if (value != Language::Czech) {
+            struct Ligature {
+                byte target;
+                char left, right;
+            };
+            for (auto a :
+                 {Ligature{0x8c, 'O', 'E'}, {0x9c, 'o', 'e'}, {0xc6, 'A', 'E'}, {0xe6, 'a', 'e'}}) {
+                const int leftWidth = original.charWidth[byte(a.left)];
+                const int width = leftWidth + original.charWidth[byte(a.right)];
+                for (int y = 0; y < original.height; ++y)
+                    for (int x = 0; x < width; ++x) {
+                        const byte base = byte(x < leftWidth ? a.left : a.right);
+                        const int sx = x < leftWidth ? x : x - leftWidth;
+                        if (original.fontdata[y * original.rowMod + original.charXOffset[base] +
+                                              sx / 8] &
+                            (0x80 >> (sx % 8)))
+                            copy.pixels[y * stride + offset + x / 8] |= 0x80 >> (x % 8);
+                    }
+                copy.font.charXOffset[a.target] = offset;
+                copy.font.charWidth[a.target] = width;
+                copy.font.charKern[a.target] = original.charKern[byte(a.left)];
+                copy.font.charSpace[a.target] =
+                    original.charSpace[byte(a.left)] + original.charSpace[byte(a.right)];
+                offset += (width + 7) / 8;
+            }
+        }
+        copy.font.rowMod = stride;
+        copy.font.fontdata = copy.pixels.data();
     }
-    copy.font.rowMod = stride;
-    copy.font.fontdata = copy.pixels.data();
-}
 } // namespace
 
 const char* languageCode(Language value) {
@@ -369,11 +389,7 @@ String countedName(uint16 index, const char* original, unsigned count) {
     }
     return String::format("%u %ss", count, original);
 }
-void checkTextFit(const char* text, Saga2::gFont* font, int width, int height, int styles,
-                  const char* context) {
-    if (!text || current == Language::English || !font)
-        return;
-    font = localizedFont(font, current);
+static int textInkHeight(const char* text, Saga2::gFont* font) {
     int top = font->height, bottom = -1;
     for (const auto* p = reinterpret_cast<const byte*>(text); *p; ++p)
         for (int y = 0; y < font->height; ++y)
@@ -383,7 +399,14 @@ void checkTextFit(const char* text, Saga2::gFont* font, int width, int height, i
                     top = std::min(top, y);
                     bottom = std::max(bottom, y);
                 }
-    int inkHeight = bottom < top ? 0 : bottom - top + 1;
+    return bottom < top ? 0 : bottom - top + 1;
+}
+void checkTextFit(const char* text, Saga2::gFont* font, int width, int height, int styles,
+                  const char* context) {
+    if (!text || current == Language::English || !font)
+        return;
+    font = localizedFont(font, current);
+    int inkHeight = textInkHeight(text, font);
     if (styles & Saga2::kTextStyleOutline)
         inkHeight += 2;
     else if (styles & Saga2::kTextStyleThickOutline)

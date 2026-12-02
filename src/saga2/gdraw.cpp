@@ -429,6 +429,58 @@ void gPort::vLine(int16 x, int16 y, int16 height) {
 *
 **********************************************************************
 */
+namespace {
+struct RasterLine {
+	int16 x, y, xAbs, yAbs, xDir, yDir, xMove, yMove;
+	uint8 *address;
+	void stepX() {
+		x += xDir;
+		address += xMove;
+	}
+	void stepY() {
+		y += yDir;
+		address += yMove;
+	}
+};
+struct LineClip {
+	Rect16 bounds;
+	bool needed;
+	int16 right, bottom;
+};
+bool visibleLinePixel(const RasterLine &line, const LineClip &clip) {
+	if (!clip.needed)
+		return true;
+	return line.x >= clip.bounds.x && line.x < clip.right && line.y >= clip.bounds.y &&
+		   line.y < clip.bottom;
+}
+void drawRasterLine(RasterLine line, const LineClip &clip, bool complement, uint8 pen) {
+	const bool horizontal = line.xAbs > line.yAbs;
+	const int16 major = horizontal ? line.xAbs : line.yAbs;
+	const int16 minor = horizontal ? line.yAbs : line.xAbs;
+	int16 error = minor - (major >> 1);
+	for (int16 remaining = major + 1; remaining > 0; --remaining) {
+		if (visibleLinePixel(line, clip)) {
+			if (complement)
+				*line.address ^= pen;
+			else
+				*line.address = pen;
+		}
+		if (error > 0) {
+			if (horizontal)
+				line.stepY();
+			else
+				line.stepX();
+			error -= major;
+		}
+		if (horizontal)
+			line.stepX();
+		else
+			line.stepY();
+		error += minor;
+	}
+}
+} // namespace
+
 void gPort::line(int16 x1, int16 y1, int16 x2, int16 y2) {
 	bool            clipNeeded = false;
 
@@ -476,89 +528,9 @@ void gPort::line(int16 x1, int16 y1, int16 x2, int16 y2) {
 
 	addr = _baseRow + (y1 + _origin.y) * _rowMod + x1 + _origin.x;
 
-	if (clipNeeded) {                   // clipping versions
-		if (xAbs > yAbs) {
-			errTerm = yAbs - (xAbs >> 1);
-
-			for (i = xAbs + 1; i > 0; i--) {
-				if (x1 >= _clip.x && x1 < clipRight
-				        && y1 >= _clip.y && y1 < clipBottom) {
-					if (_drawMode == kDrawModeComplement)
-						*addr ^= _fgPen;
-					else *addr = _fgPen;
-				}
-
-				if (errTerm > 0) {
-					y1 += yDir;
-					addr += yMove;
-					errTerm -= xAbs;
-				}
-
-				x1 += xDir;
-				addr += xMove;
-				errTerm += yAbs;
-			}
-		} else {
-			errTerm = xAbs - (yAbs >> 1);
-
-			for (i = yAbs + 1; i > 0; i--) {
-				if (x1 >= _clip.x && x1 < clipRight
-				        && y1 >= _clip.y && y1 < clipBottom) {
-					if (_drawMode == kDrawModeComplement)
-						*addr ^= _fgPen;
-					else *addr = _fgPen;
-				}
-
-				if (errTerm > 0) {
-					x1 += xDir;
-					addr += xMove;
-					errTerm -= yAbs;
-				}
-
-				y1 += yDir;
-				addr += yMove;
-				errTerm += xAbs;
-			}
-		}
-	} else {                            // non-clipping versions
-		if (xAbs > yAbs) {
-			errTerm = yAbs - (xAbs >> 1);
-
-			for (i = xAbs + 1; i > 0; i--) {
-				if (_drawMode == kDrawModeComplement)
-					*addr ^= _fgPen;
-				else *addr = _fgPen;
-
-				if (errTerm > 0) {
-					y1 += yDir;
-					addr += yMove;
-					errTerm -= xAbs;
-				}
-
-				x1 += xDir;
-				addr += xMove;
-				errTerm += yAbs;
-			}
-		} else {
-			errTerm = xAbs - (yAbs >> 1);
-
-			for (i = yAbs + 1; i > 0; i--) {
-				if (_drawMode == kDrawModeComplement)
-					*addr ^= _fgPen;
-				else *addr = _fgPen;
-
-				if (errTerm > 0) {
-					x1 += xDir;
-					addr += xMove;
-					errTerm -= yAbs;
-				}
-
-				y1 += yDir;
-				addr += yMove;
-				errTerm += xAbs;
-			}
-		}
-	}
+	RasterLine line{x1, y1, xAbs, yAbs, xDir, yDir, xMove, yMove, addr};
+	drawRasterLine(line, {_clip, clipNeeded, clipRight, clipBottom},
+				   _drawMode == kDrawModeComplement, _fgPen);
 }
 
 /****** gdraw.cpp/gPort::bltPixels ********************************

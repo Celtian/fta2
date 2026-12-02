@@ -4,6 +4,61 @@ The result is a standalone C++20 engine using SDL 3.4.18. It was built and run o
 
 The reference is a separate SAGA2 build at revision `1a3e816afd5ddc41cc2a5c51a5da292e6d61758c`, modified only by the supplied reference patches. Successful startup with DOS resources was verified before separating the engine. The missing `FTA2WIN.EXE` dependency was resolved by extracting the actual DOS resources.
 
+## Code Health minimum 6.0 (2026-12-02)
+
+Completed checks are recorded in
+[`research/code-health-6-validation.json`](../research/code-health-6-validation.json).
+The fresh file-level CodeScene scan covers all 332 C++, header and Python files
+under `src/`, `tests/` and `tools/`: 273 have numeric scores and 59 headers are
+unscored. The minimum is **6.00**; all 41 files previously below 6.0 now meet the
+target. The 29 new C++ units and seven new headers are included. No scoring rules,
+suppressions, thresholds or dependency pins changed.
+
+The refactoring separates script scheduling, actor bridges and goals, object
+simulation and actions, input handling, glyphs, map picking, motion restoration,
+path checks, MIDI seeking, instrument banks and OPL envelopes. Shared helpers
+retain callback, RNG, pool-exhaustion and rendering order, including original
+integer widths. Imported notices remain in the derived files and provenance is
+updated. The pathfinding change also removes the terminal label rejected by the
+supplied Linux and Windows C++20 builds; its separate evidence is below.
+
+Linux Release, Linux ASan/LSan and Zig Windows builds pass, with 12/12 public tests
+in each suite; Windows C++ processes execute on the native Windows host. Release
+and sanitizer builds each pass classic, widescreen and English/Czech localization
+with verified optional voices. Against fresh runs of the pre-change binary, all
+2,960 image/raw outputs, 94 metadata files and 2,794 chunks in 90 saves are exact;
+the sanitizer outputs match Release as well. The rebuilt pinned ScummVM reference
+matches both classic processes in Release and ASan/LSan: two images, four simulation
+checkpoints and every original save chunk, allowing only the existing 113-pixel
+About-icon difference. All eight villager-death cases pass.
+
+Focused before/after checks also match 1.2 million four-channel OPL frames,
+204,800 Miles stereo frames, 12 MIDI-seek scenarios with 6,000 timer steps and
+7,158 emissions/states, and 24,000 clipped/unclipped line cases. All 54 original
+installation files remain unchanged. A final unused-declaration cleanup was
+followed by rebuilding and rerunning all three public suites; the affected score
+is unchanged. Workflow lint and strict C++20 syntax checks pass. Hosted GNU 11/MSVC
+jobs, native macOS, manual hardware input and a full playthrough remain unverified.
+Distribution packaging was not repeated, and previous Windows ZIPs are unchanged.
+Development-alpha status is retained.
+
+## CI pathfinding C++20 portability (2026-12-02)
+
+The supplied Linux GNU 11.4 and Windows MSVC 19.44 logs for commit
+`8b05486cc18bb6a6b0ee39d8e735c8075d1f5d67` fail in
+`PathRequest::collectObstacleVolumes`: `big_break:` ends the function without a
+following statement. That syntax requires C++23, while the project uses C++20.
+Obstacle-volume registration now returns its pool-exhaustion result to the outer
+loop, preserving registration order and eliminating the `goto` and terminal label.
+
+Evidence is recorded in
+[`research/ci-pathfinding-label-validation.json`](../research/ci-pathfinding-label-validation.json).
+The original translation unit fails locally with `-std=c++20 -pedantic-errors`;
+the corrected unit passes. Linux Release and Zig Windows builds pass, along with
+12/12 tests on Linux, native Windows and Linux ASan/LSan. Workflow lint passes.
+Hosted GNU 11/MSVC jobs have not been rerun. The earlier SDL capability checks,
+Wayland XML warnings and Node.js action warnings did not cause these failures.
+
 ## Code Health minimum 5.5 (2026-12-02)
 
 Results are recorded in [`research/code-health-5.5-validation.json`](../research/code-health-5.5-validation.json).

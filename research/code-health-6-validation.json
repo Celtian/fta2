@@ -1,0 +1,820 @@
+{
+  "date": "2026-12-02",
+  "baseline_commit": "0218979bb8883525a8b5899a064f31f492305f1f",
+  "purpose": "Raise every measured file to Code Health 6.0 or above while preserving behavior; fix the supplied Linux and Windows CI compiler errors.",
+  "threshold": 6.0,
+  "threshold_passed": true,
+  "measurement": {
+    "scope": "All .cpp, .h and .py files under src/, tests/ and tools/.",
+    "attempted": 332,
+    "scored": 273,
+    "unscored": 59,
+    "minimum": 6
+  },
+  "original_files": [
+    {
+      "path": "src/audio/miles_adlib.cpp",
+      "before": 5.5,
+      "after": 6.03
+    },
+    {
+      "path": "src/saga2/interp.cpp",
+      "before": 5.5,
+      "after": 6.06
+    },
+    {
+      "path": "src/saga2/tilemode.cpp",
+      "before": 5.5,
+      "after": 6.22
+    },
+    {
+      "path": "src/platform/localization_probe.cpp",
+      "before": 5.51,
+      "after": 7.94
+    },
+    {
+      "path": "src/saga2/intrface.cpp",
+      "before": 5.51,
+      "after": 6.18
+    },
+    {
+      "path": "src/saga2/objproto.cpp",
+      "before": 5.51,
+      "after": 6.21
+    },
+    {
+      "path": "src/platform/widescreen_probe.cpp",
+      "before": 5.52,
+      "after": 7.8
+    },
+    {
+      "path": "src/saga2/dispnode.cpp",
+      "before": 5.52,
+      "after": 7.06
+    },
+    {
+      "path": "src/saga2/tile_render.cpp",
+      "before": 5.52,
+      "after": 6.09
+    },
+    {
+      "path": "src/audio/midiparser.cpp",
+      "before": 5.54,
+      "after": 6.54
+    },
+    {
+      "path": "src/audio/nuked.cpp",
+      "before": 5.55,
+      "after": 6.52
+    },
+    {
+      "path": "src/saga2/gtext.cpp",
+      "before": 5.55,
+      "after": 6
+    },
+    {
+      "path": "src/saga2/motion.cpp",
+      "before": 5.55,
+      "after": 7.35
+    },
+    {
+      "path": "src/saga2/objects.cpp",
+      "before": 5.56,
+      "after": 6.3
+    },
+    {
+      "path": "src/saga2/panel.cpp",
+      "before": 5.56,
+      "after": 8.95
+    },
+    {
+      "path": "src/platform/probe.cpp",
+      "before": 5.58,
+      "after": 6.21
+    },
+    {
+      "path": "src/platform/runtime.cpp",
+      "before": 5.58,
+      "after": 6.64
+    },
+    {
+      "path": "src/saga2/gdraw.cpp",
+      "before": 5.6,
+      "after": 6.37
+    },
+    {
+      "path": "src/saga2/motion_archive.cpp",
+      "before": 5.62,
+      "after": 6.66
+    },
+    {
+      "path": "src/saga2/vwdraw.cpp",
+      "before": 5.62,
+      "after": 9.68
+    },
+    {
+      "path": "src/saga2/actor_behavior.cpp",
+      "before": 5.63,
+      "after": 6.79
+    },
+    {
+      "path": "src/saga2/blitters.cpp",
+      "before": 5.63,
+      "after": 6.85
+    },
+    {
+      "path": "src/saga2/gtextbox.cpp",
+      "before": 5.65,
+      "after": 6.89
+    },
+    {
+      "path": "src/saga2/terrain.cpp",
+      "before": 5.65,
+      "after": 6.17
+    },
+    {
+      "path": "src/saga2/tile_pick.cpp",
+      "before": 5.65,
+      "after": 7.3
+    },
+    {
+      "path": "src/saga2/container_view.cpp",
+      "before": 5.69,
+      "after": 8.58
+    },
+    {
+      "path": "src/saga2/motion_defense.cpp",
+      "before": 5.69,
+      "after": 6.31
+    },
+    {
+      "path": "src/saga2/object_view.cpp",
+      "before": 5.69,
+      "after": 6.09
+    },
+    {
+      "path": "src/saga2/sagafunc.cpp",
+      "before": 5.69,
+      "after": 6.28
+    },
+    {
+      "path": "src/saga2/path_nearby.cpp",
+      "before": 5.73,
+      "after": 6.49
+    },
+    {
+      "path": "src/platform/probe_sidebar.cpp",
+      "before": 5.75,
+      "after": 7.72
+    },
+    {
+      "path": "src/saga2/motion_walk.cpp",
+      "before": 5.79,
+      "after": 6.74
+    },
+    {
+      "path": "src/platform/localization.cpp",
+      "before": 5.8,
+      "after": 6.14
+    },
+    {
+      "path": "src/saga2/path.cpp",
+      "before": 5.82,
+      "after": 6.16
+    },
+    {
+      "path": "src/saga2/shorten.cpp",
+      "before": 5.84,
+      "after": 6
+    },
+    {
+      "path": "src/saga2/object_iterators.cpp",
+      "before": 5.85,
+      "after": 6.03
+    },
+    {
+      "path": "src/saga2/spelcast.cpp",
+      "before": 5.9,
+      "after": 7.38
+    },
+    {
+      "path": "src/saga2/actor_prototype.cpp",
+      "before": 5.91,
+      "after": 6.86
+    },
+    {
+      "path": "src/saga2/sprite.cpp",
+      "before": 5.94,
+      "after": 6.03
+    },
+    {
+      "path": "src/platform/probe_inventory.cpp",
+      "before": 5.99,
+      "after": 6.3
+    },
+    {
+      "path": "src/saga2/uidialog.cpp",
+      "before": 5.99,
+      "after": 6.31
+    }
+  ],
+  "lowest_scores": [
+    {
+      "path": "src/saga2/gtext.cpp",
+      "score": 6
+    },
+    {
+      "path": "src/saga2/shorten.cpp",
+      "score": 6
+    },
+    {
+      "path": "src/saga2/panel_input.cpp",
+      "score": 6.01
+    },
+    {
+      "path": "src/audio/miles_adlib.cpp",
+      "score": 6.03
+    },
+    {
+      "path": "src/saga2/object_iterators.cpp",
+      "score": 6.03
+    },
+    {
+      "path": "src/saga2/sprite.cpp",
+      "score": 6.03
+    },
+    {
+      "path": "src/audio/midiparser_xmidi.cpp",
+      "score": 6.05
+    },
+    {
+      "path": "src/saga2/interp.cpp",
+      "score": 6.06
+    },
+    {
+      "path": "src/saga2/object_view.cpp",
+      "score": 6.09
+    },
+    {
+      "path": "src/saga2/tile_render.cpp",
+      "score": 6.09
+    },
+    {
+      "path": "src/saga2/path_terrain.cpp",
+      "score": 6.12
+    },
+    {
+      "path": "src/platform/localization.cpp",
+      "score": 6.14
+    },
+    {
+      "path": "src/saga2/effects.cpp",
+      "score": 6.15
+    },
+    {
+      "path": "src/saga2/path.cpp",
+      "score": 6.16
+    },
+    {
+      "path": "src/saga2/terrain.cpp",
+      "score": 6.17
+    },
+    {
+      "path": "src/saga2/intrface.cpp",
+      "score": 6.18
+    },
+    {
+      "path": "tools/localization.py",
+      "score": 6.2
+    },
+    {
+      "path": "src/platform/probe.cpp",
+      "score": 6.21
+    },
+    {
+      "path": "src/saga2/objproto.cpp",
+      "score": 6.21
+    },
+    {
+      "path": "src/saga2/speech.cpp",
+      "score": 6.21
+    }
+  ],
+  "full_local_measurement": ".cache/health6/scores.json",
+  "measurement_note": "File-level metric; unscored headers have no numeric score. All 29 new C++ units and seven new headers are included. No metric suppressions, threshold/rule changes or dependency upgrades.",
+  "source_sha256": {
+    "src/audio/midiparser.cpp": "65111bdc5ff41bde67930daba081fc56fb32f8836a629f63642438b1dd40539c",
+    "src/audio/midiparser.h": "59c78dfac7a71222469de040657e9ce3f0f2e9316bb6bf52c465a03f7005f1dd",
+    "src/audio/midiparser_seek.cpp": "26f90fed568293283c63b962cd34e47b3c297b48647775000b0bceea6ed94a78",
+    "src/audio/miles_adlib.cpp": "a388c2519f6d388d3a7f3767418dab1285928500a52b53b2039f902e6acadff6",
+    "src/audio/miles_timbres.cpp": "5749931cbbd96ac51f2545578ec1956120491020595c10cca41f3bef22cfbc75",
+    "src/audio/miles_timbres.h": "dd6441f8ac38dd54eeeeae1bf38d14fa74e4adca6129d4751624dfd1e27128d9",
+    "src/audio/nuked.cpp": "f4ddf28bb83d3a8d29a3f4a023641252a40a04940105a3439f23adac5cea9bcf",
+    "src/audio/nuked_envelope.cpp": "09c48d351b39539416800a5d99779d88855f382f9e38525a31daf56a2444ca7d",
+    "src/audio/nuked_envelope.h": "e7d0a969dc3e84b68aa014911c30fee1acd281d68ee0494e7e6d0e966d6317de",
+    "src/platform/localization.cpp": "88cd3b8dc84aaa8902759596d296ae7f3e16d6fac417a617ae04b07326173571",
+    "src/platform/localization_options_probe.cpp": "221681f70a2c8b2ccc6715019dc9de585709e0b6b375b0c9164fe9611ab363df",
+    "src/platform/localization_probe.cpp": "80db5333d6fec7c24de272cc33aaa35df7bc53884b86d796ee525ec5ae80a9ea",
+    "src/platform/localization_probe_internal.h": "f018191ee9dbecc6857a2fe5df0da9d8ca7a11b63859552447d79aad46f4b5de",
+    "src/platform/probe.cpp": "b527a3dd99749d346eb518dbecc7ef1597f7126acd8d4318869361dbcc112f59",
+    "src/platform/probe_inventory.cpp": "7618244e9f7fba0d5e373fe5f9aa165ccb883622ecd47adf7f377b3c5b5cc28f",
+    "src/platform/probe_sidebar.cpp": "32aca42a5823b308e9f5564c580be631a28bac45d016c84711e3fb2f88535ffe",
+    "src/platform/probe_sidebar_mental.cpp": "ef16db08f32c60b8c6f444b2067e2771c7281c1a7de4dd87f95261e358d9ee71",
+    "src/platform/runtime.cpp": "e6cc9da5a826af0d5f53272c0087c0fa30ec13d73c4749e5594a6b64856da07d",
+    "src/platform/runtime.h": "318efc1908ecfe15d6f5e1f5cf9593b22aa09f4e8ec21ca7af27621514f95c84",
+    "src/platform/runtime_input.cpp": "98fe7237ad686d4f16557625ab8d53d9a20edc0a9e1e0c2b8060e04c58d01d73",
+    "src/platform/sidebar_probe_internal.h": "2443f96efea5112957e79e6300a1028a6013ae7fb62b65f0da3c6896a63c9c8e",
+    "src/platform/widescreen_options_probe.cpp": "8a8a7fd033acaea364c7d441f7408d0fe138e98449ffc4b9d980677b848ed7ed",
+    "src/platform/widescreen_probe.cpp": "2c34d3d35ec60589f54d8066843cf8f600a29d23dd54769860c449a5331f13c0",
+    "src/saga2/actor.h": "82418c47e9e2870440f3f1326ffa76458f032e0469d6450c0e6a921d15dc192c",
+    "src/saga2/actor_behavior.cpp": "65873e1545bb428c35120484699676f1bb2a2cfe57eb23ca2cafb3cf6975e59b",
+    "src/saga2/actor_goals.cpp": "0461f80c128484d75f16460ce64aae6098b21f3b65a78bfdd2c4cb4c779d8172",
+    "src/saga2/actor_inventory.cpp": "39cc3be1f2a36052c8a6f0499c967a47e259072e63687bf41e55c63b7454f9f0",
+    "src/saga2/actor_prototype.cpp": "b0f8f9594de074c3b8c4c17da7348dd8fb889f971096a731c2972b9d7fafd4ed",
+    "src/saga2/blitters.cpp": "1d408a237b61081b77d5a08d41bff1b8f6556f73849175243f396c88fb7aea8c",
+    "src/saga2/container_input.cpp": "5ff72d42333d7c914f477dd435f0548f5c5a0f118764414e85fffc85a923ea9d",
+    "src/saga2/container_view.cpp": "1d5475cd02c3506285e3c4d4ccd61fafd309b4f79a800e8289b9df762978e08e",
+    "src/saga2/display_objects.cpp": "c2f05be32e41e76d56699b750db041d8408beabe9ce99d776523ab4f4c106d96",
+    "src/saga2/dispnode.cpp": "f5a6286c9e16b5a8d4d57e7f18cd9d48eff8c80e027d0bc2c8f9c0982f55be32",
+    "src/saga2/gdraw.cpp": "2779b8ec0b734cf6b7f9e7443f8ea99501a6311054e4051f0754bb48b72176bb",
+    "src/saga2/gtext.cpp": "810b77e063c1023a6079fea3a1d4224fdca07a7a2ca646d204e95cc3ebc78af4",
+    "src/saga2/gtext_glyphs.cpp": "943f0ea642be9d50631839cfe86bb1eb92363f499050a85c04a0c47385984601",
+    "src/saga2/gtext_internal.h": "3e5b9671b8b2e7b60ec027d3b8909bc26f3b7be8652a41c2ec96a9d074b23af3",
+    "src/saga2/gtextbox.cpp": "4d4063f82aad4cf7bd3f6c15ab18fec7d0ced55e480afcd7d4a72a7eba3de8b0",
+    "src/saga2/gtextbox.h": "5f9751458f06db79d63f8375e57200ca50bd06e7bb67dcc015154c377fc2b5ea",
+    "src/saga2/gtextbox_edit.cpp": "7d85c202bcae09d195a98a5c4e8634323e9ae8cdd5f56b38ea9e8506cc185de8",
+    "src/saga2/interface_effects.cpp": "16fcf561ccdda8ad9b488c7f5bf51ad04b0c4878b92d2f8a23fd3c2c5e171c54",
+    "src/saga2/interface_effects.h": "810da15d82642b7cba8fdd3a25f9bbb57cd3160d32d6e79b084d695fe796ed7d",
+    "src/saga2/interp.cpp": "4b0d1b5289baec8610fc206b768cfd49f78ba8d8bb074f74048213a3ce860a68",
+    "src/saga2/intrface.cpp": "d7a60f8560a034d0ce190207c256d281bb4fce404c768368cf13d690920de7c9",
+    "src/saga2/inventory_proto.cpp": "8557a0c49148f046857367ef3c773009604af1e6e3918ee94a1d64cbd2fda6c2",
+    "src/saga2/motion.cpp": "9c16aba501140dceb8f100306b3e9ec255161cbda6822106fc8a28ac67fa1290",
+    "src/saga2/motion.h": "28aa27bdf66dbd6b4d8fd99ff48f316696dc06e70796a4b14ae6f81f64c58010",
+    "src/saga2/motion_archive.cpp": "cc3fac763ee467967099cc03cd1a5924b340959f437d43162eb8a5ba4902dffc",
+    "src/saga2/motion_defense.cpp": "19607dbe64e6102fa2ae997ae15196328e70ffc1a381d85a6e306dc86e1c6de5",
+    "src/saga2/motion_restore.cpp": "1f63037d91ba7e8b01ecf9bdd356f1dda4aa1b46575453c8e519337c2c382d77",
+    "src/saga2/motion_terrain.cpp": "aa2cb0ef142a4c820fb7739e76433adba0be79310bb2a9b96a4324f1e14a85fc",
+    "src/saga2/motion_walk.cpp": "d74c091b01d759d2f149b4d05737b3e53f9fd23138ee7fa47d34cb298dd87c86",
+    "src/saga2/motion_walk_internal.h": "016972f5179509e09f855a1fbe8acb3c5070ecaae0be7646af735e0479cc9e61",
+    "src/saga2/motion_walk_step.cpp": "97fe50166749b9aebea2c424d98efd7abeaefbfb1461182d2c41b936ce302c46",
+    "src/saga2/object_actions.cpp": "2e584aa99be327da4f9f54fd40f962aa525e5e0bf568eb777310627c0d092d7a",
+    "src/saga2/object_iterators.cpp": "473296256fa3a5e8219644c0ec4a5f162cbbb78d9ec633d32eb52389e008522e",
+    "src/saga2/object_simulation.cpp": "2e950797feab9dc4a3917c58aa4d849b7c28e7728f7caa1f6ec72c4e31be12a5",
+    "src/saga2/object_view.cpp": "678db5d0bc0024a80fa6eb12346ad83405814e4db25b2e565c71ef7d5ea8cdea",
+    "src/saga2/objects.cpp": "f840dda84f4e7da8678ad2dc57d724ec691c475193d45144044d15a1a7bc836a",
+    "src/saga2/objproto.cpp": "683caeb40c86166119531e360454889445417b4d66fd9f7754c5b36d8dfd153c",
+    "src/saga2/panel.cpp": "c3652efa8ce4d08ec4ce85290b0b66ed6008446d2edea5db50fb88ad6f0c1d76",
+    "src/saga2/panel.h": "250c1a1d2a96c562369cbf72bd5ff2f6bcb4674eeef7e46fe0062a4e2f19fc1e",
+    "src/saga2/panel_input.cpp": "9eac72ffb8a6581b9368ea70ea89ef94ea2488413fc45367ad23f1b22ba797cc",
+    "src/saga2/path.cpp": "7cd159846c28f9cc20d3e06089c3ca9c5936b04aa8c0b3cf61d6acf6a151fc34",
+    "src/saga2/path_check.cpp": "164e32e3f0c02f2574b060588bd503765bf829ac2cab6294ded6a80bbd9d0c7d",
+    "src/saga2/path_nearby.cpp": "65e6a8fa04abc6bf32f8ab0234cb536583578de36e01064282bbdf02aff36fa6",
+    "src/saga2/path_nearby_internal.h": "8e98652c5dd391ddb3d80c9ef62d2d35ff1a5c610a2d54ad192814c91be3393a",
+    "src/saga2/sagafunc.cpp": "e51a391b8f159a805685c7fdac2571b9479ee0e9cb6270172b53eb2c2999b537",
+    "src/saga2/script.h": "39f5f7451d740072250872d8502e0d5c4963b7a832f9b9812c8de94ce35133b9",
+    "src/saga2/script_actor.cpp": "240e0fd61e40c87a4e9716d4f7d2e9dfc7a72afc4e44c493a431aadc5a77c4b9",
+    "src/saga2/script_actor.h": "bf57773767c0110aad5543675c12d63b9e8467a95d6fb51662b491b57737f953",
+    "src/saga2/script_threads.cpp": "f07874ecc87ac68505a1c1b733c48e93450052bc53684ab5ed72988f1151005e",
+    "src/saga2/shorten.cpp": "c8bfe80cad8825bb440451b3e68898b0b6a02db44becd00a451bdf00b4f26b97",
+    "src/saga2/spelcast.cpp": "b4de05f7c5fa5b02a7ca006780fa2406de8f1793efefab3f6d98aad62ce4b01b",
+    "src/saga2/spell_collision.cpp": "c73f7d0b2723c9701e989aee429ee1e7cb2ea732807aaf0c675ed6284945a1c5",
+    "src/saga2/sprite.cpp": "9db8ea6d43f8fd23420d69fbc18cfd07767f4525b1feb16de1212d99ad2c69c2",
+    "src/saga2/terrain.cpp": "e0e4fe39febbf64aa6810ecf16e1af1d51bdde3cce78e05c5f83c2a0ec480544",
+    "src/saga2/terrain_trace.cpp": "9d32e0d80bff538e21ba3b572563574a7c16f17fc525fee3d49a0998c29656eb",
+    "src/saga2/tile_keys.cpp": "382adfe1c90541809ce879ed8d540d3f3640f4b831ebd0f14507afcca0af56fd",
+    "src/saga2/tile_pick.cpp": "82d3bded9052d7da504f7fdcfb1c962fa4906d23d08daaa7451c4e03c97a9cc7",
+    "src/saga2/tile_render.cpp": "220f80c9350ec9097813a6368f1d8d1222d529a1f767fc805d03df223b508e76",
+    "src/saga2/tile_surface.cpp": "92ccb8956c0b147accccf99991f00d7bde8f92329c9099013f3154ab8e7261c6",
+    "src/saga2/tilemode.cpp": "81aa92e37021b21155f70760149c43944ba4c36bfabe6b025d6e139c0199db84",
+    "src/saga2/uidialog.cpp": "cfd2d9c0674a8bc25012370b960fa52a52ba134ff520fbbc7412ac47b0f4337f",
+    "src/saga2/vwdraw.cpp": "86d1ef94f786bffd414286c5f32c957d0940591c4b4e1718638af2cfc776422a"
+  },
+  "changes": [
+    "Separate script scheduling/persistence and actor native bridges; preserve opcode dispatch, stack widths, thread suspension and RNG order.",
+    "Separate actor goals/inventory, object actions/simulation and inventory prototypes; preserve callback order and vitality references.",
+    "Separate panel/container/textbox input from drawing, interface effects, SDL event translation and localization/widescreen probe scenarios.",
+    "Separate glyph rendering and share line traversal while retaining clipping, integer wrapping, kerning and matte/complement behavior.",
+    "Separate motion restoration, terrain support and walking decisions; preserve animation selection and death/defense lifecycle.",
+    "Separate point-to-point path checks, terrain traces, surface picking, map keys, display objects and spell collision.",
+    "Share obstacle-volume cell registration and replace the terminal C++23 label with structured loop exit valid in C++20.",
+    "Separate MIDI seek traversal, Miles instrument banks and Nuked envelope generation; preserve sample timing and imported license notices.",
+    "Remove disabled DOS bank switching and abandoned diagnostics with no active conditional alternatives; record provenance."
+  ],
+  "public_checks": {
+    "linux_release": {
+      "build": "passed",
+      "ctest": {
+        "passed": 12,
+        "total": 12
+      },
+      "logs": [
+        ".cache/health6/build-cleanup.log",
+        ".cache/health6/ctest-cleanup.log"
+      ]
+    },
+    "linux_asan_lsan": {
+      "build": "passed",
+      "ctest": {
+        "passed": 12,
+        "total": 12
+      },
+      "options": "detect_leaks=1:halt_on_error=1",
+      "logs": [
+        ".cache/health6/asan-build-cleanup.log",
+        ".cache/health6/asan-ctest-cleanup.log"
+      ]
+    },
+    "windows": {
+      "build": "passed, Zig 0.16.0 cross compilation",
+      "execution": "Native Windows C++ processes; Linux Python orchestration",
+      "ctest": {
+        "passed": 12,
+        "total": 12
+      },
+      "logs": [
+        ".cache/health6/windows-build-cleanup.log",
+        ".cache/health6/windows-ctest-cleanup.log"
+      ]
+    },
+    "workflow_lint": "passed for build.yml, desktop.yml and release.yml",
+    "disabled_nuked_configuration": "New envelope translation unit passes C++20 syntax check with DISABLE_NUKED_OPL."
+  },
+  "integration": {
+    "release": "Classic, widescreen and English/Czech localization with verified optional voices; two processes per suite; passed.",
+    "baseline": "Fresh executions of the preserved pre-change Release binary for the same three suites; passed.",
+    "asan_lsan": "Same three suites and six processes, with leak detection enabled; passed.",
+    "baseline_comparison": [
+      {
+        "baseline": "health6/baseline-classic",
+        "candidate": "health6/classic",
+        "identical_images": 664,
+        "identical_metadata_files": 44,
+        "identical_saves": 34,
+        "identical_chunks": 1052
+      },
+      {
+        "baseline": "health6/baseline-wide",
+        "candidate": "health6/wide",
+        "identical_images": 834,
+        "identical_metadata_files": 46,
+        "identical_saves": 44,
+        "identical_chunks": 1362
+      },
+      {
+        "baseline": "health6/baseline-localization-final",
+        "candidate": "health6/localization-final",
+        "identical_images": 1462,
+        "identical_metadata_files": 4,
+        "identical_saves": 12,
+        "identical_chunks": 380
+      }
+    ],
+    "sanitizer_comparison": [
+      {
+        "baseline": "health6/classic",
+        "candidate": "health6/asan-classic-final",
+        "identical_images": 664,
+        "identical_metadata_files": 44,
+        "identical_saves": 34,
+        "identical_chunks": 1052
+      },
+      {
+        "baseline": "health6/wide",
+        "candidate": "health6/asan-wide",
+        "identical_images": 834,
+        "identical_metadata_files": 46,
+        "identical_saves": 44,
+        "identical_chunks": 1362
+      },
+      {
+        "baseline": "health6/localization-final",
+        "candidate": "health6/asan-localization",
+        "identical_images": 1462,
+        "identical_metadata_files": 4,
+        "identical_saves": 12,
+        "identical_chunks": 380
+      }
+    ],
+    "comparison_note": "Exact image/raw bytes, JSON/JSONL metadata and every save chunk including native RNG/localization metadata.",
+    "reference": {
+      "reference-parity": {
+        "screenshots": {
+          "initial.ppm": "821968ab5384f1f1189f2c083419242392f923f3315a4becbe1b774e943725bd",
+          "controlled.ppm": "49d7cdc419622a7ba43478ce89da3d881d8ff56ee30b5271e49f17a1420c4970"
+        },
+        "simulation": {
+          "initial": {
+            "frame": 1,
+            "actor": 32768,
+            "u": 13258,
+            "v": 12521,
+            "z": 8,
+            "rng": 888809617
+          },
+          "moved": {
+            "frame": 180,
+            "actor": 32768,
+            "u": 13258,
+            "v": 12513,
+            "z": 8,
+            "rng": 1260233905
+          },
+          "switched": {
+            "frame": 190,
+            "actor": 32769,
+            "u": 13249,
+            "v": 12497,
+            "z": 8,
+            "rng": 3004664737
+          },
+          "saved": {
+            "frame": 220,
+            "actor": 32769,
+            "u": 13249,
+            "v": 12497,
+            "z": 8,
+            "rng": 81644917
+          }
+        },
+        "save_chunks": {
+          "fta2.999": 30,
+          "fta2.001": 30
+        },
+        "intentional_about_icon_pixels": {
+          "initial.ppm": 113,
+          "controlled.ppm": 113
+        }
+      },
+      "reference-parity-restart": {
+        "screenshots": {
+          "initial.ppm": "821968ab5384f1f1189f2c083419242392f923f3315a4becbe1b774e943725bd",
+          "controlled.ppm": "49d7cdc419622a7ba43478ce89da3d881d8ff56ee30b5271e49f17a1420c4970"
+        },
+        "simulation": {
+          "initial": {
+            "frame": 1,
+            "actor": 32768,
+            "u": 13258,
+            "v": 12521,
+            "z": 8,
+            "rng": 888809617
+          },
+          "moved": {
+            "frame": 180,
+            "actor": 32768,
+            "u": 13258,
+            "v": 12513,
+            "z": 8,
+            "rng": 1260233905
+          },
+          "switched": {
+            "frame": 190,
+            "actor": 32769,
+            "u": 13249,
+            "v": 12497,
+            "z": 8,
+            "rng": 3004664737
+          },
+          "saved": {
+            "frame": 220,
+            "actor": 32769,
+            "u": 13249,
+            "v": 12497,
+            "z": 8,
+            "rng": 81644917
+          }
+        },
+        "save_chunks": {
+          "fta2.999": 30,
+          "fta2.001": 30
+        },
+        "intentional_about_icon_pixels": {
+          "initial.ppm": 113,
+          "controlled.ppm": 113
+        }
+      },
+      "asan-reference-parity": {
+        "screenshots": {
+          "initial.ppm": "821968ab5384f1f1189f2c083419242392f923f3315a4becbe1b774e943725bd",
+          "controlled.ppm": "49d7cdc419622a7ba43478ce89da3d881d8ff56ee30b5271e49f17a1420c4970"
+        },
+        "simulation": {
+          "initial": {
+            "frame": 1,
+            "actor": 32768,
+            "u": 13258,
+            "v": 12521,
+            "z": 8,
+            "rng": 888809617
+          },
+          "moved": {
+            "frame": 180,
+            "actor": 32768,
+            "u": 13258,
+            "v": 12513,
+            "z": 8,
+            "rng": 1260233905
+          },
+          "switched": {
+            "frame": 190,
+            "actor": 32769,
+            "u": 13249,
+            "v": 12497,
+            "z": 8,
+            "rng": 3004664737
+          },
+          "saved": {
+            "frame": 220,
+            "actor": 32769,
+            "u": 13249,
+            "v": 12497,
+            "z": 8,
+            "rng": 81644917
+          }
+        },
+        "save_chunks": {
+          "fta2.999": 30,
+          "fta2.001": 30
+        },
+        "intentional_about_icon_pixels": {
+          "initial.ppm": 113,
+          "controlled.ppm": 113
+        }
+      },
+      "asan-reference-parity-restart": {
+        "screenshots": {
+          "initial.ppm": "821968ab5384f1f1189f2c083419242392f923f3315a4becbe1b774e943725bd",
+          "controlled.ppm": "49d7cdc419622a7ba43478ce89da3d881d8ff56ee30b5271e49f17a1420c4970"
+        },
+        "simulation": {
+          "initial": {
+            "frame": 1,
+            "actor": 32768,
+            "u": 13258,
+            "v": 12521,
+            "z": 8,
+            "rng": 888809617
+          },
+          "moved": {
+            "frame": 180,
+            "actor": 32768,
+            "u": 13258,
+            "v": 12513,
+            "z": 8,
+            "rng": 1260233905
+          },
+          "switched": {
+            "frame": 190,
+            "actor": 32769,
+            "u": 13249,
+            "v": 12497,
+            "z": 8,
+            "rng": 3004664737
+          },
+          "saved": {
+            "frame": 220,
+            "actor": 32769,
+            "u": 13249,
+            "v": 12497,
+            "z": 8,
+            "rng": 81644917
+          }
+        },
+        "save_chunks": {
+          "fta2.999": 30,
+          "fta2.001": 30
+        },
+        "intentional_about_icon_pixels": {
+          "initial.ppm": 113,
+          "controlled.ppm": 113
+        }
+      }
+    },
+    "reference_note": "Pinned ScummVM reference rebuilt and rerun. Two images, four simulation checkpoints and 30 original chunks per save; only existing 113-pixel About icon difference allowed.",
+    "villager_death": {
+      "status": "passed",
+      "runs": [
+        {
+          "actor": 32788,
+          "widescreen": false,
+          "alternate_sidebar": false,
+          "status": "passed",
+          "original_death_animation": true,
+          "repeated_retirement_rng_unchanged": true
+        },
+        {
+          "actor": 32788,
+          "widescreen": false,
+          "alternate_sidebar": true,
+          "status": "passed",
+          "original_death_animation": true,
+          "repeated_retirement_rng_unchanged": true
+        },
+        {
+          "actor": 32788,
+          "widescreen": true,
+          "alternate_sidebar": false,
+          "status": "passed",
+          "original_death_animation": true,
+          "repeated_retirement_rng_unchanged": true
+        },
+        {
+          "actor": 32788,
+          "widescreen": true,
+          "alternate_sidebar": true,
+          "status": "passed",
+          "original_death_animation": true,
+          "repeated_retirement_rng_unchanged": true
+        },
+        {
+          "actor": 32797,
+          "widescreen": false,
+          "alternate_sidebar": false,
+          "status": "passed",
+          "original_death_animation": true,
+          "repeated_retirement_rng_unchanged": true
+        },
+        {
+          "actor": 32797,
+          "widescreen": false,
+          "alternate_sidebar": true,
+          "status": "passed",
+          "original_death_animation": true,
+          "repeated_retirement_rng_unchanged": true
+        },
+        {
+          "actor": 32797,
+          "widescreen": true,
+          "alternate_sidebar": false,
+          "status": "passed",
+          "original_death_animation": true,
+          "repeated_retirement_rng_unchanged": true
+        },
+        {
+          "actor": 32797,
+          "widescreen": true,
+          "alternate_sidebar": true,
+          "status": "passed",
+          "original_death_animation": true,
+          "repeated_retirement_rng_unchanged": true
+        }
+      ]
+    }
+  },
+  "differential": {
+    "nuked_four_channel_frames": {
+      "0": {
+        "identical_four_channel_frames": 600000,
+        "sha256": "aaca8c5ea7129e2d115117358df609f7ca9018d03f0060a3e9ad13b684dff70d"
+      },
+      "1": {
+        "identical_four_channel_frames": 600000,
+        "sha256": "9e3652f1ca0a183ade17a4235584487396bf5776bf8af4884080406f5e13e583"
+      }
+    },
+    "midi_seek": {
+      "status": "passed",
+      "comparison": "scenarios=12 timer_steps=6000 emissions=7158 digest=2e7fba1a990150a2"
+    },
+    "miles_stereo_frames": {
+      "status": "passed",
+      "identical_stereo_frames": 204800,
+      "sha256": "34ceb946298f67c9c087385afaed2f1d870fd9604b530e42a1e49b64e203095c",
+      "checks": [
+        "polyphony",
+        "note-on/off",
+        "modulation",
+        "volume/expression",
+        "panning",
+        "pitch bend",
+        "source volume",
+        "user volume/scaling"
+      ]
+    },
+    "line_rendering": {
+      "status": "passed",
+      "lines": 24000,
+      "digest": "8d2ac912052a7288",
+      "checks": [
+        "all octants",
+        "vertical/horizontal/point lines",
+        "clipped and rejected lines",
+        "translated origins",
+        "inverted rows",
+        "replace/matte/complement modes"
+      ]
+    }
+  },
+  "original_data": {
+    "verified_files": 54
+  },
+  "ci_fix": "research/ci-pathfinding-label-validation.json",
+  "execution_note": "Interrupted local attempts are excluded; only fresh completed integration runs are reported. Empty generated objects left by interruption were regenerated before the final Release build. After gameplay integrations, one unused local declaration was removed; all three builds/public suites and the affected Code Health score were rechecked. This declaration-only cleanup does not generate executable code.",
+  "limitations": [
+    "Hosted GNU 11/MSVC jobs and native macOS builds were not rerun.",
+    "Windows validation uses Zig, not native MSVC.",
+    "Integration uses injected input and SDL dummy backends; manual hardware input and a full playthrough remain unverified.",
+    "Distribution packaging was not rerun; earlier Windows ZIPs are unchanged.",
+    "Development-alpha status is retained."
+  ]
+}

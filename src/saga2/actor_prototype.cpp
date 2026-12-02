@@ -225,87 +225,7 @@ bool ActorProto::damageAction(ObjectID dObj, ObjectID enactor, ObjectID target) 
 }
 
 //-----------------------------------------------------------------------
-namespace {
-// Do not let a failed trial insertion escape to the container's parent or the ground.
-static bool dropIntoCarriedContainer(GameObject *container, GameObject *item, ObjectID enactor,
-									 int16 count, bool &attempted) {
-	TilePoint slot;
-	GameObject *merge = nullptr;
-	if (!container->canContain(item->thisID()) ||
-		!container->getAvailableSlot(item, &slot, true, &merge))
-		return false;
-	// Original merging truncates overflowing piles; automatic storage must not lose items.
-	if (merge && item->isMergeable() && int(merge->getExtra()) + count > 0x7fff) {
-		merge = nullptr;
-		slot = container->getFirstEmptySlot(item);
-	}
-	if (slot == Nowhere)
-		return false;
-	attempted = true;
-	return merge ? item->dropOn(enactor, merge->thisID(), count)
-				 : item->drop(enactor, Location(slot, container->thisID()), count);
-}
-
-bool storeInCarriedContainer(Actor *actor, ObjectID enactor, GameObject *item, int16 count) {
-	const auto original = item->_data;
-	const auto prototype = item->proto();
-	const bool moving = item->isMoving();
-	auto unchanged = [&] {
-		auto current = item->_data;
-		// Failed native insertion can relink a child without changing its inventory state.
-		current.siblingID = original.siblingID;
-		return item->proto() == prototype && item->isMoving() == moving &&
-		       std::memcmp(&current, &original, sizeof(original)) == 0;
-	};
-	auto accessible = [&](GameObject *container) {
-		for (int depth = 0; container && depth <= objectCount; ++depth) {
-			if (container == actor)
-				return true;
-			if (container == item || !isObject(container) || container->isLocked() ||
-			    !dynamic_cast<PhysicalContainerProto *>(container->proto()))
-				return false;
-			container = container->parent();
-		}
-		return false;
-	};
-	std::vector<ObjectID> candidates;
-	std::vector<bool> visited(objectCount, false);
-	auto appendChildren = [&](GameObject *parent) {
-		std::vector<GameObject *> children;
-		ContainerIterator iter(parent);
-		GameObject *child;
-		while (iter.next(&child) != Nothing)
-			if (isObject(child) && !visited[child->thisID()] && accessible(child)) {
-				visited[child->thisID()] = true;
-				children.push_back(child);
-			}
-		std::sort(children.begin(), children.end(), [](GameObject *a, GameObject *b) {
-			const auto x = a->getLocation(), y = b->getLocation();
-			if (x.u != y.u)
-				return x.u < y.u;
-			if (x.v != y.v)
-				return x.v < y.v;
-			return a->thisID() < b->thisID();
-		});
-		for (auto child : children)
-			candidates.push_back(child->thisID());
-	};
-	appendChildren(actor);
-	for (size_t index = 0; index < candidates.size(); ++index) {
-		auto container = GameObject::objectAddress(candidates[index]);
-		if (!accessible(container))
-			continue;
-		bool attempted = false;
-		const bool accepted = dropIntoCarriedContainer(container, item, enactor, count, attempted);
-		if (attempted && (accepted || !unchanged()))
-			return true;
-		// Breadth-first traversal: all directly carried containers precede nested ones.
-		if (accessible(container))
-			appendChildren(container);
-	}
-	return false;
-}
-} // namespace
+bool storeInCarriedContainer(Actor *actor, ObjectID enactor, GameObject *item, int16 count);
 
 //-----------------------------------------------------------------------
 //	Routine that is called when an object is dragged & dropped
@@ -478,6 +398,32 @@ static int16 rollActorDamage(Actor *a, int8 absDamage, effectDamageTypes dType, 
 	return damageScore;
 }
 
+static void applyActorDamageReaction(Actor *a, Actor *enactorPtr, int16 damageScore) {
+	int16 &vitality = a->_effectiveStats.vitality;
+	if (enactorPtr != nullptr) {
+		enactorPtr->handleSuccessfulStrike(a, damageScore < vitality ? damageScore : vitality);
+	}
+
+	//  If we've just lost all vitality, we're dead, else make a
+	//  morale check
+	if (damageScore >= vitality) {
+		MotionTask::die(*a);
+		AddFactionTally(a->_faction, kFactionNumKills, 1);
+		if (enactorPtr != nullptr)
+			enactorPtr->handleSuccessfulKill(a);
+	} else
+		a->handleDamageTaken(damageScore);
+}
+
+void ActorProto::playActorDamageGrunt(Actor *a, int16 damageScore) {
+	const int16 vitality = a->_effectiveStats.vitality;
+	const Location al(a->getLocation(), a->IDParent());
+	if (gruntStyle > 0 &&
+		((flags & ResourceObjectPrototype::kObjPropNoSurface) ||
+		 (damageScore > 2 && (int16)g_vm->_rnd->getRandomNumber(vitality - 1) < (damageScore * 2))))
+		makeGruntSound(gruntStyle, al);
+}
+
 bool ActorProto::acceptDamageAction(ObjectID dObj, ObjectID enactor, int8 absDamage,
 									effectDamageTypes dType, int8 dice, uint8 sides, int8) {
 	assert(isActor(dObj));
@@ -510,24 +456,9 @@ bool ActorProto::acceptDamageAction(ObjectID dObj, ObjectID enactor, int8 absDam
 	if (vitality <= 0)
 		return true;
 	Location al = Location(a->getLocation(), a->IDParent());
-	if (gruntStyle > 0 &&
-		((flags & ResourceObjectPrototype::kObjPropNoSurface) ||
-		 (damageScore > 2 && (int16)g_vm->_rnd->getRandomNumber(vitality - 1) < (damageScore * 2))))
-		makeGruntSound(gruntStyle, al);
+	playActorDamageGrunt(a, damageScore);
 
-	if (enactorPtr != nullptr) {
-		enactorPtr->handleSuccessfulStrike(a, damageScore < vitality ? damageScore : vitality);
-	}
-
-	//  If we've just lost all vitality, we're dead, else make a
-	//  morale check
-	if (damageScore >= vitality) {
-		MotionTask::die(*a);
-		AddFactionTally(a->_faction, kFactionNumKills, 1);
-		if (enactorPtr != nullptr)
-			enactorPtr->handleSuccessfulKill(a);
-	} else
-		a->handleDamageTaken(damageScore);
+	applyActorDamageReaction(a, enactorPtr, damageScore);
 
 	vitality -= damageScore;
 

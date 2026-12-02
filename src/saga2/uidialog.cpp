@@ -1620,6 +1620,29 @@ static void centerPlacardLines(Point16 *positions, char **strings, int16 &count,
 	}
 }
 
+struct PlacardLines {
+	char **strings;
+	int16 count;
+	int maxLines;
+};
+static void checkPlacardLines(const char *windowText, PlacardLines lines, gFont *font,
+							  const Rect16 &textArea) {
+	const auto [strings, count, maxLines] = lines;
+	const int16 fontHeight = font->height;
+	if (Native::language() != Native::Language::English) {
+		int lines = 1;
+		for (const char *p = windowText; *p; ++p)
+			if (*p == '\n')
+				++lines;
+		if (lines > maxLines || lines * fontHeight + 2 > textArea.height - 12)
+			Native::reportTextOverflow("placard block", textArea.width, lines * fontHeight + 2,
+									   textArea.width, textArea.height - 12);
+		for (int i = 0; i < count; ++i)
+			Native::checkTextFit(strings[i], font, textArea.width - 12, fontHeight + 2,
+								 kTextStyleOutline, "placard line");
+	}
+}
+
 void CPlacardWindow::positionText(
     char *windowText,
     const Rect16 &textArea) {
@@ -1639,18 +1662,7 @@ void CPlacardWindow::positionText(
 
 	//  break up the title text string
 	_titleCount = SplitString(_titleBuf, _titleStrings, kMaxLines, '\n');
-	if (Native::language() != Native::Language::English) {
-		int lines = 1;
-		for (const char *p = windowText; *p; ++p)
-			if (*p == '\n')
-				++lines;
-		if (lines > kMaxLines || lines * fontHeight + 2 > textArea.height - 12)
-			Native::reportTextOverflow("placard block", textArea.width, lines * fontHeight + 2,
-									   textArea.width, textArea.height - 12);
-		for (i = 0; i < _titleCount; ++i)
-			Native::checkTextFit(_titleStrings[i], _textFont, textArea.width - 12, fontHeight + 2,
-								 kTextStyleOutline, "placard line");
-	}
+	checkPlacardLines(windowText, {_titleStrings, _titleCount, kMaxLines}, _textFont, textArea);
 
 	centerPlacardLines(_titlePos, _titleStrings, _titleCount, _textFont, textArea);
 }
@@ -1751,18 +1763,7 @@ void CPlacardPanel::positionText(const char *windowText, const Rect16 &textArea)
 
 	//  break up the title text string
 	_titleCount = SplitString(_titleBuf, _titleStrings, kMaxLines, '\n');
-	if (Native::language() != Native::Language::English) {
-		int lines = 1;
-		for (const char *p = windowText; *p; ++p)
-			if (*p == '\n')
-				++lines;
-		if (lines > kMaxLines || lines * fontHeight + 2 > textArea.height)
-			Native::reportTextOverflow("message block", textArea.width, lines * fontHeight + 2,
-									   textArea.width, textArea.height);
-		for (i = 0; i < _titleCount; ++i)
-			Native::checkTextFit(_titleStrings[i], _buttonFont, textArea.width, fontHeight + 2,
-								 kTextStyleOutline, "message line");
-	}
+	checkPlacardLines(windowText, {_titleStrings, _titleCount, kMaxLines}, _buttonFont, textArea);
 
 	centerPlacardLines(_titlePos, _titleStrings, _titleCount, _buttonFont, textArea);
 }

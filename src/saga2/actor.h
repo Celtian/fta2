@@ -282,8 +282,9 @@ struct ResourceActorPrototype {
  * ===================================================================== */
 
 class ActorProto : public ProtoObj, public ResourceActorProtoExtension {
+	void playActorDamageGrunt(Actor *actor, int16 damageScore);
 
-private:
+	private:
 	enum {
 		kViewableRows    = 3,
 		kViewableCols    = 3,
@@ -953,6 +954,7 @@ public:
 	//  Called every frame to update the state of this actor
 	bool shouldAttackProtagonist();
 	bool needsDeathAnimation();
+	void updateCurrentGoal();
 	bool performSpecialAttack();
 	void updateAssignmentGoal();
 	void updatePreservationGoal();

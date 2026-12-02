@@ -90,6 +90,29 @@ static MetaTilePtr rowMetaTile(WorldMapData *curMap, TilePoint &coords) {
 	return metaArray[mtile];
 }
 
+struct PlatformVisibility {
+	int16 y, bottom;
+	int highestPixel;
+};
+static void collectVisiblePlatforms(MetaTile *meta, Platform **list, uint16 roof,
+									PlatformVisibility visibility) {
+	Platform **put = list;
+	for (int i = 0; i < kMaxPlatforms; ++i) {
+		Platform *p = meta->fetchPlatform(g_vm->_currentMapNum, i);
+		if (!p)
+			continue;
+		if (p->roofRipID() == roof && roof > 0)
+			break;
+		if (!(p->flags & kPlVisible))
+			continue;
+		p->highestPixel = visibility.highestPixel;
+		if (visibility.y <= 0 || visibility.y - p->highestPixel >= visibility.bottom)
+			continue;
+		*put++ = p;
+	}
+	*put = nullptr;
+}
+
 inline void drawMetaRow(gPixelMap &drawMap, TilePoint coords, Point16 pos) {
 	WorldMapData *curMap = &mapList[g_vm->_currentMapNum];
 
@@ -115,32 +138,9 @@ inline void drawMetaRow(gPixelMap &drawMap, TilePoint coords, Point16 pos) {
 		//  REM: Reject whole metatiles based on coords, based on
 		//  max height
 
-		layerLimit = kMaxPlatforms;
-
-		for (int i = 0; i < layerLimit; i++) {
-			Platform *p;
-
-			p = metaPtr->fetchPlatform(g_vm->_currentMapNum, i);
-
-			if (!p)
-				continue;
-
-			if (p->roofRipID() == rippedRoofID && rippedRoofID > 0)
-				break;
-
-			if (p->flags & kPlVisible) {
-				//  REM: precompute this later, by scanning the platform
-				//  for individual altitudes
-
-				p->highestPixel = kTileHeight * (kPlatformWidth - 1) + kMaxTileHeight * 2 + 64;
-
-				if (pos.y <= 0 || pos.y - p->highestPixel >= drawMap._size.y)
-					continue;
-
-				*put++ = p;
-			}
-		}
-		*put++ = nullptr;
+		collectVisiblePlatforms(
+			metaPtr, drawList, rippedRoofID,
+			{pos.y, drawMap._size.y, kTileHeight * (kPlatformWidth - 1) + kMaxTileHeight * 2 + 64});
 
 		if (drawList[0] != nullptr) {
 			drawPlatform(drawMap, drawList, pos, uOrg, vOrg);
@@ -631,30 +631,9 @@ void maskMetaRow(gPixelMap &sMap, TilePoint coords, TilePoint relLoc, Point16 po
 		//  REM: Reject whole metatiles based on coords, based on
 		//  max height
 
-		layerLimit = kMaxPlatforms;
-
-		for (int i = 0; i < layerLimit; i++) {
-			Platform *p;
-
-			if ((p = metaPtr->fetchPlatform(g_vm->_currentMapNum, i)) == nullptr)
-				continue;
-
-			if (p->roofRipID() == roofID && roofID > 0)
-				break;
-
-			if (p->flags & kPlVisible) {
-				//  REM: precompute this later, by scanning the platform
-				//  for individual altitudes
-
-				p->highestPixel = kTileHeight * (kPlatformWidth - 1) + kMaxTileHeight + 192;
-
-				if (pos.y <= 0 || pos.y - p->highestPixel >= sMap._size.y)
-					continue;
-
-				*put++ = p;
-			}
-		}
-		*put++ = nullptr;
+		collectVisiblePlatforms(
+			metaPtr, drawList, roofID,
+			{pos.y, sMap._size.y, kTileHeight * (kPlatformWidth - 1) + kMaxTileHeight + 192});
 
 		if (drawList[0] != nullptr) {
 			maskPlatform(sMap, drawList, pos, relLoc, uOrg, vOrg);

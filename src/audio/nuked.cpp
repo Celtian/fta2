@@ -79,6 +79,7 @@
 #include "platform/runtime.h"
 #include "platform/runtime.h"
 #include "nuked.h"
+#include "nuked_envelope.h"
 
 #ifndef DISABLE_NUKED_OPL
 
@@ -105,13 +106,6 @@ enum {
     ch_4op = 1,
     ch_4op2 = 2,
     ch_drum = 3
-};
-
-/* Envelope key types */
-
-enum {
-    egk_norm = 0x01,
-    egk_drum = 0x02
 };
 
 /*
@@ -164,29 +158,6 @@ static const uint8_t mt[16] = {
 };
 
 /*
-    ksl table
-*/
-
-static const uint8_t kslrom[16] = {
-    0, 32, 40, 45, 48, 51, 53, 55, 56, 58, 59, 60, 61, 62, 63, 64
-};
-
-static const uint8_t kslshift[4] = {
-    8, 1, 2, 0
-};
-
-/*
-    envelope generator constants
-*/
-
-static const uint8_t eg_incstep[4][4] = {
-    { 0, 0, 0, 0 },
-    { 1, 0, 0, 0 },
-    { 1, 0, 1, 0 },
-    { 1, 1, 1, 0 }
-};
-
-/*
     address decoding
 */
 
@@ -211,193 +182,6 @@ static uint8_t panpot_lut_build = 0;
 /*
     Envelope generator
 */
-
-enum envelope_gen_num
-{
-    envelope_gen_num_attack = 0,
-    envelope_gen_num_decay = 1,
-    envelope_gen_num_sustain = 2,
-    envelope_gen_num_release = 3
-};
-
-static void OPL3_EnvelopeUpdateKSL(opl3_slot *slot)
-{
-    int16_t ksl = (kslrom[slot->channel->f_num >> 6u] << 2)
-               - ((0x08 - slot->channel->block) << 5);
-    if (ksl < 0)
-    {
-        ksl = 0;
-    }
-    slot->eg_ksl = (uint8_t)ksl;
-    /* Refresh the cached (reg_tl << 2) + (eg_ksl >> kslshift[reg_ksl])
-     * sum used by OPL3_EnvelopeCalc. Both reg_tl/reg_ksl-driven changes
-     * (via SlotWrite40, which calls this function) and eg_ksl-driven
-     * changes (f_num/block updates via Channel{A0,B0}) flow through
-     * here, so this covers all dirty cases. */
-    slot->eg_tl_ksl = (uint16_t)((slot->reg_tl << 2)
-                              + (slot->eg_ksl >> kslshift[slot->reg_ksl]));
-}
-
-static void OPL3_EnvelopeUpdateRate(opl3_slot *slot)
-{
-    uint8_t ii;
-
-    slot->eg_ks = slot->channel->ksv >> ((slot->reg_ksr ^ 1) << 1);
-    for (ii = 0; ii < 4; ii++)
-    {
-        uint8_t rate = slot->eg_ks + (slot->eg_rates[ii] << 2);
-        uint8_t rate_hi = rate >> 2;
-        if (rate_hi & 0x10)
-        {
-            rate_hi = 0x0f;
-        }
-        slot->eg_rate_hi[ii] = rate_hi;
-        slot->eg_rate_lo[ii] = rate & 0x03;
-    }
-}
-
-static uint8_t OPL3_EnvelopeShift(opl3_slot *slot, uint8_t rate_hi, uint8_t rate_lo,
-                                  uint8_t nonzero)
-{
-    const uint8_t eg_shift = rate_hi + slot->chip->eg_add;
-    if (!nonzero)
-        return 0;
-    if (rate_hi < 12)
-    {
-        if (!slot->chip->eg_state)
-            return 0;
-        switch (eg_shift)
-        {
-        case 12:
-            return 1;
-        case 13:
-            return (rate_lo >> 1) & 0x01;
-        case 14:
-            return rate_lo & 0x01;
-        default:
-            return 0;
-        }
-    }
-    uint8_t shift = (rate_hi & 0x03) + eg_incstep[rate_lo][slot->chip->eg_timer_lo];
-    if (shift & 0x04)
-        shift = 0x03;
-    if (!shift)
-        shift = slot->chip->eg_state;
-    return shift;
-}
-
-static int16_t OPL3_EnvelopeIncrement(opl3_slot *slot, uint8_t shift, uint8_t rate_hi,
-                                      uint8_t reset)
-{
-    int16_t eg_inc = 0;
-    uint8_t eg_off = ((slot->eg_rout & 0x1f8) == 0x1f8);
-    switch (slot->eg_gen)
-    {
-    case envelope_gen_num_attack:
-        if (!slot->eg_rout)
-        {
-            slot->eg_gen = envelope_gen_num_decay;
-        }
-        else if (slot->key && shift > 0 && rate_hi != 0x0f)
-        {
-            eg_inc = ~slot->eg_rout >> (4 - shift);
-        }
-        break;
-    case envelope_gen_num_decay:
-        if ((slot->eg_rout >> 4) == slot->reg_sl)
-        {
-            slot->eg_gen = envelope_gen_num_sustain;
-        }
-        else if (!eg_off && !reset && shift > 0)
-        {
-            eg_inc = 1 << (shift - 1);
-        }
-        break;
-    case envelope_gen_num_sustain:
-    case envelope_gen_num_release:
-        if (!eg_off && !reset && shift > 0)
-        {
-            eg_inc = 1 << (shift - 1);
-        }
-        break;
-    }
-    return eg_inc;
-}
-
-static void OPL3_EnvelopeCalc(opl3_slot *slot)
-{
-    uint8_t nonzero;
-    uint8_t rate_hi;
-    uint8_t rate_lo;
-    uint8_t reg_rate = 0;
-    uint8_t shift;
-    uint16_t eg_rout;
-    int16_t eg_inc;
-    uint8_t eg_off;
-    uint8_t reset = 0;
-
-    slot->eg_out = slot->eg_rout + slot->eg_tl_ksl + *slot->trem;
-    if (slot->key && slot->eg_gen == envelope_gen_num_release)
-    {
-        reset = 1;
-        reg_rate = slot->eg_rates[0];
-    }
-    else
-    {
-        reg_rate = slot->eg_rates[slot->eg_gen];
-    }
-    slot->pg_reset = reset;
-    nonzero = (reg_rate != 0);
-    if (reset)
-    {
-        rate_hi = slot->eg_rate_hi[0];
-        rate_lo = slot->eg_rate_lo[0];
-    }
-    else
-    {
-        rate_hi = slot->eg_rate_hi[slot->eg_gen];
-        rate_lo = slot->eg_rate_lo[slot->eg_gen];
-    }
-    shift = OPL3_EnvelopeShift(slot, rate_hi, rate_lo, nonzero);
-    eg_rout = slot->eg_rout;
-    eg_inc = 0;
-    eg_off = 0;
-    /* Instant attack */
-    if (reset && rate_hi == 0x0f)
-    {
-        eg_rout = 0x00;
-    }
-    /* Envelope off */
-    if ((slot->eg_rout & 0x1f8) == 0x1f8)
-    {
-        eg_off = 1;
-    }
-    if (slot->eg_gen != envelope_gen_num_attack && !reset && eg_off)
-    {
-        eg_rout = 0x1ff;
-    }
-    eg_inc = OPL3_EnvelopeIncrement(slot, shift, rate_hi, reset);
-    slot->eg_rout = (eg_rout + eg_inc) & 0x1ff;
-    /* Key off */
-    if (reset)
-    {
-        slot->eg_gen = envelope_gen_num_attack;
-    }
-    if (!slot->key)
-    {
-        slot->eg_gen = envelope_gen_num_release;
-    }
-}
-
-static void OPL3_EnvelopeKeyOn(opl3_slot *slot, uint8_t type)
-{
-    slot->key |= type;
-}
-
-static void OPL3_EnvelopeKeyOff(opl3_slot *slot, uint8_t type)
-{
-    slot->key &= ~type;
-}
 
 /*
     Phase Generator
@@ -1033,13 +817,8 @@ static inline bool OPL3_HasZeroOutput(const opl3_slot *slot, uint8_t fb)
     return fb == 0 && slot->pg_inc == 0 && slot->out == 0;
 }
 
-static void OPL3_ProcessSlot(opl3_slot *slot, uint8_t fb)
+static void OPL3_ProcessSilentSlot(opl3_slot *slot, uint8_t fb)
 {
-    /* Fast path for fully-attenuated key-off non-rhythm slots. The envelope
-     * rate machine cannot change eg_rout here, but the full path still updates
-     * feedback history, eg_out/eg_gen/pg_reset, phase output, noise, and out. */
-    if (OPL3_IsSilentKeyOff(slot) && OPL3_IsNonRhythmSlot(slot))
-    {
         opl3_chip *chip = slot->chip;
         uint32_t phaseinc;
         uint16_t phase;
@@ -1077,6 +856,17 @@ static void OPL3_ProcessSlot(opl3_slot *slot, uint8_t fb)
         /* eg_out = eg_rout + eg_tl_ksl + *trem >= 0x1ff here, so the
          * silent-regime shortcut is always valid. */
         OPL3_SlotGenerateSilent(slot);
+        return;
+}
+
+static void OPL3_ProcessSlot(opl3_slot *slot, uint8_t fb)
+{
+    /* Fast path for fully-attenuated key-off non-rhythm slots. The envelope
+     * rate machine cannot change eg_rout here, but the full path still updates
+     * feedback history, eg_out/eg_gen/pg_reset, phase output, noise, and out. */
+    if (OPL3_IsSilentKeyOff(slot) && OPL3_IsNonRhythmSlot(slot))
+    {
+        OPL3_ProcessSilentSlot(slot, fb);
         return;
     }
     if (slot->eg_gen == envelope_gen_num_sustain && slot->key

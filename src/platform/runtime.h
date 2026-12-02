@@ -577,6 +577,8 @@ class Platform {
     void applyAutomaticWindowSize();
     void refreshMousePosition();
     void toggleFullscreen();
+    bool translateMouseEvent(const SDL_Event& ev, Event& out);
+    bool translateKeyboardEvent(const SDL_Event& ev, Event& out);
 
   public:
     bool quitting = false, deterministic = false;

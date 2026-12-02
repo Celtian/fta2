@@ -382,6 +382,58 @@ bool ActiveRegionObjectIterator::firstActiveRegion() {
 
 //------------------------------------------------------------------------
 
+struct ActiveRegionBounds {
+	ObjectID _worldID;
+	const TileRegion &_region;
+};
+struct ActiveSectorMask {
+	uint8 &bits;
+	int16 &remaining;
+};
+static void maskActiveRegionOverlap(const ActiveRegionBounds &currentRegion,
+									const ActiveRegionBounds &prevRegion,
+									const TilePoint &currentRegionSize, ActiveSectorMask mask) {
+	auto &_sectorBitMask = mask.bits;
+	auto &currentRegionSectors = mask.remaining;
+	//  Determine if the current region and the previous region
+	//  overlap.
+	if (currentRegion._worldID != prevRegion._worldID ||
+		prevRegion._region.min.u >= currentRegion._region.max.u ||
+		currentRegion._region.min.u >= prevRegion._region.max.u ||
+		prevRegion._region.min.v >= currentRegion._region.max.v ||
+		currentRegion._region.min.v >= prevRegion._region.max.v)
+		return;
+
+	TileRegion intersection;
+	int16 u, v;
+
+	intersection.min.u =
+		MAX(currentRegion._region.min.u, prevRegion._region.min.u) - currentRegion._region.min.u;
+	intersection.max.u =
+		MIN(currentRegion._region.max.u, prevRegion._region.max.u) - currentRegion._region.min.u;
+	intersection.min.v =
+		MAX(currentRegion._region.min.v, prevRegion._region.min.v) - currentRegion._region.min.v;
+	intersection.max.v =
+		MIN(currentRegion._region.max.v, prevRegion._region.max.v) - currentRegion._region.min.v;
+
+	for (u = intersection.min.u; u < intersection.max.u; u++) {
+		for (v = intersection.min.v; v < intersection.max.v; v++) {
+			uint8 sectorBit;
+
+			sectorBit = 1 << (u * currentRegionSize.v + v);
+
+			if (!(_sectorBitMask & sectorBit)) {
+				currentRegionSectors--;
+				assert(currentRegionSectors >= 0);
+
+				//  Set the bit in the bit mask indicating that this
+				//  sector overlaps with a previouse active region
+				_sectorBitMask |= sectorBit;
+			}
+		}
+	}
+}
+
 bool ActiveRegionObjectIterator::nextActiveRegion() {
 	int16 currentRegionSectors;
 	ActiveRegion *currentRegion;
@@ -405,43 +457,9 @@ bool ActiveRegionObjectIterator::nextActiveRegion() {
 
 			prevRegion = &g_vm->_activeRegionList[prevRegionIndex];
 
-			//  Determine if the current region and the previous region
-			//  overlap.
-			if (currentRegion->_worldID != prevRegion->_worldID ||
-			    prevRegion->_region.min.u >= currentRegion->_region.max.u ||
-			    currentRegion->_region.min.u >= prevRegion->_region.max.u ||
-			    prevRegion->_region.min.v >= currentRegion->_region.max.v ||
-			    currentRegion->_region.min.v >= prevRegion->_region.max.v)
-				continue;
-
-			TileRegion intersection;
-			int16 u, v;
-
-			intersection.min.u = MAX(currentRegion->_region.min.u, prevRegion->_region.min.u) -
-			                     currentRegion->_region.min.u;
-			intersection.max.u = MIN(currentRegion->_region.max.u, prevRegion->_region.max.u) -
-			                     currentRegion->_region.min.u;
-			intersection.min.v = MAX(currentRegion->_region.min.v, prevRegion->_region.min.v) -
-			                     currentRegion->_region.min.v;
-			intersection.max.v = MIN(currentRegion->_region.max.v, prevRegion->_region.max.v) -
-			                     currentRegion->_region.min.v;
-
-			for (u = intersection.min.u; u < intersection.max.u; u++) {
-				for (v = intersection.min.v; v < intersection.max.v; v++) {
-					uint8 sectorBit;
-
-					sectorBit = 1 << (u * currentRegionSize.v + v);
-
-					if (!(_sectorBitMask & sectorBit)) {
-						currentRegionSectors--;
-						assert(currentRegionSectors >= 0);
-
-						//  Set the bit in the bit mask indicating that this
-						//  sector overlaps with a previouse active region
-						_sectorBitMask |= sectorBit;
-					}
-				}
-			}
+			maskActiveRegionOverlap({currentRegion->_worldID, currentRegion->_region},
+									{prevRegion->_worldID, prevRegion->_region}, currentRegionSize,
+									{_sectorBitMask, currentRegionSectors});
 
 			//  If all of the current regions sectors are intersecting
 			//  with previous active regions there is no need to check

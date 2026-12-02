@@ -77,6 +77,71 @@ int32 checkedSample(int64 value) {
     return int32(value);
 }
 
+struct PredictorBlock {
+	unsigned command, version, maxLpc, wrap, blockSize;
+	int energy;
+	int64 center;
+};
+
+void decodePredictor(RiceReader &reader, std::vector<int32> &data, const PredictorBlock &block) {
+	const auto [command, version, maxLpc, wrap, blockSize, energy, center] = block;
+	unsigned order = command <= 3 ? command : 0;
+	std::array<int32, kMaxHistory> coefficients{};
+	if (command == 7) {
+		order = reader.rice(2);
+		if (order > maxLpc)
+			throw std::runtime_error("Shorten LPC order exceeds history");
+		for (unsigned i = 0; i < order; ++i) {
+			coefficients[i] = reader.signedRice(5);
+			if (coefficients[i] < -65535 || coefficients[i] > 65535)
+				throw std::runtime_error("Invalid Shorten LPC coefficient");
+		}
+		for (unsigned i = wrap - order; i < wrap; ++i)
+			data[i] = checkedSample(int64(data[i]) - center);
+	} else if (order) {
+		coefficients[0] = order;
+		if (order >= 2)
+			coefficients[1] = order == 2 ? -1 : -3;
+		if (order == 3)
+			coefficients[2] = 1;
+	}
+	for (unsigned i = 0; i < blockSize; ++i) {
+		int64 value = 0;
+		if (command != 8) {
+			int64 prediction = command == 7 ? (version >= 2 ? 32 : 0) : (order ? 0 : center);
+			for (unsigned j = 0; j < order; ++j)
+				prediction += int64(coefficients[j]) * data[wrap + i - j - 1];
+			if (command == 7)
+				prediction >>= 5;
+			value = int64(reader.signedRice(energy)) + prediction;
+		}
+		data[wrap + i] = checkedSample(value);
+	}
+	if (command == 7)
+		for (unsigned i = 0; i < blockSize; ++i)
+			data[wrap + i] = checkedSample(int64(data[wrap + i]) + center);
+}
+
+struct HistoryBlock {
+	unsigned meanCount, version, blockSize, wrap, shift;
+};
+void retainPredictorHistory(std::vector<int32> &data, std::vector<int32> &offset,
+							const HistoryBlock &block) {
+	const auto [meanCount, version, blockSize, wrap, shift] = block;
+	if (meanCount) {
+		int64 sum = version < 2 ? 0 : blockSize / 2;
+		for (unsigned i = 0; i < blockSize; ++i)
+			sum += data[wrap + i];
+		std::move(offset.begin() + 1, offset.end(), offset.begin());
+		offset.back() = checkedSample((sum / blockSize) * (version >= 2 ? int64(1) << shift : 1));
+	}
+	// Retain unshifted predictor history, including across short final blocks.
+	std::copy(data.begin() + blockSize, data.begin() + blockSize + wrap, data.begin());
+	for (unsigned i = 0; i < blockSize; ++i)
+		data[wrap + i] =
+			shift == 32 ? 0 : checkedSample(int64(data[wrap + i]) * (int64(1) << shift));
+}
+
 std::vector<byte> decode(Native::ReadStream& stream, byte& flags) {
     byte header[5];
     if (stream.read(header, sizeof(header)) != sizeof(header) || memcmp(header, "ajkg", 4) != 0 ||
@@ -171,55 +236,10 @@ std::vector<byte> decode(Native::ReadStream& stream, byte& flags) {
             if (version >= 2)
                 center >>= shift;
         }
-        unsigned order = command <= 3 ? command : 0;
-        std::array<int32, kMaxHistory> coefficients{};
-        if (command == 7) {
-            order = reader.rice(2);
-            if (order > maxLpc)
-                throw std::runtime_error("Shorten LPC order exceeds history");
-            for (unsigned i = 0; i < order; ++i) {
-                coefficients[i] = reader.signedRice(5);
-                if (coefficients[i] < -65535 || coefficients[i] > 65535)
-                    throw std::runtime_error("Invalid Shorten LPC coefficient");
-            }
-            for (unsigned i = wrap - order; i < wrap; ++i)
-                data[i] = checkedSample(int64(data[i]) - center);
-        } else if (order) {
-            coefficients[0] = order;
-            if (order >= 2)
-                coefficients[1] = order == 2 ? -1 : -3;
-            if (order == 3)
-                coefficients[2] = 1;
-        }
-        for (unsigned i = 0; i < blockSize; ++i) {
-            int64 value = 0;
-            if (command != 8) {
-                int64 prediction = command == 7 ? (version >= 2 ? 32 : 0) : (order ? 0 : center);
-                for (unsigned j = 0; j < order; ++j)
-                    prediction += int64(coefficients[j]) * data[wrap + i - j - 1];
-                if (command == 7)
-                    prediction >>= 5;
-                value = int64(reader.signedRice(energy)) + prediction;
-            }
-            data[wrap + i] = checkedSample(value);
-        }
-        if (command == 7)
-            for (unsigned i = 0; i < blockSize; ++i)
-                data[wrap + i] = checkedSample(int64(data[wrap + i]) + center);
-        if (meanCount) {
-            int64 sum = version < 2 ? 0 : blockSize / 2;
-            for (unsigned i = 0; i < blockSize; ++i)
-                sum += data[wrap + i];
-            std::move(offset.begin() + 1, offset.end(), offset.begin());
-            offset.back() =
-                checkedSample((sum / blockSize) * (version >= 2 ? int64(1) << shift : 1));
-        }
-        // Retain unshifted predictor history, including across short final blocks.
-        std::copy(data.begin() + blockSize, data.begin() + blockSize + wrap, data.begin());
-        for (unsigned i = 0; i < blockSize; ++i)
-            data[wrap + i] = shift == 32 ? 0 : checkedSample(int64(data[wrap + i]) * (int64(1) << shift));
-        if (++channel == channels) {
-            const int low = unsignedPcm ? 0 : (wide ? -32768 : -128);
+		decodePredictor(reader, data, {command, version, maxLpc, wrap, blockSize, energy, center});
+		retainPredictorHistory(data, offset, {meanCount, version, blockSize, wrap, shift});
+		if (++channel == channels) {
+			const int low = unsignedPcm ? 0 : (wide ? -32768 : -128);
             const int high = unsignedPcm ? (wide ? 65535 : 255) : (wide ? 32767 : 127);
             for (unsigned i = 0; i < blockSize; ++i) {
                 for (unsigned c = 0; c < channels; ++c) {
@@ -230,8 +250,8 @@ std::vector<byte> decode(Native::ReadStream& stream, byte& flags) {
                 }
             }
             channel = 0;
-        }
-    }
+		}
+	}
 }
 } // namespace
 

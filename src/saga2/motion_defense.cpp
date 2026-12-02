@@ -45,6 +45,19 @@ extern bool interruptableMotionsPaused;
 extern uint16 uMaxMasks[4], uMinMasks[4], vMaxMasks[4], vMinMasks[4];
 extern SpellStuff *spellBook;
 
+int16 MotionTask::startDefenseAnimation(int16 action, bool anyDirection, uint8 facing,
+										int16 fallback) {
+	Actor *a = (Actor *)_object;
+	if (!a->_appearance || !a->isActionAvailable(action, anyDirection)) {
+		_flags &= ~kMfNextAnim;
+		return fallback;
+	}
+	a->setAction(action, 0);
+	const int16 frames = a->animationFrames(action, facing);
+	_flags |= kMfNextAnim;
+	return frames;
+}
+
 void MotionTask::twoHandedParryAction() {
 	if (_flags & kMfReset) {
 		Actor *a = (Actor *)_object;
@@ -52,20 +65,7 @@ void MotionTask::twoHandedParryAction() {
 
 		_direction = (_d.attacker->getLocation() - a->getLocation()).quickDir();
 
-		if (a->_appearance != nullptr && a->isActionAvailable(kActionTwoHandParry)) {
-			a->setAction(kActionTwoHandParry, 0);
-			animationFrames = a->animationFrames(kActionTwoHandParry, _direction);
-
-			//  Set this flag to indicate that the animation is actually
-			//  being played
-			_flags |= kMfNextAnim;
-		} else {
-			animationFrames = 2;
-
-			//  Clear this flag to indicate that the animation is not
-			//  being played
-			_flags &= ~kMfNextAnim;
-		}
+		animationFrames = startDefenseAnimation(kActionTwoHandParry, false, _direction, 2);
 
 		a->setActionPoints(computeTurnFrames(a->_currentFacing, _direction) + animationFrames + 1);
 
@@ -85,20 +85,7 @@ void MotionTask::oneHandedParryAction() {
 		_direction = (_d.attacker->getLocation() - a->getLocation()).quickDir();
 
 		_combatMotionType = kOneHandedParryHigh;
-		if (a->_appearance != nullptr && a->isActionAvailable(kActionParryHigh)) {
-			a->setAction(kActionParryHigh, 0);
-			animationFrames = a->animationFrames(kActionParryHigh, _direction);
-
-			//  Set this flag to indicate that the animation is actually
-			//  being played
-			_flags |= kMfNextAnim;
-		} else {
-			animationFrames = 2;
-
-			//  Clear this flag to indicate that the animation is not
-			//  being played
-			_flags &= ~kMfNextAnim;
-		}
+		animationFrames = startDefenseAnimation(kActionParryHigh, false, _direction, 2);
 
 		a->setActionPoints(computeTurnFrames(a->_currentFacing, _direction) + animationFrames + 1);
 
@@ -117,20 +104,7 @@ void MotionTask::shieldParryAction() {
 
 		_direction = (_d.attacker->getLocation() - a->getLocation()).quickDir();
 
-		if (a->_appearance != nullptr && a->isActionAvailable(kActionShieldParry)) {
-			a->setAction(kActionShieldParry, 0);
-			animationFrames = a->animationFrames(kActionShieldParry, _direction);
-
-			//  Set this flag to indicate that the animation is actually
-			//  being played
-			_flags |= kMfNextAnim;
-		} else {
-			animationFrames = 1;
-
-			//  Clear this flag to indicate that the animation is not
-			//  being played
-			_flags &= ~kMfNextAnim;
-		}
+		animationFrames = startDefenseAnimation(kActionShieldParry, false, _direction, 1);
 
 		a->setActionPoints(computeTurnFrames(a->_currentFacing, _direction) + animationFrames + 1);
 
@@ -158,21 +132,8 @@ void MotionTask::dodgeAction() {
 		if (attackerMotion->framesUntilStrike() <= 2) {
 			int16 animationFrames;
 
-			if (a->_appearance != nullptr &&
-			    a->isActionAvailable(kActionJumpUp, a->_currentFacing)) {
-				a->setAction(kActionJumpUp, 0);
-				animationFrames = a->animationFrames(kActionJumpUp, a->_currentFacing);
-
-				//  Set this flag to indicate that the animation is actually
-				//  being played
-				_flags |= kMfNextAnim;
-			} else {
-				animationFrames = 3;
-
-				//  Clear this flag to indicate that the animation is not
-				//  being played
-				_flags &= ~kMfNextAnim;
-			}
+			animationFrames =
+				startDefenseAnimation(kActionJumpUp, bool(a->_currentFacing), a->_currentFacing, 3);
 
 			actionCounter = animationFrames - 1;
 			a->setActionPoints(animationFrames + 1);
@@ -214,20 +175,8 @@ void MotionTask::acceptHitAction() {
 
 		a->_currentFacing = (_d.attacker->getWorldLocation() - a->getLocation()).quickDir();
 
-		if (a->_appearance != nullptr && a->isActionAvailable(kActionHit, a->_currentFacing)) {
-			a->setAction(kActionHit, 0);
-			animationFrames = a->animationFrames(kActionHit, a->_currentFacing);
-
-			//  Set this flag to indicate that the animation is actually
-			//  being played
-			_flags |= kMfNextAnim;
-		} else {
-			animationFrames = 1;
-
-			//  Clear this flag to indicate that the animation is not
-			//  being played
-			_flags &= ~kMfNextAnim;
-		}
+		animationFrames =
+			startDefenseAnimation(kActionHit, bool(a->_currentFacing), a->_currentFacing, 1);
 
 		a->setActionPoints(animationFrames + 1);
 
@@ -271,21 +220,8 @@ void MotionTask::fallDownAction() {
 
 		a->_currentFacing = (_d.attacker->getWorldLocation() - a->getLocation()).quickDir();
 
-		if (a->_appearance != nullptr &&
-		    a->isActionAvailable(kActionKnockedDown, a->_currentFacing)) {
-			a->setAction(kActionKnockedDown, 0);
-			animationFrames = a->animationFrames(kActionKnockedDown, a->_currentFacing);
-
-			//  Set this flag to indicate that the animation is actually
-			//  being played
-			_flags |= kMfNextAnim;
-		} else {
-			animationFrames = 6;
-
-			//  Clear this flag to indicate that the animation is not
-			//  being played
-			_flags &= ~kMfNextAnim;
-		}
+		animationFrames = startDefenseAnimation(kActionKnockedDown, bool(a->_currentFacing),
+												a->_currentFacing, 6);
 
 		a->setActionPoints(animationFrames + 1);
 

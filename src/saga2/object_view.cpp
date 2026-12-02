@@ -73,109 +73,116 @@ extern int8 numReadyContRes;
 const uint32 imageGroupID = MKTAG('I', 'M', 'A', 'G');
 APPFUNC(cmdControl);
 
-void GameObject::objCursorText(char nameBuf[], const int8 size, int16 count) {
-	const int addTextSize = 10;
-	auto checkSize = [&](size_t length) {
-		if (Native::language() != Native::Language::English && length >= (size_t)size)
+namespace {
+struct CursorText {
+	char *buffer;
+	int8 size;
+	void checkSize(size_t length) const {
+		if (Native::language() != Native::Language::English && length >= size_t(size))
 			Native::reportTextOverflow("object tooltip buffer", length, 1, size - 1, 1);
-	};
-	auto copyName = [&](const char *text) { checkSize(Native::strlcpy(nameBuf, text, size)); };
-	auto formatName = [&](const char *format, auto... arguments) {
-		const int length = Native::sprintf_s(nameBuf, size, format, arguments...);
+	}
+	void copy(const char *text) const { checkSize(Native::strlcpy(buffer, text, size)); }
+	template <class... Args> void format(const char *pattern, Args... args) const {
+		const int length = Native::sprintf_s(buffer, size, pattern, args...);
 		if (length >= 0)
 			checkSize(length);
-	};
+	}
+};
+void tangibleCursorText(GameObject &object, int16 count, const CursorText &text) {
 
-	// put the object name into the buffer as a default value
-	copyName(objName());
+	// display charges if item is a chargeable item
+	if (object.proto()->chargeType != 0 && object.proto()->maxCharges != Permanent &&
+		object._data.bParam != Permanent) {
+		uint16 charges = object._data.bParam;
 
-	assert(strlen(objName()) < (uint)(size - addTextSize));
-
-	// check to see if this item is a physical object
-	// if so, then give the count of the item ( if stacked )
-	if (_prototype->containmentSet() & ProtoObj::kIsTangible) {
-		// display charges if item is a chargeable item
-		if (_prototype->chargeType != 0 && _prototype->maxCharges != Permanent &&
-		    _data.bParam != Permanent) {
-			uint16 charges = _data.bParam;
-
-			if (charges == 1 || (Native::language() == Native::Language::French && charges == 0)) {
-				formatName(SINGLE_CHARGE, objName(), charges);
-			} else {
-				formatName(Native::language() == Native::Language::Czech &&
-				                   Native::czechPlural(charges) == 1
-				               ? Native::ui("%s, %d charges")
-				               : MULTI_CHARGE,
-				           objName(), charges);
-			}
+		if (charges == 1 || (Native::language() == Native::Language::French && charges == 0)) {
+			text.format(SINGLE_CHARGE, object.objName(), charges);
+		} else {
+			text.format(Native::language() == Native::Language::Czech &&
+								Native::czechPlural(charges) == 1
+							? Native::ui("%s, %d charges")
+							: MULTI_CHARGE,
+						object.objName(), charges);
 		}
+	}
 
-		if (_prototype->flags & ResourceObjectPrototype::kObjPropMergeable) {
-			// make a buffer that contains the name of
-			// the object and it's count
-			// add only if a mergable item
-			if (_data.massCount != 1) {
-				if (count != -1) {
-					if (count != 1) {
-						const auto text =
-						    Native::countedName(objectNameIndex(), originalName(), count);
-						copyName(text.c_str());
-					}
-				} else {
-					const auto text =
-					    Native::countedName(objectNameIndex(), originalName(), _data.massCount);
-					copyName(text.c_str());
+	if (object.proto()->flags & ResourceObjectPrototype::kObjPropMergeable) {
+		// make a buffer that contains the name of
+		// the object and it's count
+		// add only if a mergable item
+		if (object._data.massCount != 1) {
+			if (count != -1) {
+				if (count != 1) {
+					const auto counted =
+						Native::countedName(object.objectNameIndex(), object.originalName(), count);
+					text.copy(counted.c_str());
 				}
-			}
-		}
-	} else {
-		int16 manaColor = -1;
-		int16 manaCost = 0;
-
-		// figure out if it's a skill or spell
-		if (_prototype->containmentSet() & (ProtoObj::kIsSkill | ProtoObj::kIsSpell)) {
-			// get skill proto for this spell or skill
-			SkillProto *sProto = skillProtoFromID(thisID());
-
-			// determine if this is a skill icon
-			manaColor = spellBook[sProto->getSpellID()].getManaType();
-			manaCost = spellBook[sProto->getSpellID()].getManaAmt();
-		}
-
-		if (manaColor == ksManaIDSkill) { //  It's a skill
-			// get the level of the skill for the brother in question
-			uint16 brotherID = getCenterActor()->thisID();
-			uint16 level;
-
-			// get skill prototype for this spell or skill
-			SkillProto *sProto = skillProtoFromID(thisID());
-
-			// check to make sure this is a brother
-			if (brotherID == ActorBaseID + FTA_JULIAN || brotherID == ActorBaseID + FTA_PHILIP ||
-			    brotherID == ActorBaseID + FTA_KEVIN) {
-				// get base 0 level
-				level = g_vm->_playerList[brotherID - ActorBaseID]->getSkillLevel(sProto);
-
-				// normalize and output
-				formatName("%s-%d", objName(), ++level);
-			}
-		} else if (manaColor >= ksManaIDRed && manaColor <= ksManaIDViolet //  A spell
-		           && manaCost > 0) {
-			ObjectID aID = possessor(); //  Who owns the spell
-			PlayerActorID pID;
-
-			if (actorIDToPlayerID(aID, pID)) {
-				PlayerActor *player = getPlayerActorAddress(pID);
-				assert(player);
-
-				int16 manaAmount;
-
-				manaAmount = player->getEffStats()->mana(manaColor);
-
-				formatName("%s [x%d]", objName(), manaAmount / manaCost);
+			} else {
+				const auto counted = Native::countedName(
+					object.objectNameIndex(), object.originalName(), object._data.massCount);
+				text.copy(counted.c_str());
 			}
 		}
 	}
+}
+void intangibleCursorText(GameObject &object, const CursorText &text) {
+
+	int16 manaColor = -1;
+	int16 manaCost = 0;
+
+	// figure out if it's a skill or spell
+	if (object.proto()->containmentSet() & (ProtoObj::kIsSkill | ProtoObj::kIsSpell)) {
+		// get skill proto for this spell or skill
+		SkillProto *sProto = skillProtoFromID(object.thisID());
+
+		// determine if this is a skill icon
+		manaColor = spellBook[sProto->getSpellID()].getManaType();
+		manaCost = spellBook[sProto->getSpellID()].getManaAmt();
+	}
+
+	if (manaColor == ksManaIDSkill) { //  It's a skill
+		// get the level of the skill for the brother in question
+		uint16 brotherID = getCenterActor()->thisID();
+		uint16 level;
+
+		// get skill prototype for this spell or skill
+		SkillProto *sProto = skillProtoFromID(object.thisID());
+
+		// check to make sure this is a brother
+		if (brotherID == ActorBaseID + FTA_JULIAN || brotherID == ActorBaseID + FTA_PHILIP ||
+			brotherID == ActorBaseID + FTA_KEVIN) {
+			// get base 0 level
+			level = g_vm->_playerList[brotherID - ActorBaseID]->getSkillLevel(sProto);
+
+			// normalize and output
+			text.format("%s-%d", object.objName(), ++level);
+		}
+	} else if (manaColor >= ksManaIDRed && manaColor <= ksManaIDViolet //  A spell
+			   && manaCost > 0) {
+		ObjectID aID = object.possessor(); //  Who owns the spell
+		PlayerActorID pID;
+
+		if (actorIDToPlayerID(aID, pID)) {
+			PlayerActor *player = getPlayerActorAddress(pID);
+			assert(player);
+
+			int16 manaAmount;
+
+			manaAmount = player->getEffStats()->mana(manaColor);
+
+			text.format("%s [x%d]", object.objName(), manaAmount / manaCost);
+		}
+	}
+}
+} // namespace
+void GameObject::objCursorText(char nameBuf[], const int8 size, int16 count) {
+	CursorText text{nameBuf, size};
+	text.copy(objName());
+	assert(strlen(objName()) < (uint)(size - 10));
+	if (_prototype->containmentSet() & ProtoObj::kIsTangible)
+		tangibleCursorText(*this, count, text);
+	else
+		intangibleCursorText(*this, text);
 }
 
 int32 GameObject::getSprOffset(int16 num) {

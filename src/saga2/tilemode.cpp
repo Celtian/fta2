@@ -180,10 +180,9 @@ static bool         mousePressed,           // State of mouse button
 static bool         runFlag = false;        // Reflexs whether the mouse is
 // the run zone
 
-static bool         uiKeysEnabled = true;
+extern bool uiKeysEnabled;
 
-static char         lastUnusedKey = '\0';
-
+extern char lastUnusedKey;
 
 //  The control that covers the scrolling tile display
 gStickyDragControl  *tileMapControl;
@@ -889,58 +888,7 @@ extern void toggleAgression(PlayerActorID bro, bool all);
 extern void toggleBanding(PlayerActorID bro, bool all);
 extern void toggleIndivMode();
 
-static bool mapShortcutAvailable(int16 qualifiers) {
-	if (!uiKeysEnabled)
-		return false;
-	if (qualifiers & (kQualifierControl | kQualifierAlt))
-		return false;
-	if (g_vm->_mouseInfo->getObject())
-		return false;
-	return !leftButtonState() && !rightButtonState();
-}
-
-static void useCarriedMap(Actor *a, int16 qual) {
-	if (!mapShortcutAvailable(qual))
-		return;
-
-	// Supported DOS profile: LIST/PRO\0 entry 320, inventory script 1149.
-	const int mapPrototype = 320;
-	RecursiveContainerIterator iter(a);
-	GameObject *item = nullptr;
-	bool found = false;
-	for (ObjectID id = iter.first(&item); id != Nothing; id = iter.next(&item)) {
-		if (item->proto() == g_vm->_objectProtos[mapPrototype]) {
-			MotionTask::useObject(*a, *item);
-			found = true;
-			break;
-		}
-	}
-	if (!found)
-		StatusMsg("No map carried by the selected brother.");
-}
-
-static void closeMapOverlay() {
-	if (uiKeysEnabled) {
-		ContainerWindow *container = nullptr;
-		for (auto it = g_vm->_toolBase->bottomWindowIterator();
-		        it != g_vm->_toolBase->topWindowIterator(); ++it) {
-			if (auto *window = dynamic_cast<ContainerWindow *>(*it))
-				container = window;
-		}
-		if (container) {
-			// Use the close button's object scripts and deferred cleanup.
-			gEvent ev = {};
-			ev.window = container;
-			ev.eventType = kEventNewValue;
-			ev.value = 1;
-			cmdCloseButtonFunc(ev);
-			return;
-		}
-		OptionsDialog();
-	}
-}
-
-static void waitOnMap(Actor *a) {
+void waitOnMap(Actor *a) {
 
 	if (tileMapControl->isSticky()) {
 		tileMapControl->setSticky(false);
@@ -950,107 +898,6 @@ static void waitOnMap(Actor *a) {
 	}
 	MotionTask::wait(*a);
 }
-
-static int mindShortcut(int key) {
-	switch (key) {
-	case 'i':
-		return 0;
-	case 's':
-		return 1;
-	default:
-		return 2;
-	}
-}
-
-static bool dispatchMapShortcut(int action, Actor *a, int16 qualifiers) {
-	struct Shortcut {
-		int key;
-		void (*run)(Actor *, int16);
-	};
-	static const Shortcut shortcuts[] = {
-		{' ',
-		 +[](Actor *a, int16 qualifiers) {
-			 abortSpeech();
-			 if (uiKeysEnabled) {
-				 waitOnMap(a);
-			 }
-		 }},
-		{'a',
-		 +[](Actor *a, int16 qualifiers) {
-			 toggleAgression(getCenterActorPlayerID(), qualifiers & kQualifierShift);
-		 }},
-		{'b',
-		 +[](Actor *a, int16 qualifiers) {
-			 toggleBanding(getCenterActorPlayerID(), qualifiers & kQualifierShift);
-		 }},
-		{'\t', +[](Actor *a, int16 qualifiers) { toggleIndivMode(); }},
-		{'1', +[](Actor *a, int16 qualifiers) { setCenterBrother(FTA_JULIAN + '1' - '1'); }},
-		{'2', +[](Actor *a, int16 qualifiers) { setCenterBrother(FTA_JULIAN + '2' - '1'); }},
-		{'3', +[](Actor *a, int16 qualifiers) { setCenterBrother(FTA_JULIAN + '3' - '1'); }},
-		{'o', +[](Actor *a, int16 qualifiers) { OptionsDialog(); }},
-		{'g', +[](Actor *a, int16 qualifiers) { useCarriedMap(a, qualifiers); }},
-		{'i',
-		 +[](Actor *a, int16 qualifiers) {
-			 OpenMindContainer(getCenterActorPlayerID(), true, mindShortcut('i'));
-		 }},
-		{'s',
-		 +[](Actor *a, int16 qualifiers) {
-			 OpenMindContainer(getCenterActorPlayerID(), true, mindShortcut('s'));
-		 }},
-		{'k',
-		 +[](Actor *a, int16 qualifiers) {
-			 OpenMindContainer(getCenterActorPlayerID(), true, mindShortcut('k'));
-		 }},
-		{'m', +[](Actor *a, int16 qualifiers) { toggleMusic(); }},
-		{0x1b,
-		 +[](Actor *a, int16 qualifiers) { // Escape key
-			 closeMapOverlay();
-		 }},
-	};
-	for (const auto &shortcut : shortcuts) {
-		if (shortcut.key == action) {
-			shortcut.run(a, qualifiers);
-			return true;
-		}
-	}
-	return false;
-}
-
-void TileModeHandleKey(int16 key, int16 qual) {
-	TilePoint Pos, ActorTP;
-	Actor   *a = getCenterActor();
-	Location l(a->getLocation(), a->IDParent());
-
-	//GameObject *object = (GameObject *)getCenterActor();
-
-	lastUnusedKey = '\0';
-	//This is for moving center actor in cardinal directions
-	//by amount specified by loc const int moveDist and using keypad
-	//without num lock on
-
-#if CHEATMOVE
-	cheatMove(key);
-#endif
-	//  If there is currently a speech balloon up, and the
-	//  speech balloon has embedded buttons, then disallow
-	//  user input -- except that for now we will still allow
-	//  the special 'quit' key.
-	if (speechButtonCount > 0) {
-		if (key != 0x1b && key != 'b') return;
-	}
-
-	//-----------------------------------------------------------------------
-
-	const int action = tolower(key);
-	if (!uiKeysEnabled && action != ' ' && action != 'm')
-		return;
-
-	if (!dispatchMapShortcut(action, a, qual))
-		lastUnusedKey = key;
-}
-
-//-----------------------------------------------------------------------
-//	Handle mouse actions on the tile map "control".
 
 static void dropMapObjectOnObject(Actor *centerActorPtr, gEvent &ev) {
 	//  we dropped the object onto another object
@@ -1416,76 +1263,7 @@ void navigatePath(TilePoint pick) {
 	}
 }
 
-#if CHEATMOVE
-void cheatMove(int16 key) {
-	if (selectedObject == Nothing) return;
 
-	if (tolower(key) == 'n') {
-		nudge = !nudge;
-		return;
-	}
-
-	union {
-		int16       key1;
-		char        key_ch[2];
-	} get;
-
-	GameObject  *obj = GameObject::objectAddress(selectedObject);
-	TilePoint   t = obj->getLocation();
-	int         moveDist = nudge ? 1 : 64;
-
-	get.key1 = key;
-
-	if (get.key_ch[0] == 0) {
-		switch (get.key_ch[1]) {
-		case 72:        //Up
-			t.u += moveDist;
-			t.v += moveDist;
-			obj->move(t);
-			break;
-
-		case 80:        //Down
-			t.u -= moveDist;
-			t.v -= moveDist;
-			obj->move(t);
-			break;
-
-		case 73:        //Up Right
-			t.u += moveDist;
-			obj->move(t);
-			break;
-
-		case 71:        //Up Left
-			t.v += moveDist;
-			obj->move(t);
-			break;
-
-		case 81:        //Down Right
-			t.v -= moveDist;
-			obj->move(t);
-			break;
-
-		case 79:        //Down Left
-			t.u -= moveDist;
-			obj->move(t);
-			break;
-
-		case 75:        //Left
-			t.u -= moveDist;
-			t.v += moveDist;
-			obj->move(t);
-			break;
-
-		case 77:        //Right
-			t.u += moveDist;
-			t.v -= moveDist;
-			obj->move(t);
-			break;
-		}
-		WriteStatusF(3, "U %d V %d Z %d", t.u, t.v, t.z);
-	}
-}
-#endif
 
 /* ===================================================================== *
    gStickyDragControl class: a gGenericControl with a _sticky mouse
