@@ -1,0 +1,233 @@
+src/saga2/shorten.cpp
+  s_dfa0cbf0c8dc8d::t_143d1dac6a52f9 80-124,239,253
+  s_dfa0cbf0c8dc8d::t_8276f6f8d4e8d9 125-144,240,254
+  s_dfa0cbf0c8dc8d::t_ca973c240a1a60 241-242
+src/saga2/actor_prototype.cpp
+  s_dfa0cbf0c8dc8d::t_0e7b47398db464 402
+  s_dfa0cbf0c8dc8d::t_b0c1572a056802 401,403-417,461
+  s_dfa0cbf0c8dc8d::t_4eedb49a0409db 418-426,459
+  s_dfa0cbf0c8dc8d::t_21f0771efd8993 228
+src/saga2/panel.h
+  s_dfa0cbf0c8dc8d::t_58a5debc0f1789 512-513
+  s_dfa0cbf0c8dc8d::t_d9ff4eef126aa6 514-516
+  s_dfa0cbf0c8dc8d::t_b92edc5de123dd 517-524,526
+src/saga2/actor.h
+  s_dfa0cbf0c8dc8d::t_b0c1572a056802 957
+  s_dfa0cbf0c8dc8d::t_4eedb49a0409db 285
+  s_dfa0cbf0c8dc8d::t_bc8dc2f7940bb1 287
+src/saga2/gtext_glyphs.cpp
+  s_dfa0cbf0c8dc8d::t_d83c42abe02566 1-239
+  s_dfa0cbf0c8dc8d::t_49ef1559a5bd94 240
+research/code-health-6-validation.json
+  s_dfa0cbf0c8dc8d::t_adb03decf49f2e 1-820
+src/saga2/path_check.cpp
+  s_dfa0cbf0c8dc8d::t_87c723ed6c89f5 1-237
+  s_dfa0cbf0c8dc8d::t_c3022e12d71c14 238
+src/saga2/actor_behavior.cpp
+  s_dfa0cbf0c8dc8d::t_b0c1572a056802 129
+src/saga2/container_input.cpp
+  s_dfa0cbf0c8dc8d::t_d83c42abe02566 1-519
+  s_dfa0cbf0c8dc8d::t_e731e29f7231c3 520
+src/saga2/script_threads.cpp
+  s_dfa0cbf0c8dc8d::t_81eb7dadd8a445 1-302,304-531
+  s_dfa0cbf0c8dc8d::t_920c803a1ee6ea 303
+src/platform/localization.cpp
+  s_dfa0cbf0c8dc8d::t_9b0f9e9fbba267 106-108,112,187-206
+  s_dfa0cbf0c8dc8d::t_143d1dac6a52f9 392,402-409
+  s_dfa0cbf0c8dc8d::t_8276f6f8d4e8d9 48-96,156
+  s_dfa0cbf0c8dc8d::t_e4829710d2b6d4 102-105,163-186,207-232,234-235
+src/saga2/panel_input.cpp
+  s_dfa0cbf0c8dc8d::t_58a5debc0f1789 47,63,66,68,78,91-93,108,114,122-123,146,160,162-163,184-185,189,206,208,216,235,237-271,275-356,361,365-366,373,385,389,395,413-414,416,433-435,444,466,469-471,483-485
+  s_dfa0cbf0c8dc8d::t_dc644c8d2f9eb9 1-46,48-62,64-65,67,69-77,79-90,94-107,109-113,115-121,124-145,147-159,161,164-183,186-188,190-205,207,209-215,217-234,236,272-274,357-360,362-364,367-372,374-384,386-388,390-394,396-412,415,417-432,436-443,445-465,467-468,472-482,486-487
+src/saga2/blitters.cpp
+  s_dfa0cbf0c8dc8d::t_7fc875dd8384f1 190-229,275
+src/saga2/motion_terrain.cpp
+  s_dfa0cbf0c8dc8d::t_d83c42abe02566 41
+  s_dfa0cbf0c8dc8d::t_91b8dea5489311 1-40,42-261
+CMakeLists.txt
+  s_dfa0cbf0c8dc8d::t_967a56ae4a1224 34-35
+  s_dfa0cbf0c8dc8d::t_0f98dd6a4f8a34 33,40
+third_party/README.md
+  s_dfa0cbf0c8dc8d::t_b789ec4f76989f 6-7,14-25
+  s_dfa0cbf0c8dc8d::t_ae275e092b746b 26
+src/saga2/tile_render.cpp
+  s_dfa0cbf0c8dc8d::t_985fb7917ce0a2 93-115,141-143,634-636
+src/platform/widescreen_options_probe.cpp
+  s_dfa0cbf0c8dc8d::t_967a56ae4a1224 1-102,104,106-107,116-124,127-354
+  s_dfa0cbf0c8dc8d::t_d578eb4998adef 103,105,108-115,125-126,355
+src/platform/probe.cpp
+  s_dfa0cbf0c8dc8d::t_9b0f9e9fbba267 358
+  s_dfa0cbf0c8dc8d::t_fc0fdacf0a331f 344-356,359-361,363-388
+  s_dfa0cbf0c8dc8d::t_143d1dac6a52f9 317-343,418
+  s_dfa0cbf0c8dc8d::t_8276f6f8d4e8d9 389,417
+  s_dfa0cbf0c8dc8d::t_0e6f6f78c5451e 357,362
+src/audio/nuked.cpp
+  s_dfa0cbf0c8dc8d::t_220a0627d07269 820,860-869
+  s_dfa0cbf0c8dc8d::t_ac0e1c9d182ce7 82,870
+src/audio/midiparser.h
+  s_dfa0cbf0c8dc8d::t_81eb7dadd8a445 356
+  s_dfa0cbf0c8dc8d::t_ef7c479d1c5509 357-412,414-421
+src/saga2/inventory_proto.cpp
+  s_dfa0cbf0c8dc8d::t_967a56ae4a1224 1-453
+src/saga2/intrface.cpp
+  s_dfa0cbf0c8dc8d::t_61843e438f5120 1252-1275,1323
+  s_dfa0cbf0c8dc8d::t_0e7b47398db464 1631-1633,1637
+  s_dfa0cbf0c8dc8d::t_b0c1572a056802 1168-1169,1171-1181,1184-1185,1206
+  s_dfa0cbf0c8dc8d::t_ad07f7de23bde8 1494,1634-1636,1638-1639
+  s_dfa0cbf0c8dc8d::t_bcc072338c96a6 1187,1189,1191-1200
+  s_dfa0cbf0c8dc8d::t_db44cd0445d3cf 32,1182-1183,1186
+src/saga2/motion.cpp
+  s_dfa0cbf0c8dc8d::t_9236936943a39e 752-764,772,774-775,777-780
+src/saga2/gtext.cpp
+  s_dfa0cbf0c8dc8d::t_d83c42abe02566 28
+  s_dfa0cbf0c8dc8d::t_4eedb49a0409db 65-78,82-91,124-129
+src/saga2/interp.cpp
+  s_dfa0cbf0c8dc8d::t_5ec379dfcbfb37 705-713,715-718,720-723,725-728,730-733,735-739,741-745,747-751,753-757,801-806,837,907,919-937
+  s_dfa0cbf0c8dc8d::t_220a0627d07269 808-819,821,824,826,917-918,1053-1054,1056
+  s_dfa0cbf0c8dc8d::t_5ab910eb0a6bf7 221-222,224-233,261,909
+  s_dfa0cbf0c8dc8d::t_0e7b47398db464 807,1055
+  s_dfa0cbf0c8dc8d::t_f123561d5e1900 223,820,822-823,825,827-836,838-906,908,910-916
+docs/architecture.md
+  s_dfa0cbf0c8dc8d::t_b789ec4f76989f 67-83
+src/saga2/object_view.cpp
+  s_dfa0cbf0c8dc8d::t_bcc072338c96a6 76-81,83-86,89-101,107,109-113,126-128,130-131,133-136,138-141,143-146,148-149,151-155,157-163,177-186
+  s_dfa0cbf0c8dc8d::t_ba42dbcea4901b 102-105,114-118,120-123,165-173
+src/saga2/gtextbox_edit.cpp
+  s_dfa0cbf0c8dc8d::t_58a5debc0f1789 37-45
+  s_dfa0cbf0c8dc8d::t_d83c42abe02566 1-36,46-251,253-256,259-261,269-270,276-277,283-286,292-301,309-403
+  s_dfa0cbf0c8dc8d::t_9033186331baeb 252,257-258,262-268,271-275,278-282,287-291,302-308,404
+src/platform/runtime.h
+  s_dfa0cbf0c8dc8d::t_8276f6f8d4e8d9 580
+  s_dfa0cbf0c8dc8d::t_9b0f9e9fbba267 581
+src/saga2/object_iterators.cpp
+  s_dfa0cbf0c8dc8d::t_61843e438f5120 388-392,395-436,462
+  s_dfa0cbf0c8dc8d::t_ea9a18a77d372d 385-387,393-394,460-461
+research/ci-pathfinding-label-validation.json
+  s_dfa0cbf0c8dc8d::t_ebafab91333a8a 28,42-43
+  s_dfa0cbf0c8dc8d::t_38702c75e4fbc6 1-27,29-41,44-48,54-55
+  s_dfa0cbf0c8dc8d::t_aa5425cd15490b 50-52
+  s_dfa0cbf0c8dc8d::t_41e2c33a6a58bc 49
+  s_dfa0cbf0c8dc8d::t_9417c731c595fa 53
+src/platform/probe_sidebar.cpp
+  s_dfa0cbf0c8dc8d::t_3d8c6ca798f861 5-6,20-21,35-36,43-44,85-86,96-97,243-244
+  s_dfa0cbf0c8dc8d::t_63dec4c2e83497 2-4,7-15,17,19,22-32,34,37-40,42,45-64,66-78,80-81,83-84,87-93,95,99-141,143,145-149,153-171,173-240,242,245-250,252-260,262-308,311
+src/platform/localization_probe_internal.h
+  s_dfa0cbf0c8dc8d::t_967a56ae4a1224 6-9,15-17
+src/saga2/gtextbox.h
+  s_dfa0cbf0c8dc8d::t_61843e438f5120 136
+src/saga2/display_objects.cpp
+  s_dfa0cbf0c8dc8d::t_87c723ed6c89f5 38
+  s_dfa0cbf0c8dc8d::t_e580e30da6d74b 1-37,39-567
+src/saga2/path_nearby_internal.h
+  s_dfa0cbf0c8dc8d::t_87c723ed6c89f5 1-36
+  s_dfa0cbf0c8dc8d::t_dfb7c76be4a47e 37
+src/saga2/path_nearby.cpp
+  s_dfa0cbf0c8dc8d::t_87c723ed6c89f5 35,43,95
+  s_dfa0cbf0c8dc8d::t_f2c7d9b8609292 96
+src/audio/miles_adlib.cpp
+  s_dfa0cbf0c8dc8d::t_eefc2bb04cb2cd 679-686,688-692
+  s_dfa0cbf0c8dc8d::t_5ec379dfcbfb37 625-632,634,1132-1135,1146-1149
+  s_dfa0cbf0c8dc8d::t_aafe3105bd099d 22,1281-1282
+src/platform/runtime_input.cpp
+  s_dfa0cbf0c8dc8d::t_eefc2bb04cb2cd 1-120
+src/saga2/sprite.cpp
+  s_dfa0cbf0c8dc8d::t_5ab910eb0a6bf7 160-163
+src/saga2/gdraw.cpp
+  s_dfa0cbf0c8dc8d::t_7fc875dd8384f1 432-444,450-452,455-483,531
+  s_dfa0cbf0c8dc8d::t_0e7b47398db464 445-449,453-454,532-533
+src/saga2/uidialog.cpp
+  s_dfa0cbf0c8dc8d::t_5ab910eb0a6bf7 1623-1645,1665,1766
+docs/validation.md
+  s_dfa0cbf0c8dc8d::t_0349e55070e6d7 7-44
+  s_dfa0cbf0c8dc8d::t_84d21ca61e5924 45-61
+src/saga2/motion_restore.cpp
+  s_dfa0cbf0c8dc8d::t_d83c42abe02566 1-79,81-258
+  s_dfa0cbf0c8dc8d::t_adaeaaf29f55aa 80,259
+src/saga2/gtext_internal.h
+  s_dfa0cbf0c8dc8d::t_d83c42abe02566 1-33
+  s_dfa0cbf0c8dc8d::t_7459646e18d4fb 34
+src/saga2/path.cpp
+  s_dfa0cbf0c8dc8d::t_87c723ed6c89f5 686-714,716-718,758-759
+  s_dfa0cbf0c8dc8d::t_881f9e46b2ae16 715
+src/saga2/script.h
+  s_dfa0cbf0c8dc8d::t_0e7b47398db464 263
+  s_dfa0cbf0c8dc8d::t_5ec379dfcbfb37 264
+src/saga2/motion.h
+  s_dfa0cbf0c8dc8d::t_4eedb49a0409db 325
+  s_dfa0cbf0c8dc8d::t_9236936943a39e 277,347
+src/saga2/motion_defense.cpp
+  s_dfa0cbf0c8dc8d::t_9236936943a39e 48-60,68,88,107,135-136,178-179,223-224
+src/platform/localization_options_probe.cpp
+  s_dfa0cbf0c8dc8d::t_967a56ae4a1224 1-326,328-330,333-341,349-353,356-373,375-377,379-382,385-388,390-415,421-451
+  s_dfa0cbf0c8dc8d::t_cebb62bd97bb17 327,331-332,342-348,354-355,374,378,383-384,389,416-420,452
+src/platform/runtime.cpp
+  s_dfa0cbf0c8dc8d::t_fc0fdacf0a331f 104-127,137-138
+src/saga2/objects.cpp
+  s_dfa0cbf0c8dc8d::t_ad07f7de23bde8 633-639,650-651
+src/audio/midiparser_seek.cpp
+  s_dfa0cbf0c8dc8d::t_b58f1e5f28d505 1-163
+src/audio/miles_timbres.cpp
+  s_dfa0cbf0c8dc8d::t_dc1758c1ba259a 1-219
+src/audio/miles_timbres.h
+  s_dfa0cbf0c8dc8d::t_f81beed3122a96 1-44
+src/platform/probe_inventory.cpp
+  s_dfa0cbf0c8dc8d::t_3b6a9a174a480b 5-18,50
+src/platform/probe_sidebar_mental.cpp
+  s_dfa0cbf0c8dc8d::t_5f4cadd8236d2a 1-321
+src/platform/sidebar_probe_internal.h
+  s_dfa0cbf0c8dc8d::t_447906a62092f4 1-45
+src/saga2/actor_goals.cpp
+  s_dfa0cbf0c8dc8d::t_936e931a705058 1-299
+src/saga2/actor_inventory.cpp
+  s_dfa0cbf0c8dc8d::t_d7940871a88589 1-134
+src/saga2/interface_effects.cpp
+  s_dfa0cbf0c8dc8d::t_9c52859351de89 1-324
+src/saga2/interface_effects.h
+  s_dfa0cbf0c8dc8d::t_3cf96d0aaaa3a7 1-117
+src/saga2/motion_walk.cpp
+  s_dfa0cbf0c8dc8d::t_10cd8398568dd5 39
+src/saga2/motion_walk_internal.h
+  s_dfa0cbf0c8dc8d::t_92e7f15dccf991 1-41
+src/saga2/motion_walk_step.cpp
+  s_dfa0cbf0c8dc8d::t_a2079c7f7b3b55 1-230
+src/saga2/object_actions.cpp
+  s_dfa0cbf0c8dc8d::t_fd2383ee81e6d7 1-604
+src/saga2/object_simulation.cpp
+  s_dfa0cbf0c8dc8d::t_733f1f0bb8b59c 1-261
+src/saga2/sagafunc.cpp
+  s_dfa0cbf0c8dc8d::t_d4fd9e7815ff56 31
+src/saga2/script_actor.cpp
+  s_dfa0cbf0c8dc8d::t_ca9573c5ab8519 1-1137
+src/saga2/script_actor.h
+  s_dfa0cbf0c8dc8d::t_764af8f8e01db8 1-81
+src/saga2/terrain_trace.cpp
+  s_dfa0cbf0c8dc8d::t_062079cb5be488 1-235
+src/saga2/tile_keys.cpp
+  s_dfa0cbf0c8dc8d::t_765ddad045f7e0 1-289
+src/saga2/tile_surface.cpp
+  s_dfa0cbf0c8dc8d::t_d34d5e6847bd0e 1-418
+src/saga2/tilemode.cpp
+  s_dfa0cbf0c8dc8d::t_718420f8bd631e 183,185,891
+src/audio/nuked_envelope.cpp
+  s_dfa0cbf0c8dc8d::t_b6a538ba72752c 1-268
+src/audio/nuked_envelope.h
+  s_dfa0cbf0c8dc8d::t_0f3ebf935109c5 1-105
+src/saga2/spell_collision.cpp
+  s_dfa0cbf0c8dc8d::t_efb32b303a972e 1-213
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3583f2239cab0105876ed3b450b5e51450bf934d",
+  "prompts": {},
+  "sessions": {
+    "s_dfa0cbf0c8dc8d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a235d2-608d-7692-a834-5e3e638be195",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Celtian <dominik.hladik@seznam.cz>"
+    }
+  }
+}
