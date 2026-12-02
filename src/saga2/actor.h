@@ -951,6 +951,9 @@ public:
 	void evaluateNeeds();
 
 	//  Called every frame to update the state of this actor
+	bool shouldAttackProtagonist();
+	bool needsDeathAnimation();
+	bool performSpecialAttack();
 	void updateAssignmentGoal();
 	void updatePreservationGoal();
 	void updateAttackGoal();

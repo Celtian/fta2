@@ -129,6 +129,13 @@ static bool hasUsableCombatWeapon(Actor &actor) {
 		   actor.isActionAvailable(kActionTwoHandSwingHigh);
 }
 
+bool Actor::shouldAttackProtagonist() {
+	SenseInfo info;
+	return _disposition == kDispositionEnemy &&
+		   (getAssignment() == nullptr || canSenseProtaganist(info, kMaxSenseRange) ||
+			canSenseProtaganistIndirectly(info, kMaxSenseRange));
+}
+
 void Actor::evaluateAutonomousNeeds() {
 	if (_disposition == kDispositionEnemy && _appearance != nullptr &&
 	    !hasEffect(kActorNotDefenseless)) {
@@ -141,11 +148,8 @@ void Actor::evaluateAutonomousNeeds() {
 	} else if (_leader != nullptr && inBandingRange()) {
 		setGoal(_leader->evaluateFollowerNeeds(this));
 	} else {
-		SenseInfo info;
 
-		if (_disposition == kDispositionEnemy &&
-		    (getAssignment() == nullptr || canSenseProtaganist(info, kMaxSenseRange) ||
-		     canSenseProtaganistIndirectly(info, kMaxSenseRange))) {
+		if (shouldAttackProtagonist()) {
 			setGoal(kActorGoalAttackEnemy);
 		} else {
 			setGoal(kActorGoalFollowAssignment);
@@ -267,6 +271,28 @@ void Actor::updateAvoidanceGoal() {
 	}
 }
 
+bool Actor::performSpecialAttack() {
+	if (!(_flags & kAFSpecialAttack))
+		return true;
+	_flags &= ~kAFSpecialAttack;
+	if (_currentTarget == nullptr)
+		return true;
+	scriptCallFrame scf;
+	ObjectID dObj = thisID();
+	scf.invokedObject = dObj;
+	scf.enactor = dObj;
+	scf.directObject = dObj;
+	scf.indirectObject = _currentTarget->thisID();
+	scf.value = 0;
+	runObjectMethod(dObj, Method_Actor_onSpecialAttack, scf);
+	return !isDead() && isActivated() && !(_flags & kAFLobotomized);
+}
+
+bool Actor::needsDeathAnimation() {
+	return _appearance != nullptr && isDead() && isInterruptable() &&
+		   (_moveTask == nullptr || _moveTask->_motionType != MotionTask::kMotionTypeDie);
+}
+
 void Actor::updateState() {
 	//  The actor should not be set permanently uninterruptable when
 	//  the actor does not have a motion task
@@ -281,8 +307,7 @@ void Actor::updateState() {
 	if (_actionCounter != 0 && _actionCounter != maxuint8)
 		_actionCounter--;
 
-	if (_appearance != nullptr && isDead() && isInterruptable() &&
-	    (_moveTask == nullptr || _moveTask->_motionType != MotionTask::kMotionTypeDie)) {
+	if (needsDeathAnimation()) {
 		int16 deadState = isActionAvailable(kActionDead)  ? kActionDead
 		                  : isActionAvailable(kActionDie) ? kActionDie
 		                                                  : kActionStand;
@@ -298,27 +323,8 @@ void Actor::updateState() {
 	if (this == getCenterActor())
 		return;
 
-	if (_flags & kAFSpecialAttack) {
-		_flags &= ~kAFSpecialAttack;
-
-		if (_currentTarget != nullptr) {
-			scriptCallFrame scf;
-			ObjectID dObj = thisID();
-
-			scf.invokedObject = dObj;
-			scf.enactor = dObj;
-			scf.directObject = dObj;
-			scf.indirectObject = _currentTarget->thisID();
-			scf.value = 0;
-
-			runObjectMethod(dObj, Method_Actor_onSpecialAttack, scf);
-
-			//  If this actor is now deactivated or lobotomized
-			//  return immediately
-			if (isDead() || !isActivated() || (_flags & kAFLobotomized))
-				return;
-		}
-	}
+	if (!performSpecialAttack())
+		return;
 
 	switch (_currentGoal) {
 	case kActorGoalFollowAssignment:
@@ -614,30 +620,33 @@ void Actor::bandWith(Actor *newLeader) {
 	int16 i, oldFollowerCount = _followers->size();
 	Actor **oldFollowers = new Actor *[oldFollowerCount];
 
-	if (oldFollowers != nullptr) {
-		//  Copy the list followers
-		for (i = 0; i < oldFollowerCount; i++) {
-			oldFollowers[i] = (*_followers)[i];
-			assert(oldFollowers[i]->_leader == this);
-		}
-
-		//  Disband all of the old followers
-		for (i = 0; i < oldFollowerCount; i++)
-			oldFollowers[i]->disband();
-
-		assert(_followers == nullptr);
-
-		//  Add this actor and all of the old followers to the new
-		//  leader's followers.
-		if (newLeader->addFollower(this)) {
-			_leader = newLeader;
-
-			for (i = 0; i < oldFollowerCount; i++)
-				oldFollowers[i]->bandWith(newLeader);
-		}
-
-		delete[] oldFollowers;
+	if (oldFollowers == nullptr) {
+		evaluateNeeds();
+		return;
 	}
+
+	//  Copy the list followers
+	for (i = 0; i < oldFollowerCount; i++) {
+		oldFollowers[i] = (*_followers)[i];
+		assert(oldFollowers[i]->_leader == this);
+	}
+
+	//  Disband all of the old followers
+	for (i = 0; i < oldFollowerCount; i++)
+		oldFollowers[i]->disband();
+
+	assert(_followers == nullptr);
+
+	//  Add this actor and all of the old followers to the new
+	//  leader's followers.
+	if (newLeader->addFollower(this)) {
+		_leader = newLeader;
+
+		for (i = 0; i < oldFollowerCount; i++)
+			oldFollowers[i]->bandWith(newLeader);
+	}
+
+	delete[] oldFollowers;
 
 	evaluateNeeds();
 }

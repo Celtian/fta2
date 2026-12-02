@@ -121,27 +121,14 @@ void freeQuickMem(void *ptr) {
    Sprite rendering routines
  * ===================================================================== */
 
-void DrawCompositeMaskedSprite(
-    gPort           &port,                  // destination gPort
-    SpriteComponent *scList,                // list of components
-    int16           numParts,               // number of components
-    const Point16   &destPoint,             // where to render to
-    const TilePoint &loc,                   // location on map
-    int16           effects,                // effects flags
-    bool            *obscured) {            // set if object obscured by terrain
-	SpriteComponent *sc;                    // sprite component
-	int16           xMax = 0,               // extent of composite
-	                xMin = 0,
-	                yMax = 0,
-	                yMin = 0;
-	Rect16          clip;                   // clip rect of port
-	gPixelMap       compMap,                // pixel map for composite
-	                sprMap;                 // sprite map
-	Point16         org;
-	int             x, y;
+struct CompositeBounds {
+	int16 xMin = 0, xMax = 0, yMin = 0, yMax = 0;
+};
 
-	port.getClip(clip);
-
+static CompositeBounds compositeBounds(SpriteComponent *scList, int16 numParts,
+									   const Point16 &destPoint) {
+	CompositeBounds result;
+	SpriteComponent *sc;
 	//  First, determine the enclosing rectangle which
 	//  surrounds all of the sprites.
 
@@ -165,17 +152,48 @@ void DrawCompositeMaskedSprite(
 		bottom = top + sp->size.y;
 
 		if (i == 0) {
-			xMin = left;
-			xMax = right;
-			yMin = top;
-			yMax = bottom;
+			result.xMin = left;
+			result.xMax = right;
+			result.yMin = top;
+			result.yMax = bottom;
 		} else {
-			if (left   < xMin) xMin = left;
-			if (right  > xMax) xMax = right;
-			if (top    < yMin) yMin = top;
-			if (bottom > yMax) yMax = bottom;
+			if (left < result.xMin)
+				result.xMin = left;
+			if (right > result.xMax)
+				result.xMax = right;
+			if (top < result.yMin)
+				result.yMin = top;
+			if (bottom > result.yMax)
+				result.yMax = bottom;
 		}
 	}
+
+	return result;
+}
+
+void DrawCompositeMaskedSprite(gPort &port,				 // destination gPort
+							   SpriteComponent *scList,	 // list of components
+							   int16 numParts,			 // number of components
+							   const Point16 &destPoint, // where to render to
+							   const TilePoint &loc,	 // location on map
+							   int16 effects,			 // effects flags
+							   bool *obscured) {		 // set if object obscured by terrain
+	SpriteComponent *sc;								 // sprite component
+	int16 xMax = 0,										 // extent of composite
+		xMin = 0, yMax = 0, yMin = 0;
+	Rect16 clip;	   // clip rect of port
+	gPixelMap compMap, // pixel map for composite
+		sprMap;		   // sprite map
+	Point16 org;
+	int x, y;
+
+	port.getClip(clip);
+
+	const auto bounds = compositeBounds(scList, numParts, destPoint);
+	xMin = bounds.xMin;
+	xMax = bounds.xMax;
+	yMin = bounds.yMin;
+	yMax = bounds.yMax;
 
 	//  If the composite area is outside the screen rect, then
 	//  nothing needs to be done.

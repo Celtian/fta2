@@ -95,6 +95,56 @@ uint16 sTerrainMasks[8] = {
     posVMask, negVMask, //  kDirUpRight (V+)
 };
 
+static void markOccupiedNearbyCells(ObjectID worldID, const TilePoint &startingCoords,
+									const TilePoint &_baseCoords, SimpleCellArray &cells) {
+	//  Iterate through all actors in the region and mark areas
+	//  as occupied.
+	RegionalObjectIterator iter((GameWorld *)GameObject::objectAddress(worldID), _baseCoords,
+								TilePoint(_baseCoords.u + (searchCenter << kTileUVShift) * 2,
+										  _baseCoords.v + (searchCenter << kTileUVShift) * 2, 0));
+	GameObject *obj = nullptr;
+
+	for (iter.first(&obj); obj != nullptr; iter.next(&obj)) {
+		TilePoint objLoc = obj->getLocation();
+		ProtoObj *objProto = obj->proto();
+
+		//  If the object is higher than the actor's head, or
+		//  low enough to step over, then ignore it.
+		if (objLoc.z >= startingCoords.z + 80 ||
+			objLoc.z + objProto->height <= startingCoords.z + kMaxStepHeight / 2) {
+			continue;
+		}
+
+		//  Calculate which tile actor is standing on.
+		objLoc = (objLoc - _baseCoords) >> kTileUVShift;
+
+		//  If that tile is in the search area, then mark it.
+		if (objLoc.u >= 0 && objLoc.u < searchDiameter && objLoc.v >= 0 &&
+			objLoc.v < searchDiameter) {
+			cells[objLoc.u][objLoc.v] = cellOccupied;
+		}
+	}
+}
+
+static bool nearbySiteVisible(const TilePoint &_centerPt, bool offScreenOnly) {
+	if (!offScreenOnly)
+		return true;
+	Point16 screenCoords; // screen coordinates
+
+	//  Convert to XY coords.
+	TileToScreenCoords(_centerPt, screenCoords);
+
+	//  If the point is on-screen, then reject it.
+	//  (We want the monsters to walk in from off-screen,
+	//  not 'pop in').
+	if (screenCoords.x >= -16 && screenCoords.x <= Native::displayLayout().mapWidth + 16 &&
+		screenCoords.y >= -16 && screenCoords.y <= Native::displayLayout().mapHeight + 80) {
+		return false;
+	}
+
+	return true;
+}
+
 TilePoint selectNearbySite(ObjectID worldID, const TilePoint &startingCoords, int32 minDist,
                            int32 maxDist,
                            bool offScreenOnly) { // true if we want it off-screen
@@ -129,33 +179,7 @@ TilePoint selectNearbySite(ObjectID worldID, const TilePoint &startingCoords, in
 	memset(cellArray1, cellUnvisited, sizeof(*cellArray1));
 	squeue->clear();
 
-	//  Iterate through all actors in the region and mark areas
-	//  as occupied.
-	RegionalObjectIterator iter((GameWorld *)GameObject::objectAddress(worldID), _baseCoords,
-	                            TilePoint(_baseCoords.u + (searchCenter << kTileUVShift) * 2,
-	                                      _baseCoords.v + (searchCenter << kTileUVShift) * 2, 0));
-	GameObject *obj = nullptr;
-
-	for (iter.first(&obj); obj != nullptr; iter.next(&obj)) {
-		TilePoint objLoc = obj->getLocation();
-		ProtoObj *objProto = obj->proto();
-
-		//  If the object is higher than the actor's head, or
-		//  low enough to step over, then ignore it.
-		if (objLoc.z >= startingCoords.z + 80 ||
-		    objLoc.z + objProto->height <= startingCoords.z + kMaxStepHeight / 2) {
-			continue;
-		}
-
-		//  Calculate which tile actor is standing on.
-		objLoc = (objLoc - _baseCoords) >> kTileUVShift;
-
-		//  If that tile is in the search area, then mark it.
-		if (objLoc.u >= 0 && objLoc.u < searchDiameter && objLoc.v >= 0 &&
-		    objLoc.v < searchDiameter) {
-			(*cellArray1)[objLoc.u][objLoc.v] = cellOccupied;
-		}
-	}
+	markOccupiedNearbyCells(worldID, startingCoords, _baseCoords, *cellArray1);
 
 	//  Push the starting location in the center of the array.
 
@@ -193,22 +217,7 @@ TilePoint selectNearbySite(ObjectID worldID, const TilePoint &startingCoords, in
 			bool cellOK = true;
 
 			//  if this point is on-screen, we might want to reject it...
-			if (offScreenOnly) {
-				Point16 screenCoords; // screen coordinates
-
-				//  Convert to XY coords.
-				TileToScreenCoords(_centerPt, screenCoords);
-
-				//  If the point is on-screen, then reject it.
-				//  (We want the monsters to walk in from off-screen,
-				//  not 'pop in').
-				if (screenCoords.x >= -16 &&
-				    screenCoords.x <= Native::displayLayout().mapWidth + 16 &&
-				    screenCoords.y >= -16 &&
-				    screenCoords.y <= Native::displayLayout().mapHeight + 80) {
-					cellOK = false;
-				}
-			}
+			cellOK = nearbySiteVisible(_centerPt, offScreenOnly);
 
 			//  Save closest point encountered.
 			if (cellOK) {

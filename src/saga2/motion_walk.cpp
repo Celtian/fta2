@@ -407,6 +407,40 @@ int16 MotionTask::walkAnimation(WalkState &state) {
 	return newAction;
 }
 
+void MotionTask::continueWalkAnimation(WalkState &state) {
+	Actor *a = (Actor *)_object;
+	if (state.walkType != WalkState::kWalkSlow)
+		a->nextAnimationFrame();
+	else {
+		if (_flags & kMfNextAnim)
+			a->nextAnimationFrame();
+		_flags ^= kMfNextAnim;
+	}
+}
+
+void MotionTask::advanceWalkAnimation(WalkState &state, int16 newAction) {
+	Actor *a = (Actor *)_object;
+	if (a->_currentAnimation == newAction) {
+		//  If we are already doing that action, then
+		//  just continue doing it.
+		continueWalkAnimation(state);
+	} else if (a->_currentAnimation == kActionWalk || a->_currentAnimation == kActionRun ||
+			   a->_currentAnimation == kActionSpecial7 || a->_currentAnimation == kActionSpecial8) {
+		//  If we are running instead of walking or
+		//  vice versa, then change to the new action
+		//  but don't break stride
+		a->setAction(newAction, kAnimateRepeat | kAnimateNoRestart);
+
+		continueWalkAnimation(state);
+	} else {
+		// If we weren't walking or running before, then start
+		// walking/running and reset the sequence.
+		a->setAction(newAction, kAnimateRepeat);
+		if (state.walkType == WalkState::kWalkSlow)
+			_flags |= kMfNextAnim;
+	}
+}
+
 void MotionTask::finishWalkStep(WalkState &state) {
 	Actor *a = (Actor *)_object;
 	if (state.movementDirection != a->_currentFacing) {
@@ -487,38 +521,7 @@ void MotionTask::finishWalkStep(WalkState &state) {
 			//  Determine if the new action is running
 			//  or walking.
 
-			if (a->_currentAnimation == newAction) {
-				//  If we are already doing that action, then
-				//  just continue doing it.
-				if (state.walkType != WalkState::kWalkSlow)
-					a->nextAnimationFrame();
-				else {
-					if (_flags & kMfNextAnim)
-						a->nextAnimationFrame();
-					_flags ^= kMfNextAnim;
-				}
-			} else if (a->_currentAnimation == kActionWalk || a->_currentAnimation == kActionRun ||
-			           a->_currentAnimation == kActionSpecial7 ||
-			           a->_currentAnimation == kActionSpecial8) {
-				//  If we are running instead of walking or
-				//  vice versa, then change to the new action
-				//  but don't break stride
-				a->setAction(newAction, kAnimateRepeat | kAnimateNoRestart);
-
-				if (state.walkType != WalkState::kWalkSlow)
-					a->nextAnimationFrame();
-				else {
-					if (_flags & kMfNextAnim)
-						a->nextAnimationFrame();
-					_flags ^= kMfNextAnim;
-				}
-			} else {
-				// If we weren't walking or running before, then start
-				// walking/running and reset the sequence.
-				a->setAction(newAction, kAnimateRepeat);
-				if (state.walkType == WalkState::kWalkSlow)
-					_flags |= kMfNextAnim;
-			}
+			advanceWalkAnimation(state, newAction);
 
 			if (_runCount > 0)
 				_runCount--;

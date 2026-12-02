@@ -90,25 +90,8 @@ bool SpellStuff::isOffensive() {
 //	determine whether an area spell protects the caster
 
 bool SpellStuff::safe() {
-	switch (_shape) {
-	case keAreaInvisible:
-	case keAreaAura:
-	case keAreaGlow:
-	case keAreaProjectile:
-	case keAreaExchange:
-	case keAreaMissle:
-	case keAreaSquare:
-	case keAreaBall:
-	case keAreaWall:
-	case keAreaStorm:
-		return false;
-	case keAreaBolt:
-	case keAreaBeam:
-	case keAreaCone:
-	case keAreaWave:
-		return true;
-	}
-	return false;
+	return _shape == keAreaBolt || _shape == keAreaBeam || _shape == keAreaCone ||
+		   _shape == keAreaWave;
 }
 
 //-----------------------------------------------------------------------
@@ -173,17 +156,19 @@ void SpellStuff::implement(GameObject *enactor, SpellTarget *target) {
 //-----------------------------------------------------------------------
 //	implement a spell - object target type
 
+static void applyEffectChain(ProtoEffect *effects, GameObject *enactor, SpellTarget &target) {
+	for (ProtoEffect *pe = effects; pe; pe = pe->_next)
+		if (pe->applicable(target))
+			pe->implement(enactor, &target);
+}
+
 void SpellStuff::implement(GameObject *enactor, GameObject *target) {
 	SpellTarget st = SpellTarget(target);
 	if (safe() &&
 	        target->thisID() == enactor->thisID() &&
 	        !canTarget(kSpellTargCaster))
 		return;
-	if (_effects) {
-		for (ProtoEffect *pe = _effects; pe; pe = pe->_next)
-			if (pe->applicable(st))
-				pe->implement(enactor, &st);
-	}
+	applyEffectChain(_effects, enactor, st);
 }
 
 //-----------------------------------------------------------------------
@@ -191,11 +176,7 @@ void SpellStuff::implement(GameObject *enactor, GameObject *target) {
 
 void SpellStuff::implement(GameObject *enactor, ActiveItem *target) {
 	SpellTarget st = SpellTarget(target);
-	if (_effects) {
-		for (ProtoEffect *pe = _effects; pe; pe = pe->_next)
-			if (pe->applicable(st))
-				pe->implement(enactor, &st);
-	}
+	applyEffectChain(_effects, enactor, st);
 }
 
 //-----------------------------------------------------------------------
@@ -211,9 +192,7 @@ void SpellStuff::implement(GameObject *enactor, Location target) {
 			        t->getObject()->thisID() == enactor->thisID() &&
 			        !canTarget(kSpellTargCaster))
 				continue;
-			for (ProtoEffect *pe = _effects; pe; pe = pe->_next)
-				if (pe->applicable(*t))
-					pe->implement(enactor, t);
+			applyEffectChain(_effects, enactor, *t);
 		}
 	}
 	removeTargetList();
@@ -221,6 +200,15 @@ void SpellStuff::implement(GameObject *enactor, Location target) {
 
 //-----------------------------------------------------------------------
 //	determine target list for a spell
+
+void SpellStuff::appendTargets(ObjectIterator &it) {
+	GameObject *go;
+	it.first(&go);
+	while (go) {
+		addTarget(new SpellTarget(go));
+		it.next(&go);
+	}
+}
 
 void SpellStuff::buildTargetList(GameObject *caster, SpellTarget &trg) {
 	int16 radius = _size;
@@ -243,12 +231,7 @@ void SpellStuff::buildTargetList(GameObject *caster, SpellTarget &trg) {
 		                               tVect - orth,
 		                               TilePoint(kSquareSpellSize, 0, 0),
 		                               TilePoint(0, kSquareSpellSize, 0));
-		GameObject *go;
-		it.first(&go);
-		while (go) {
-			addTarget(new SpellTarget(go));
-			it.next(&go);
-		}
+		appendTargets(it);
 		break;
 	}
 
@@ -262,12 +245,7 @@ void SpellStuff::buildTargetList(GameObject *caster, SpellTarget &trg) {
 		setMagnitude(orth, kBoltSpellWidth / 2);
 		tBase = caster->getWorldLocation() + (isActor(caster) ? (tVect / 32) : TilePoint(0, 0, 0));
 		RectangularObjectIterator   it(currentWorld, tBase - orth, tVect, orth * 2);
-		GameObject *go;
-		it.first(&go);
-		while (go) {
-			addTarget(new SpellTarget(go));
-			it.next(&go);
-		}
+		appendTargets(it);
 		break;
 	}
 
@@ -281,46 +259,26 @@ void SpellStuff::buildTargetList(GameObject *caster, SpellTarget &trg) {
 		setMagnitude(orth, kBeamSpellWidth / 2);
 		tBase = caster->getWorldLocation() + (isActor(caster) ? (tVect / 32) : TilePoint(0, 0, 0));
 		RectangularObjectIterator   it(currentWorld, tBase - orth, tVect, orth * 2);
-		GameObject *go;
-		it.first(&go);
-		while (go) {
-			addTarget(new SpellTarget(go));
-			it.next(&go);
-		}
+		appendTargets(it);
 		break;
 	}
 
 	case keAreaBall: {
 		radius = kBallSpellRadius;
 		CircularObjectIterator  it(currentWorld, trg.getPoint(), radius);
-		GameObject *go;
-		it.first(&go);
-		while (go) {
-			addTarget(new SpellTarget(go));
-			it.next(&go);
-		}
+		appendTargets(it);
 		break;
 	}
 	case keAreaWall: {
 		radius = kWallSpellRadius;
 		RingObjectIterator  it(currentWorld, trg.getPoint(), radius, kWallInnerRadius);
-		GameObject *go;
-		it.first(&go);
-		while (go) {
-			addTarget(new SpellTarget(go));
-			it.next(&go);
-		}
+		appendTargets(it);
 		break;
 	}
 	case keAreaStorm: {
 		radius = kStormSpellRadius;
 		CircularObjectIterator  it(currentWorld, trg.getPoint(), radius);
-		GameObject *go;
-		it.first(&go);
-		while (go) {
-			addTarget(new SpellTarget(go));
-			it.next(&go);
-		}
+		appendTargets(it);
 		break;
 	}
 	case keAreaCone: {
@@ -333,12 +291,7 @@ void SpellStuff::buildTargetList(GameObject *caster, SpellTarget &trg) {
 		setMagnitude(orth, kConeSpellWidth / 2);
 		tBase = caster->getWorldLocation() + (isActor(caster) ? (tVect / 32) : TilePoint(0, 0, 0));
 		TriangularObjectIterator    it(currentWorld, tBase, tBase + tVect - orth, tBase + tVect + orth);
-		GameObject *go;
-		it.first(&go);
-		while (go) {
-			addTarget(new SpellTarget(go));
-			it.next(&go);
-		}
+		appendTargets(it);
 		break;
 	}
 	case keAreaWave: {
@@ -351,12 +304,7 @@ void SpellStuff::buildTargetList(GameObject *caster, SpellTarget &trg) {
 		setMagnitude(orth, kWaveSpellWidth / 2);
 		tBase = caster->getWorldLocation() + (isActor(caster) ? (tVect / 32) : TilePoint(0, 0, 0));
 		TriangularObjectIterator    it(currentWorld, tBase, tBase + tVect - orth, tBase + tVect + orth);
-		GameObject *go;
-		it.first(&go);
-		while (go) {
-			addTarget(new SpellTarget(go));
-			it.next(&go);
-		}
+		appendTargets(it);
 		break;
 	}
 	}
@@ -858,6 +806,26 @@ void Effectron::bump() {
 
 //-----------------------------------------------------------------------
 // clone of tileSlopeHeight()
+static bool effectSupportHeight(TileInfo *ti, const StandingTileInfo &sti, const TilePoint &pt,
+								const TilePoint &subTile, int16 &supportHeight) {
+	int32 subTileTerrain = ti->attrs.testTerrain(calcSubTileMask(subTile.u, subTile.v));
+	if (subTileTerrain & kTerrainInsubstantial)
+		return false;
+	else if (subTileTerrain & kTerrainRaised)
+		// calculate height of raised surface
+		supportHeight = sti.surfaceHeight + ti->attrs.terrainHeight;
+	else if (subTileTerrain & kTerrainWater)
+		// calculate depth of water
+		supportHeight = sti.surfaceHeight - ti->attrs.terrainHeight;
+	else
+		// calculate height of unraised surface
+		supportHeight =
+			sti.surfaceHeight +
+			ptHeight(TilePoint(pt.u & kTileUVMask, pt.v & kTileUVMask, 0), ti->attrs.cornerHeight);
+
+	return true;
+}
+
 int16 tileNopeHeight(
     const TilePoint &pt,
     Effectron *obj,
@@ -949,54 +917,28 @@ int16 tileNopeHeight(
 		if ((p = metaPtr->fetchPlatform(mapNum, i)) == nullptr)
 			continue;
 
-		if (p->flags & kPlVisible) {
-			TileInfo        *ti;
-			StandingTileInfo sti;
+		if (!(p->flags & kPlVisible))
+			continue;
+		TileInfo *ti;
+		StandingTileInfo sti;
 
-			//  Get the tile, and its base height
-			ti =    p->fetchTAGInstance(
-			            mapNum,
-			            coords,
-			            origin,
-			            sti);
+		//  Get the tile, and its base height
+		ti = p->fetchTAGInstance(mapNum, coords, origin, sti);
 
-			if (ti) {
-				int32 subTileTerrain =
-				    ti->attrs.testTerrain(calcSubTileMask(subTile.u,
-				                          subTile.v));
-				if (subTileTerrain & kTerrainInsubstantial)
-					continue;
-				else if (subTileTerrain & kTerrainRaised)
-					// calculate height of raised surface
-					supportHeight = sti.surfaceHeight +
-					                ti->attrs.terrainHeight;
-				else if (subTileTerrain & kTerrainWater)
-					// calculate depth of water
-					supportHeight = sti.surfaceHeight -
-					                ti->attrs.terrainHeight;
-				else
-					// calculate height of unraised surface
-					supportHeight = sti.surfaceHeight +
-					                ptHeight(TilePoint(pt.u & kTileUVMask,
-					                                   pt.v & kTileUVMask,
-					                                   0),
-					                         ti->attrs.cornerHeight);
+		if (!ti)
+			continue;
+		if (!effectSupportHeight(ti, sti, pt, subTile, supportHeight))
+			continue;
 
-				//  See if the tile is a potential supporting surface
-				if (supportHeight <= pt.z + obj->hgtCall()
-				        &&  supportHeight >= highestSupportHeight
-				        && (ti->combinedTerrainMask() &
-				            (kTerrainSurface | kTerrainRaised))) {
-					highestTile = sti;
-					highestSupportHeight = supportHeight;
-				} else if (highestTile.surfaceTile == nullptr &&
-				           supportHeight <= lowestSupportHeight &&
-				           (ti->combinedTerrainMask() &
-				            (kTerrainSurface | kTerrainRaised))) {
-					lowestTile = sti;
-					lowestSupportHeight = supportHeight;
-				}
-			}
+		//  See if the tile is a potential supporting surface
+		if (supportHeight <= pt.z + obj->hgtCall() && supportHeight >= highestSupportHeight &&
+			(ti->combinedTerrainMask() & (kTerrainSurface | kTerrainRaised))) {
+			highestTile = sti;
+			highestSupportHeight = supportHeight;
+		} else if (highestTile.surfaceTile == nullptr && supportHeight <= lowestSupportHeight &&
+				   (ti->combinedTerrainMask() & (kTerrainSurface | kTerrainRaised))) {
+			lowestTile = sti;
+			lowestSupportHeight = supportHeight;
 		}
 	}
 

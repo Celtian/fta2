@@ -232,31 +232,55 @@ void MidiParser::advanceTracking(uint8 subtrack, uint32 eventTick, uint32 eventT
 }
 
 bool MidiParser::processTimedEvent(EventInfo &info, uint32 endTime, uint32 eventTime) {
-	if (!info.noop) {
-		// Process the next info.
-		if (info.event < 0x80) {
-			warning("Bad command or running status %02X", info.event);
-			_position.stopTracking();
-			return false;
-		}
+	if (info.noop)
+		return true;
 
-		if (info.command() == 0x8) {
-			activeNote(info.channel(), info.basic.param1, false);
-		} else if (info.command() == 0x9) {
-			if (info.length > 0)
-				hangingNote(info.channel(), info.basic.param1,
-							info.length * _psecPerTick - (endTime - eventTime));
-			else
-				activeNote(info.channel(), info.basic.param1, true);
-		}
-
-		// Player::metaEvent() in SCUMM will delete the parser object,
-		// so return immediately if that might have happened.
-		bool ret = processEvent(info);
-		if (!ret)
-			return false;
+	// Process the next info.
+	if (info.event < 0x80) {
+		warning("Bad command or running status %02X", info.event);
+		_position.stopTracking();
+		return false;
 	}
+
+	if (info.command() == 0x8) {
+		activeNote(info.channel(), info.basic.param1, false);
+	} else if (info.command() == 0x9) {
+		if (info.length > 0)
+			hangingNote(info.channel(), info.basic.param1,
+						info.length * _psecPerTick - (endTime - eventTime));
+		else
+			activeNote(info.channel(), info.basic.param1, true);
+	}
+
+	// Player::metaEvent() in SCUMM will delete the parser object,
+	// so return immediately if that might have happened.
+	bool ret = processEvent(info);
+	if (!ret)
+		return false;
+
 	return true;
+}
+
+bool MidiParser::loopBeforeEvent(uint32 eventTick, uint32 eventTime, uint32 endTime) {
+	if (_loopStartPoint == 0xFFFFFFFF && _loopStartPointMs != 0xFFFFFFFF &&
+		eventTime >= _loopStartPointMs) {
+		_loopStartPoint = eventTick;
+	}
+
+	if (_loopStartPoint != 0xFFFFFFFF && _loopEndPoint != 0) {
+		uint32 endTick =
+			(endTime - _position._lastEventTime) / _psecPerTick + _position._lastEventTick;
+
+		if ((_loopEndPoint != 0xFFFFFFFF && eventTick > _loopEndPoint && endTick > _loopEndPoint) ||
+			(eventTime > _loopEndPointMs && endTime > _loopEndPointMs)) {
+			// Loop
+			jumpToTick(_loopStartPoint);
+			_abortParse = true;
+			return true;
+		}
+	}
+
+	return false;
 }
 
 void MidiParser::onTimer() {
@@ -284,21 +308,8 @@ void MidiParser::onTimer() {
 		eventTick = _position._subtracks[subtrack]._lastEventTick + info.delta;
 		eventTime = _position._lastEventTime + (eventTick - _position._lastEventTick) * _psecPerTick;
 
-		if (_loopStartPoint == 0xFFFFFFFF && _loopStartPointMs != 0xFFFFFFFF && eventTime >= _loopStartPointMs) {
-			_loopStartPoint = eventTick;
-		}
-
-		if (_loopStartPoint != 0xFFFFFFFF && _loopEndPoint != 0) {
-			uint32 endTick = (endTime - _position._lastEventTime) / _psecPerTick + _position._lastEventTick;
-
-			if ((_loopEndPoint != 0xFFFFFFFF && eventTick > _loopEndPoint && endTick > _loopEndPoint) ||
-					(eventTime > _loopEndPointMs && endTime > _loopEndPointMs)) {
-				// Loop
-				jumpToTick(_loopStartPoint);
-				_abortParse = true;
-				break;
-			}
-		}
+		if (loopBeforeEvent(eventTick, eventTime, endTime))
+			break;
 
 		if (eventTime > endTime)
 			break;
@@ -405,41 +416,49 @@ bool MidiParser::processSysEx(const EventInfo &info, bool fireEvents) {
 	return true;
 }
 
+void MidiParser::finishTrack(const EventInfo &info, bool fireEvents) {
+	// All subtracks have finished playing
+	if (_loopStartPoint != 0xFFFFFFFF && _loopEndPoint == 0) {
+		jumpToTick(_loopStartPoint);
+	} else if (_autoLoop) {
+		jumpToTick(0);
+	} else {
+		stopPlaying();
+		if (fireEvents)
+			sendMetaEventToDriver(info.ext.type, info.ext.data, (uint16)info.length);
+	}
+	return;
+}
+
+bool MidiParser::processMetaEvent(const EventInfo &info, bool fireEvents) {
+	// META event
+	bool sendEventToDriver = true;
+	if (info.ext.type == 0x2F) {
+		// End of Track must be processed by us,
+		// as well as sending it to the output device.
+		_position.stopTracking(info.subtrack);
+		if (!_position.isTracking()) {
+			finishTrack(info, fireEvents);
+			return false;
+		}
+		// Do not send End of Track to driver when there are
+		// still subtracks playing
+		sendEventToDriver = false;
+	} else if (info.ext.type == 0x51) {
+		if (info.length >= 3) {
+			setTempo(info.ext.data[0] << 16 | info.ext.data[1] << 8 | info.ext.data[2]);
+		}
+	}
+	if (fireEvents && sendEventToDriver)
+		sendMetaEventToDriver(info.ext.type, info.ext.data, (uint16)info.length);
+	return true;
+}
+
 bool MidiParser::processEvent(const EventInfo &info, bool fireEvents) {
 	if (info.event == 0xF0) {
 		return processSysEx(info, fireEvents);
 	} else if (info.event == 0xFF) {
-		// META event
-		bool sendEventToDriver = true;
-		if (info.ext.type == 0x2F) {
-			// End of Track must be processed by us,
-			// as well as sending it to the output device.
-			_position.stopTracking(info.subtrack);
-			if (!_position.isTracking()) {
-				// All subtracks have finished playing
-				if (_loopStartPoint != 0xFFFFFFFF && _loopEndPoint == 0) {
-					jumpToTick(_loopStartPoint);
-				}
-				else if (_autoLoop) {
-					jumpToTick(0);
-				}
-				else {
-					stopPlaying();
-					if (fireEvents)
-						sendMetaEventToDriver(info.ext.type, info.ext.data, (uint16)info.length);
-				}
-				return false;
-			}
-			// Do not send End of Track to driver when there are
-			// still subtracks playing
-			sendEventToDriver = false;
-		} else if (info.ext.type == 0x51) {
-			if (info.length >= 3) {
-				setTempo(info.ext.data[0] << 16 | info.ext.data[1] << 8 | info.ext.data[2]);
-			}
-		}
-		if (fireEvents && sendEventToDriver)
-			sendMetaEventToDriver(info.ext.type, info.ext.data, (uint16)info.length);
+		return processMetaEvent(info, fireEvents);
 	} else {
 		if (fireEvents)
 			sendToDriver(info.event, info.basic.param1, info.basic.param2);
@@ -649,6 +668,14 @@ void MidiParser::hangAllActiveNotes() {
 	_position = currentPos;
 }
 
+void MidiParser::restoreTracking(const Tracker &position, EventInfo *event,
+								 const EventInfo *subtracks) {
+	_position = position;
+	_nextEvent = event;
+	for (int i = 0; i < _numSubtracks[_activeTrack]; i++)
+		_nextSubtrackEvents[i] = subtracks[i];
+}
+
 bool MidiParser::jumpToTick(uint32 tick, bool fireEvents, bool stopNotes, bool dontSendNoteOn) {
 	if (_activeTrack >= _numTracks || _pause)
 		return false;
@@ -689,11 +716,7 @@ bool MidiParser::jumpToTick(uint32 tick, bool fireEvents, bool stopNotes, bool d
 				_position.stopTracking(info.subtrack);
 				if (!_position.isTracking()) {
 					// This means that we failed to find the right tick.
-					_position = currentPos;
-					_nextEvent = currentEvent;
-					for (int i = 0; i < _numSubtracks[_activeTrack]; i++) {
-						_nextSubtrackEvents[i]  = currentSubtrackEvents[i];
-					}
+					restoreTracking(currentPos, currentEvent, currentSubtrackEvents);
 					_jumpingToTick = false;
 					return false;
 				}
@@ -717,18 +740,10 @@ bool MidiParser::jumpToTick(uint32 tick, bool fireEvents, bool stopNotes, bool d
 				targetSubtrackEvents[i]  = _nextSubtrackEvents[i];
 			}
 
-			_position = currentPos;
-			_nextEvent = currentEvent;
-			for (int i = 0; i < _numSubtracks[_activeTrack]; i++) {
-				_nextSubtrackEvents[i] = currentSubtrackEvents[i];
-			}
+			restoreTracking(currentPos, currentEvent, currentSubtrackEvents);
 			hangAllActiveNotes();
 
-			_position = targetPosition;
-			_nextEvent = targetEvent;
-			for (int i = 0; i < _numSubtracks[_activeTrack]; i++) {
-				_nextSubtrackEvents[i] = targetSubtrackEvents[i];
-			}
+			restoreTracking(targetPosition, targetEvent, targetSubtrackEvents);
 		}
 	}
 

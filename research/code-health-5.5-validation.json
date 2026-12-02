@@ -1,0 +1,668 @@
+{
+  "date": "2026-12-02",
+  "baseline_commit": "6505d2f99ad02f6606147f90e2baa8b545ec45c2",
+  "purpose": "Raise every measured file to Code Health 5.5 or above while preserving behavior.",
+  "threshold": 5.5,
+  "threshold_passed": true,
+  "measurement": {
+    "scope": "All .cpp, .h and .py files under src/, tests/ and tools/.",
+    "attempted": 296,
+    "scored": 244,
+    "unscored": 52,
+    "minimum": 5.5
+  },
+  "original_files": [
+    {
+      "path": "src/saga2/dispnode.cpp",
+      "before": 5.01,
+      "after": 5.52
+    },
+    {
+      "path": "src/saga2/interp.cpp",
+      "before": 5.01,
+      "after": 5.5
+    },
+    {
+      "path": "src/saga2/sagafunc.cpp",
+      "before": 5.04,
+      "after": 5.69
+    },
+    {
+      "path": "src/saga2/speech.cpp",
+      "before": 5.04,
+      "after": 6.21
+    },
+    {
+      "path": "src/platform/runtime.cpp",
+      "before": 5.05,
+      "after": 5.58
+    },
+    {
+      "path": "src/saga2/tile_render.cpp",
+      "before": 5.05,
+      "after": 5.52
+    },
+    {
+      "path": "src/saga2/panel.cpp",
+      "before": 5.07,
+      "after": 5.56
+    },
+    {
+      "path": "src/saga2/path.cpp",
+      "before": 5.08,
+      "after": 5.82
+    },
+    {
+      "path": "src/saga2/spelcast.cpp",
+      "before": 5.08,
+      "after": 5.9
+    },
+    {
+      "path": "src/audio/nuked.cpp",
+      "before": 5.09,
+      "after": 5.55
+    },
+    {
+      "path": "src/saga2/actor_prototype.cpp",
+      "before": 5.1,
+      "after": 5.91
+    },
+    {
+      "path": "src/saga2/objects.cpp",
+      "before": 5.1,
+      "after": 5.56
+    },
+    {
+      "path": "src/saga2/path_terrain.cpp",
+      "before": 5.1,
+      "after": 6.12
+    },
+    {
+      "path": "src/saga2/tile_pick.cpp",
+      "before": 5.11,
+      "after": 5.65
+    },
+    {
+      "path": "src/saga2/motion_walk.cpp",
+      "before": 5.12,
+      "after": 5.79
+    },
+    {
+      "path": "src/saga2/terrain.cpp",
+      "before": 5.15,
+      "after": 5.65
+    },
+    {
+      "path": "src/saga2/actor_behavior.cpp",
+      "before": 5.18,
+      "after": 5.63
+    },
+    {
+      "path": "src/saga2/tilemode.cpp",
+      "before": 5.2,
+      "after": 5.5
+    },
+    {
+      "path": "src/audio/midiparser.cpp",
+      "before": 5.23,
+      "after": 5.54
+    },
+    {
+      "path": "src/audio/miles_adlib.cpp",
+      "before": 5.24,
+      "after": 5.5
+    },
+    {
+      "path": "src/platform/probe_sidebar.cpp",
+      "before": 5.25,
+      "after": 5.75
+    },
+    {
+      "path": "src/saga2/gtext.cpp",
+      "before": 5.25,
+      "after": 5.55
+    },
+    {
+      "path": "src/platform/widescreen_probe.cpp",
+      "before": 5.3,
+      "after": 5.52
+    },
+    {
+      "path": "src/saga2/motion_archive.cpp",
+      "before": 5.31,
+      "after": 5.62
+    },
+    {
+      "path": "src/saga2/container_view.cpp",
+      "before": 5.36,
+      "after": 5.69
+    },
+    {
+      "path": "src/saga2/sprite.cpp",
+      "before": 5.38,
+      "after": 5.94
+    },
+    {
+      "path": "src/platform/localization_probe.cpp",
+      "before": 5.42,
+      "after": 5.51
+    },
+    {
+      "path": "src/saga2/path_nearby.cpp",
+      "before": 5.43,
+      "after": 5.73
+    },
+    {
+      "path": "src/saga2/uidialog.cpp",
+      "before": 5.43,
+      "after": 5.99
+    },
+    {
+      "path": "src/saga2/gdraw.cpp",
+      "before": 5.44,
+      "after": 5.6
+    },
+    {
+      "path": "src/saga2/gtextbox.cpp",
+      "before": 5.44,
+      "after": 5.65
+    },
+    {
+      "path": "src/saga2/motion.cpp",
+      "before": 5.48,
+      "after": 5.55
+    }
+  ],
+  "lowest_scores": [
+    {
+      "path": "src/audio/miles_adlib.cpp",
+      "score": 5.5
+    },
+    {
+      "path": "src/saga2/interp.cpp",
+      "score": 5.5
+    },
+    {
+      "path": "src/saga2/tilemode.cpp",
+      "score": 5.5
+    },
+    {
+      "path": "src/platform/localization_probe.cpp",
+      "score": 5.51
+    },
+    {
+      "path": "src/saga2/intrface.cpp",
+      "score": 5.51
+    },
+    {
+      "path": "src/saga2/objproto.cpp",
+      "score": 5.51
+    },
+    {
+      "path": "src/platform/widescreen_probe.cpp",
+      "score": 5.52
+    },
+    {
+      "path": "src/saga2/dispnode.cpp",
+      "score": 5.52
+    },
+    {
+      "path": "src/saga2/tile_render.cpp",
+      "score": 5.52
+    },
+    {
+      "path": "src/audio/midiparser.cpp",
+      "score": 5.54
+    },
+    {
+      "path": "src/audio/nuked.cpp",
+      "score": 5.55
+    },
+    {
+      "path": "src/saga2/gtext.cpp",
+      "score": 5.55
+    },
+    {
+      "path": "src/saga2/motion.cpp",
+      "score": 5.55
+    },
+    {
+      "path": "src/saga2/objects.cpp",
+      "score": 5.56
+    },
+    {
+      "path": "src/saga2/panel.cpp",
+      "score": 5.56
+    },
+    {
+      "path": "src/platform/probe.cpp",
+      "score": 5.58
+    },
+    {
+      "path": "src/platform/runtime.cpp",
+      "score": 5.58
+    },
+    {
+      "path": "src/saga2/gdraw.cpp",
+      "score": 5.6
+    },
+    {
+      "path": "src/saga2/motion_archive.cpp",
+      "score": 5.62
+    },
+    {
+      "path": "src/saga2/vwdraw.cpp",
+      "score": 5.62
+    }
+  ],
+  "full_local_measurement": ".cache/health55/scores.json",
+  "measurement_note": "File-level metric. All modified headers are included. No metric suppressions, threshold/rule changes or dependency upgrades.",
+  "source_sha256": {
+    "src/audio/midiparser.cpp": "163f2cb1f6913a9eaaaa5c0277836049d15ff368301adb94bc079dd5ded5a1a4",
+    "src/audio/midiparser.h": "50c6bdf9a8ed3ca748362e03b6954018df12c09b3d9c7a1c787e2091733dd2e1",
+    "src/audio/miles_adlib.cpp": "e67244fe34d2995af08e3e7ef279dc6176edb85d461641844684b2e2dfcbe16e",
+    "src/audio/nuked.cpp": "55eef0b09217a9baf8a1239b9682e7c9e392aed1780f3d81b181667d08d99a50",
+    "src/platform/localization_probe.cpp": "6cad838f172b0202a6917e6b7034ee6bccac10561900b2eff1327ac95c1a37e5",
+    "src/platform/probe_sidebar.cpp": "e4e8d8ef2c56367eef24099818553a58e9ed43f1c809352c94620a00ef8e149d",
+    "src/platform/runtime.cpp": "2b142708c55444b1cefd37731ca520d38d6a35e4d4d0203a688f7abfb9f854d1",
+    "src/platform/runtime.h": "2d72b26c88b7a1d686730b1dbb255d672fa01d962d9ef1bd84e39bb09c59ff04",
+    "src/platform/widescreen_probe.cpp": "f5a3eae3e09a0345ac04dbc562093c23c8a62a60552d90de1aa0e5179772b147",
+    "src/platform/widescreen_probe_internal.h": "e5f21e25c7f33b222320c4b47170b6da35eda42df71536b3791fae04c6627a42",
+    "src/saga2/actor.h": "57f28d33230d4e6ebc84216d02d78dcc091ee7b903255d8e967422fb40b356cd",
+    "src/saga2/actor_behavior.cpp": "742efe3a937e8ed3294b6e435cad47a90c7e0c2ad3fda340654deb6ff2dc08e3",
+    "src/saga2/actor_prototype.cpp": "213ce8752f8ea2b7157518c05d7c7308117788b5d520a4d2aa8cbafaaf262708",
+    "src/saga2/container_view.cpp": "1b3c145ff5b7e1cf62a258258d9512d1f200c3e3069fa44d70e149f70597d075",
+    "src/saga2/dispnode.cpp": "1cf0e0eb6c5ac6aa9682460f323acc0ac15d597d31a723eba7ffabacf093cbaf",
+    "src/saga2/gdraw.cpp": "6a4cb2abc422243778c3e70bf3606d81bd083c893953b19bb891165aa536732d",
+    "src/saga2/gdraw.h": "f39dd15936de5c4a0f7b294a81c26a5edcf652cd8d2c29e71670dffba61998de",
+    "src/saga2/gtext.cpp": "de5cd3b03c2991d91aaaf404011383b1aee91cea4d79c31f3e26384ad4a72bbd",
+    "src/saga2/gtextbox.cpp": "9de61556f1040f4be0f41d8f3b3330da5eb1f0d76df3dc41d5700b55963c7a66",
+    "src/saga2/gtextbox.h": "94022e80d4164eaf681044876cb3bd8a3b7fe07cd98687c0830544396aff02da",
+    "src/saga2/interp.cpp": "af08e4d32a8419d7335ec8cf9364579138e81cf69d20aa56515fdf9448ad5461",
+    "src/saga2/motion.cpp": "79f6742a3089f5e011c88b8860265247fec334f268dcc730610cfd39e9d7e382",
+    "src/saga2/motion.h": "50d53c7f78def0b1d3bebb58fda11c580a0a68a5b6e5f23791b710b5a0323533",
+    "src/saga2/motion_archive.cpp": "e0fb06d44b1f30c1e17b9fef8d2b02c050c9125a3413594202605f705be588f0",
+    "src/saga2/motion_walk.cpp": "8ce2b8e9ae950fb2791732de08c0bad1798eb69bf8d81b8babe67cfbb27093e8",
+    "src/saga2/objects.cpp": "0935cf062ad186bf3c2aa7726444bae529438af1f89326fede82226ac53f429d",
+    "src/saga2/panel.cpp": "e8cf94cba4ca5f57230d7b6607c456e761e5360ac5a99f67ee627f1785db90ee",
+    "src/saga2/panel.h": "f0355a09507c68475ef8e5920cae33ac994c8393d1b881e214474affcead92fb",
+    "src/saga2/path.cpp": "836814e70f18eede5ff81494c0657758da2e173b7a8a5a85514a748f9500a781",
+    "src/saga2/path_nearby.cpp": "55142acfaea1e25c192932ca0b4f9765a4ac0ee56214261c53d2d90bef58dc55",
+    "src/saga2/path_terrain.cpp": "34ac8a0d7cd4398d401d1411a7930dd4cdef570c83c5f2549c09a6a35d8a881a",
+    "src/saga2/sagafunc.cpp": "794eb3275e17dbe40f3fba9516fffb1a470acb56e13d060019186da858bdcb6a",
+    "src/saga2/script.h": "37841bd82cb980fccf34d23525f77b60b8a24b34e373dffd49f8aa1ab3ce1ae2",
+    "src/saga2/speech.cpp": "680f4fd086d4832197484fcb668a6dc4aba3a551add0013daa4b9ceb6dea7b7a",
+    "src/saga2/spelcast.cpp": "a8e4d50d3fc99deb5d99e8414c1edf9ff4437d3ae5ed6dd297706ff821e9fd1f",
+    "src/saga2/spellbuk.h": "bd5300fccb4a6bc488f9dc41c051812dbb611cf95d07df57fcd30df466ea0f6e",
+    "src/saga2/sprite.cpp": "1f595792c306fe257af44d1003ae8e28abb31369a0467909cc207b8408b68d40",
+    "src/saga2/terrain.cpp": "afff818078baa57785d668a7f11a823e4ebde0fa4456a8ba371a67cbf36417f0",
+    "src/saga2/tile_pick.cpp": "2ace4f9ed74845e73d9ecbe7479fd7c31731218d91e9a0a914df47a4afb7a7dc",
+    "src/saga2/tile_render.cpp": "0959baa4d05edc116ef87928fcab26a44fc8f900f2ff86fcec9772068de05899",
+    "src/saga2/tilemode.cpp": "c93044a510899ce6949679be91fb53f8223867aa2d95bbfa837c19bacf44f522",
+    "src/saga2/uidialog.cpp": "fbfbabe3a2c0210fd1bc689cf1630e4d54417cc423053092150d6c490fb28f0c"
+  },
+  "changes": [
+    "Separate object appearance retirement, ripped-roof rejection, sprite composite bounds, masked rows, text styles/selection and dialogue line/button layout.",
+    "Share metatile edge resolution across drawing/masking, terrain line sweep state and opacity/debug steps, path collision bounds, initial cells, obstacle volumes and nearby-site visibility.",
+    "Use explicit early rejection and shared effect-chain/target traversal for spell support and area targets; preserve callback order and target-list ownership.",
+    "Separate actor special attacks, death-animation eligibility, proactive sensing, damage dice/armor, strike reactions, equipment state and inactive lifecycle checks.",
+    "Share pointer press/focus delivery and panel initialization; keep map shortcut bindings explicit and separate combat transitions from input dispatch.",
+    "Use explicit typed binary-op handlers, ordered thread wake-up/dispatch helpers, script sensing/format/payment steps and speech creation.",
+    "Share motion interaction completion and closest-TAI geometry; separate stair animation phases and walk-state serialization without changing chunk layouts.",
+    "Separate MIDI timed/meta/SysEx/loop phases and tracker restoration; preserve driver calls and playback/seek order.",
+    "Use OPL3 envelope guards and shared clock/key operations; separate Miles volume, operator levels and pitch with their original integer widths.",
+    "Separate sidebar and live Options test cases with owning fixture state; preserve every case, capture, counter and assertion in the same order."
+  ],
+  "validation": {
+    "linux_release_build": {
+      "status": "passed",
+      "log": ".cache/health55/build-final.log"
+    },
+    "linux_release_public_tests": {
+      "passed": 12,
+      "total": 12,
+      "log": ".cache/health55/ctest.log"
+    },
+    "linux_asan_lsan_build": {
+      "status": "passed",
+      "log": ".cache/health55/asan-build.log"
+    },
+    "linux_asan_lsan_public_tests": {
+      "passed": 12,
+      "total": 12,
+      "log": ".cache/health55/asan-ctest.log"
+    },
+    "sanitizer_environment": "ASAN_OPTIONS=detect_leaks=1:halt_on_error=1. Host execution permits LeakSanitizer thread inspection. Public tests use an isolated .cache TMPDIR and ignore global/system Git configuration.",
+    "original_data_integrations": {
+      "release": {
+        "classic_processes": 2,
+        "widescreen_processes": 2,
+        "localization_processes": 2
+      },
+      "asan_lsan": {
+        "classic_processes": 2,
+        "widescreen_processes": 2,
+        "localization_processes": 2
+      },
+      "localization_voice_archive": "Verified local English CD archive; no download."
+    },
+    "original_death_callbacks": {
+      "status": "passed",
+      "cases": 8,
+      "report": ".cache/health55/death/validation.json"
+    },
+    "baseline_comparison": {
+      "prior_source_fingerprints_match_baseline_commit": true,
+      "comparisons": [
+        {
+          "baseline": "health5/classic",
+          "candidate": "health55/classic",
+          "identical_images": 664,
+          "identical_metadata_files": 44,
+          "identical_saves": 34,
+          "identical_chunks": 1052
+        },
+        {
+          "baseline": "health5/wide",
+          "candidate": "health55/wide",
+          "identical_images": 834,
+          "identical_metadata_files": 46,
+          "identical_saves": 44,
+          "identical_chunks": 1362
+        },
+        {
+          "baseline": "health5/localization",
+          "candidate": "health55/localization",
+          "identical_images": 1462,
+          "identical_metadata_files": 4,
+          "identical_saves": 12,
+          "identical_chunks": 380
+        }
+      ],
+      "report": ".cache/health55/baseline-comparison.json"
+    },
+    "release_sanitizer_comparison": {
+      "comparisons": [
+        {
+          "baseline": "health55/classic",
+          "candidate": "health55/asan-classic",
+          "identical_images": 664,
+          "identical_metadata_files": 44,
+          "identical_saves": 34,
+          "identical_chunks": 1052
+        },
+        {
+          "baseline": "health55/wide",
+          "candidate": "health55/asan-wide",
+          "identical_images": 834,
+          "identical_metadata_files": 46,
+          "identical_saves": 44,
+          "identical_chunks": 1362
+        },
+        {
+          "baseline": "health55/localization",
+          "candidate": "health55/asan-localization",
+          "identical_images": 1462,
+          "identical_metadata_files": 4,
+          "identical_saves": 12,
+          "identical_chunks": 380
+        }
+      ],
+      "report": ".cache/health55/asan-comparison.json"
+    },
+    "reference": {
+      "revision": "1a3e816afd5ddc41cc2a5c51a5da292e6d61758c",
+      "rebuilt": true,
+      "fresh_run": true,
+      "comparisons": {
+        "reference-parity": {
+          "screenshots": {
+            "initial.ppm": "821968ab5384f1f1189f2c083419242392f923f3315a4becbe1b774e943725bd",
+            "controlled.ppm": "49d7cdc419622a7ba43478ce89da3d881d8ff56ee30b5271e49f17a1420c4970"
+          },
+          "simulation": {
+            "initial": {
+              "frame": 1,
+              "actor": 32768,
+              "u": 13258,
+              "v": 12521,
+              "z": 8,
+              "rng": 888809617
+            },
+            "moved": {
+              "frame": 180,
+              "actor": 32768,
+              "u": 13258,
+              "v": 12513,
+              "z": 8,
+              "rng": 1260233905
+            },
+            "switched": {
+              "frame": 190,
+              "actor": 32769,
+              "u": 13249,
+              "v": 12497,
+              "z": 8,
+              "rng": 3004664737
+            },
+            "saved": {
+              "frame": 220,
+              "actor": 32769,
+              "u": 13249,
+              "v": 12497,
+              "z": 8,
+              "rng": 81644917
+            }
+          },
+          "save_chunks": {
+            "fta2.999": 30,
+            "fta2.001": 30
+          },
+          "intentional_about_icon_pixels": {
+            "initial.ppm": 113,
+            "controlled.ppm": 113
+          }
+        },
+        "reference-parity-restart": {
+          "screenshots": {
+            "initial.ppm": "821968ab5384f1f1189f2c083419242392f923f3315a4becbe1b774e943725bd",
+            "controlled.ppm": "49d7cdc419622a7ba43478ce89da3d881d8ff56ee30b5271e49f17a1420c4970"
+          },
+          "simulation": {
+            "initial": {
+              "frame": 1,
+              "actor": 32768,
+              "u": 13258,
+              "v": 12521,
+              "z": 8,
+              "rng": 888809617
+            },
+            "moved": {
+              "frame": 180,
+              "actor": 32768,
+              "u": 13258,
+              "v": 12513,
+              "z": 8,
+              "rng": 1260233905
+            },
+            "switched": {
+              "frame": 190,
+              "actor": 32769,
+              "u": 13249,
+              "v": 12497,
+              "z": 8,
+              "rng": 3004664737
+            },
+            "saved": {
+              "frame": 220,
+              "actor": 32769,
+              "u": 13249,
+              "v": 12497,
+              "z": 8,
+              "rng": 81644917
+            }
+          },
+          "save_chunks": {
+            "fta2.999": 30,
+            "fta2.001": 30
+          },
+          "intentional_about_icon_pixels": {
+            "initial.ppm": 113,
+            "controlled.ppm": 113
+          }
+        },
+        "asan-reference-parity": {
+          "screenshots": {
+            "initial.ppm": "821968ab5384f1f1189f2c083419242392f923f3315a4becbe1b774e943725bd",
+            "controlled.ppm": "49d7cdc419622a7ba43478ce89da3d881d8ff56ee30b5271e49f17a1420c4970"
+          },
+          "simulation": {
+            "initial": {
+              "frame": 1,
+              "actor": 32768,
+              "u": 13258,
+              "v": 12521,
+              "z": 8,
+              "rng": 888809617
+            },
+            "moved": {
+              "frame": 180,
+              "actor": 32768,
+              "u": 13258,
+              "v": 12513,
+              "z": 8,
+              "rng": 1260233905
+            },
+            "switched": {
+              "frame": 190,
+              "actor": 32769,
+              "u": 13249,
+              "v": 12497,
+              "z": 8,
+              "rng": 3004664737
+            },
+            "saved": {
+              "frame": 220,
+              "actor": 32769,
+              "u": 13249,
+              "v": 12497,
+              "z": 8,
+              "rng": 81644917
+            }
+          },
+          "save_chunks": {
+            "fta2.999": 30,
+            "fta2.001": 30
+          },
+          "intentional_about_icon_pixels": {
+            "initial.ppm": 113,
+            "controlled.ppm": 113
+          }
+        },
+        "asan-reference-parity-restart": {
+          "screenshots": {
+            "initial.ppm": "821968ab5384f1f1189f2c083419242392f923f3315a4becbe1b774e943725bd",
+            "controlled.ppm": "49d7cdc419622a7ba43478ce89da3d881d8ff56ee30b5271e49f17a1420c4970"
+          },
+          "simulation": {
+            "initial": {
+              "frame": 1,
+              "actor": 32768,
+              "u": 13258,
+              "v": 12521,
+              "z": 8,
+              "rng": 888809617
+            },
+            "moved": {
+              "frame": 180,
+              "actor": 32768,
+              "u": 13258,
+              "v": 12513,
+              "z": 8,
+              "rng": 1260233905
+            },
+            "switched": {
+              "frame": 190,
+              "actor": 32769,
+              "u": 13249,
+              "v": 12497,
+              "z": 8,
+              "rng": 3004664737
+            },
+            "saved": {
+              "frame": 220,
+              "actor": 32769,
+              "u": 13249,
+              "v": 12497,
+              "z": 8,
+              "rng": 81644917
+            }
+          },
+          "save_chunks": {
+            "fta2.999": 30,
+            "fta2.001": 30
+          },
+          "intentional_about_icon_pixels": {
+            "initial.ppm": 113,
+            "controlled.ppm": 113
+          }
+        }
+      },
+      "allowed_difference": "Existing 113-pixel About icon only."
+    },
+    "opl3_differential": {
+      "status": "passed",
+      "identical_four_channel_frames": 1200000,
+      "stereo_extension_modes": [
+        0,
+        1
+      ],
+      "sample_rates": [
+        22050,
+        48000,
+        49716
+      ],
+      "report": {
+        "0": {
+          "identical_four_channel_frames": 600000,
+          "sha256": "aaca8c5ea7129e2d115117358df609f7ca9018d03f0060a3e9ad13b684dff70d"
+        },
+        "1": {
+          "identical_four_channel_frames": 600000,
+          "sha256": "9e3652f1ca0a183ade17a4235584487396bf5776bf8af4884080406f5e13e583"
+        }
+      }
+    },
+    "midi_differential": {
+      "status": "passed",
+      "scenarios": 12,
+      "timer_steps": 6000,
+      "identical_emissions": 7158,
+      "digest": "2e7fba1a990150a2",
+      "report": ".cache/health55/differential/midi-result.json"
+    },
+    "original_files_verified_unchanged": 54,
+    "original_data_downloaded": false,
+    "miles_differential": {
+      "status": "passed",
+      "identical_stereo_frames": 204800,
+      "sha256": "34ceb946298f67c9c087385afaed2f1d870fd9604b530e42a1e49b64e203095c",
+      "checks": [
+        "polyphony",
+        "note-on/off",
+        "modulation",
+        "volume/expression",
+        "panning",
+        "pitch bend",
+        "source volume",
+        "user volume/scaling"
+      ]
+    }
+  },
+  "limitations": [
+    "Code Health is file-level: complex legacy methods and APIs remain.",
+    "Windows/MSVC, macOS and distribution packaging were not rerun for this pass; the previous Windows ZIP remains unchanged.",
+    "Automated dummy-SDL scenarios are not a full playthrough or manual hardware validation.",
+    "Development-alpha status is unchanged."
+  ]
+}

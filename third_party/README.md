@@ -11,6 +11,17 @@ The product is GPL-3.0-or-later. Original game data is neither relicensed nor in
 
 ## Changes to imported code
 
+The 2026-12-02 minimum-5.5 pass separates rendering bounds, terrain/path traversal,
+dialogue layout, actor lifecycle/combat phases, spell target/effect iteration,
+script arithmetic and native-call bridges, motion completion and archive phases.
+UI constructors and event phases share their common work. MIDI event/loop/restore
+steps, OPL3 envelope guards and Miles volume/level/pitch phases retain their
+original ordering and integer widths. Imported versions, licences, copyright
+headers, sample timing, RNG behavior and save layouts remain unchanged. The native
+scenario refactoring preserves its cases, captures, counters and assertions.
+See `research/code-health-5.5-validation.json` for the scores and executed
+integration, sanitizer, reference and differential checks.
+
 The 2026-12-02 minimum-5.0 pass separates UI event phases, follower sensing,
 equipment-use discovery, ready-container rendering, path terrain sweeps and
 backtracking, stair walking animation, script branch decoding and thread wake-up.

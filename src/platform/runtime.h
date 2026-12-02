@@ -540,6 +540,7 @@ class Mixer {
     std::function<void(float*, int)> _music;
     uint64 _musicNonzero = 0, _effectsNonzero = 0;
     bool _deterministic = false;
+    static uint64 mixChannel(Channel &channel, float *out, int frames, float volume);
     static void SDLCALL callback(void*, SDL_AudioStream*, int, int);
     void render(float*, int);
 

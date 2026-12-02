@@ -377,6 +377,8 @@ public:
   _mTask=nullptr;_actor=nullptr;
 	}
 
+	void collectObstacleVolumes();
+	void seedStartingCells(const TilePoint &startingCoords, uint8 pCross);
 	virtual void initialize();
 	int16 buildResultPath();
 	virtual void finish();           // completion method
@@ -641,62 +643,49 @@ PathRequest::PathRequest(Actor *a, int16 howSmart) {
 	_mTask->_pathFindTask = this;
 }
 
-void PathRequest::initialize() {
-	ProtoObj        *proto = _actor->proto();
-	TilePoint       startingCoords = _actor->getLocation();
-	int             uCoord, vCoord;
-	int             objectVolumes = 0;
-	int             nextAvailableLookupNode = 0;
-	int           curTileRegU,
-	              curTileRegV,
-	              minTileRegU,
-	              minTileRegV,
-	              maxTileRegU,
-	              maxTileRegV;
-	uint8 pCross = proto->crossSection;
+void PathRequest::seedStartingCells(const TilePoint &startingCoords, uint8 pCross) {
+	int minTileRegU, minTileRegV, maxTileRegU, maxTileRegV, curTileRegU, curTileRegV;
+	//  Compute the actor's tile region
+	minTileRegU = (startingCoords.u - pCross) >> kTileUVShift;
+	minTileRegV = (startingCoords.v - pCross) >> kTileUVShift;
+	maxTileRegU = (startingCoords.u + pCross + kTileUVMask) >> kTileUVShift;
+	maxTileRegV = (startingCoords.v + pCross + kTileUVMask) >> kTileUVShift;
 
-	_firstTick = gameTime,
-	_timeLimit = /*flags & run ? kTicksPerSecond / 4 :*/ kTicksPerSecond;
+	for (curTileRegU = minTileRegU; curTileRegU < maxTileRegU; curTileRegU++) {
+		for (curTileRegV = minTileRegV; curTileRegV < maxTileRegV; curTileRegV++) {
+			TilePoint quantizedCoords, offsetVector;
+			uint8 platform;
+			int16 dist, zDist, cost;
 
-	_fetchRadius =
-	    ((kTileUVSize / 2 + pCross) >> kTileUVShift) + 1;
+			//  Quantize this tile position to the tile center
+			quantizedCoords.u = (curTileRegU << kTileUVShift) + kTileUVSize / 2;
+			quantizedCoords.v = (curTileRegV << kTileUVShift) + kTileUVSize / 2;
+			quantizedCoords.z = startingCoords.z;
+			quantizedCoords.z = tileSlopeHeight(quantizedCoords, _actor, nullptr, &platform);
 
-	_dirMasks = maskComp->computeMask(pCross);
+			//  If the height difference is too great skip this tile
+			//  position
+			if (ABS(quantizedCoords.z - startingCoords.z) > kMaxStepHeight)
+				continue;
 
-	//  Set the best location to the starting location
-	_bestLoc.set(Nowhere.u, Nowhere.v, Nowhere.z);
+			//  Compute initial cost based upon the distance from the
+			//  starting location
+			offsetVector = quantizedCoords - startingCoords;
+			dist = offsetVector.quickHDistance();
+			zDist = ABS(offsetVector.z);
+			cost = dist + zDist;
 
-	//  Calculate where search cells will be projected onto map
-	_baseTileCoords.u = (startingCoords.u >> kTileUVShift) - searchCenter;
-	_baseTileCoords.v = (startingCoords.v >> kTileUVShift) - searchCenter;
-	_baseTileCoords.z = 0;
-
-	_baseCoords.u = _baseTileCoords.u << kTileUVShift;
-	_baseCoords.v = _baseTileCoords.v << kTileUVShift;
-	_baseCoords.z = 0;
-
-	//  Clear the priority queue
-	queue->clear();
-
-	//  Initialize the tile array
-	_tileArray->init(
-	    _actor->getMapNum(),
-	    TilePoint(
-	        _baseTileCoords.u - 2,
-	        _baseTileCoords.v - 2,
-	        0),
-	    TilePoint(
-	        searchDiameter + 4,
-	        searchDiameter + 4,
-	        0),
-	    (PathTilePosInfo *)pathTileArray,
-	    _subMetaFlags);
-
-	for (uCoord = 0; uCoord < searchDiameter; uCoord++) {
-		for (vCoord = 0; vCoord < searchDiameter; vCoord++)
-			volumeLookupTable[uCoord][vCoord] = nullptr;
+			//  Push this point
+			push(TilePoint(curTileRegU - _baseTileCoords.u, curTileRegV - _baseTileCoords.v,
+						   quantizedCoords.z),
+				 platform, cost, kDirInvalid, 0);
+		}
 	}
+}
 
+void PathRequest::collectObstacleVolumes() {
+	int objectVolumes = 0, nextAvailableLookupNode = 0;
+	int curTileRegU, curTileRegV, minTileRegU, minTileRegV, maxTileRegU, maxTileRegV;
 	RegionalObjectIterator  iter(
 	    currentWorld,
 	    _baseCoords,
@@ -775,62 +764,49 @@ void PathRequest::initialize() {
 		if (++objectVolumes >= kObjectVolumeArraySize) break;
 	}
 big_break:
+}
 
-	//  Compute the actor's tile region
-	minTileRegU = (startingCoords.u - pCross) >> kTileUVShift;
-	minTileRegV = (startingCoords.v - pCross) >> kTileUVShift;
-	maxTileRegU = (startingCoords.u + pCross + kTileUVMask)
-	              >>  kTileUVShift;
-	maxTileRegV = (startingCoords.v + pCross + kTileUVMask)
-	              >>  kTileUVShift;
+void PathRequest::initialize() {
+	ProtoObj *proto = _actor->proto();
+	TilePoint startingCoords = _actor->getLocation();
+	int uCoord, vCoord;
+	uint8 pCross = proto->crossSection;
 
-	for (curTileRegU = minTileRegU;
-	        curTileRegU < maxTileRegU;
-	        curTileRegU++) {
-		for (curTileRegV = minTileRegV;
-		        curTileRegV < maxTileRegV;
-		        curTileRegV++) {
-			TilePoint       quantizedCoords,
-			                offsetVector;
-			uint8           platform;
-			int16           dist,
-			                zDist,
-			                cost;
+	_firstTick = gameTime, _timeLimit = /*flags & run ? kTicksPerSecond / 4 :*/ kTicksPerSecond;
 
-			//  Quantize this tile position to the tile center
-			quantizedCoords.u = (curTileRegU << kTileUVShift) + kTileUVSize / 2;
-			quantizedCoords.v = (curTileRegV << kTileUVShift) + kTileUVSize / 2;
-			quantizedCoords.z = startingCoords.z;
-			quantizedCoords.z = tileSlopeHeight(
-			                        quantizedCoords,
-			                        _actor,
-			                        nullptr,
-			                        &platform);
+	_fetchRadius = ((kTileUVSize / 2 + pCross) >> kTileUVShift) + 1;
 
-			//  If the height difference is too great skip this tile
-			//  position
-			if (ABS(quantizedCoords.z - startingCoords.z) > kMaxStepHeight)
-				continue;
+	_dirMasks = maskComp->computeMask(pCross);
 
-			//  Compute initial cost based upon the distance from the
-			//  starting location
-			offsetVector = quantizedCoords - startingCoords;
-			dist = offsetVector.quickHDistance();
-			zDist = ABS(offsetVector.z);
-			cost = dist + zDist;
+	//  Set the best location to the starting location
+	_bestLoc.set(Nowhere.u, Nowhere.v, Nowhere.z);
 
-			//  Push this point
-			push(
-			    TilePoint(
-			        curTileRegU - _baseTileCoords.u,
-			        curTileRegV - _baseTileCoords.v,
-			        quantizedCoords.z),
-			    platform,
-			    cost,
-			    kDirInvalid,
-			    0);
-		}
+	//  Calculate where search cells will be projected onto map
+	_baseTileCoords.u = (startingCoords.u >> kTileUVShift) - searchCenter;
+	_baseTileCoords.v = (startingCoords.v >> kTileUVShift) - searchCenter;
+	_baseTileCoords.z = 0;
+
+	_baseCoords.u = _baseTileCoords.u << kTileUVShift;
+	_baseCoords.v = _baseTileCoords.v << kTileUVShift;
+	_baseCoords.z = 0;
+
+	//  Clear the priority queue
+	queue->clear();
+
+	//  Initialize the tile array
+	_tileArray->init(_actor->getMapNum(),
+					 TilePoint(_baseTileCoords.u - 2, _baseTileCoords.v - 2, 0),
+					 TilePoint(searchDiameter + 4, searchDiameter + 4, 0),
+					 (PathTilePosInfo *)pathTileArray, _subMetaFlags);
+
+	for (uCoord = 0; uCoord < searchDiameter; uCoord++) {
+		for (vCoord = 0; vCoord < searchDiameter; vCoord++)
+			volumeLookupTable[uCoord][vCoord] = nullptr;
 	}
+
+	collectObstacleVolumes();
+
+	seedStartingCells(startingCoords, pCross);
 }
 
 int16 PathRequest::buildResultPath() {
@@ -960,14 +936,18 @@ void PathRequest::fetchForwardTiles(const QueueItem &qi) {
 	}
 }
 
+static bool pathVolumesOverlap(const TileRegion &actorVolume, const TileRegion *trv) {
+	return trv->min.u < actorVolume.max.u && actorVolume.min.u < trv->max.u &&
+		   trv->min.v < actorVolume.max.v && actorVolume.min.v < trv->max.v &&
+		   trv->min.z < actorVolume.max.z && actorVolume.min.z + kMaxStepHeight < trv->max.z;
+}
+
 bool PathRequest::blockedByObject(const TileRegion &actorVolume, int u, int v) {
 	for (VolumeLookupNode *node = volumeLookupTable[u - _baseTileCoords.u][v - _baseTileCoords.v];
 	     node != nullptr; node = node->next) {
 		TileRegion *trv = node->volume;
 		//  Check for volume intersection
-		if (trv->min.u < actorVolume.max.u && actorVolume.min.u < trv->max.u &&
-		    trv->min.v < actorVolume.max.v && actorVolume.min.v < trv->max.v &&
-		    trv->min.z < actorVolume.max.z && actorVolume.min.z + kMaxStepHeight < trv->max.z)
+		if (pathVolumesOverlap(actorVolume, trv))
 			return true;
 	}
 	return false;

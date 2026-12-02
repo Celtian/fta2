@@ -420,6 +420,34 @@ int Platform::getModifierState() const {
     return (mod & SDL_KMOD_SHIFT ? KBD_SHIFT : 0) | (mod & SDL_KMOD_CTRL ? KBD_CTRL : 0) |
            (mod & SDL_KMOD_ALT ? KBD_ALT : 0);
 }
+static void translateKey(const SDL_Event& ev, Event& out, int modifiers) {
+    out.type = EVENT_KEYDOWN;
+    out.kbd.flags = modifiers;
+    auto k = ev.key.key;
+    // SDL keypad keycodes are outside ASCII; share the ordinary digit controls.
+    if (k >= SDLK_KP_1 && k <= SDLK_KP_9)
+        k = '1' + (k - SDLK_KP_1);
+    else if (k == SDLK_KP_0)
+        k = '0';
+    out.kbd.ascii = k < 128 ? int(k) : 0;
+    out.kbd.keycode = out.kbd.ascii;
+    if ((out.kbd.flags & KBD_SHIFT) && out.kbd.ascii >= 'a' && out.kbd.ascii <= 'z')
+        out.kbd.ascii -= 32;
+    static constexpr std::pair<SDL_Keycode, int> specialKeys[] = {
+        {SDLK_UP, KEYCODE_UP},         {SDLK_DOWN, KEYCODE_DOWN},
+        {SDLK_LEFT, KEYCODE_LEFT},     {SDLK_RIGHT, KEYCODE_RIGHT},
+        {SDLK_HOME, KEYCODE_HOME},     {SDLK_END, KEYCODE_END},
+        {SDLK_PAGEUP, KEYCODE_PAGEUP}, {SDLK_PAGEDOWN, KEYCODE_PAGEDOWN},
+        {SDLK_DELETE, KEYCODE_DELETE},
+    };
+    for (const auto& [symbol, code] : specialKeys) {
+        if (k == symbol) {
+            out.kbd.ascii = out.kbd.keycode = code;
+            break;
+        }
+    }
+}
+
 bool Platform::pollEvent(Event& out) {
     timers.checkTimers();
     SDL_Event ev;
@@ -490,49 +518,7 @@ bool Platform::pollEvent(Event& out) {
                     toggleFullscreen();
                 continue;
             }
-            out.type = EVENT_KEYDOWN;
-            out.kbd.flags = getModifierState();
-            auto k = ev.key.key;
-            // SDL keypad keycodes are outside ASCII; share the ordinary digit controls.
-            if (k >= SDLK_KP_1 && k <= SDLK_KP_9)
-                k = '1' + (k - SDLK_KP_1);
-            else if (k == SDLK_KP_0)
-                k = '0';
-            out.kbd.ascii = k < 128 ? int(k) : 0;
-            out.kbd.keycode = out.kbd.ascii;
-            if ((out.kbd.flags & KBD_SHIFT) && out.kbd.ascii >= 'a' && out.kbd.ascii <= 'z')
-                out.kbd.ascii -= 32;
-            switch (k) {
-            case SDLK_UP:
-                out.kbd.ascii = out.kbd.keycode = KEYCODE_UP;
-                break;
-            case SDLK_DOWN:
-                out.kbd.ascii = out.kbd.keycode = KEYCODE_DOWN;
-                break;
-            case SDLK_LEFT:
-                out.kbd.ascii = out.kbd.keycode = KEYCODE_LEFT;
-                break;
-            case SDLK_RIGHT:
-                out.kbd.ascii = out.kbd.keycode = KEYCODE_RIGHT;
-                break;
-            case SDLK_HOME:
-                out.kbd.ascii = out.kbd.keycode = KEYCODE_HOME;
-                break;
-            case SDLK_END:
-                out.kbd.ascii = out.kbd.keycode = KEYCODE_END;
-                break;
-            case SDLK_PAGEUP:
-                out.kbd.ascii = out.kbd.keycode = KEYCODE_PAGEUP;
-                break;
-            case SDLK_PAGEDOWN:
-                out.kbd.ascii = out.kbd.keycode = KEYCODE_PAGEDOWN;
-                break;
-            case SDLK_DELETE:
-                out.kbd.ascii = out.kbd.keycode = KEYCODE_DELETE;
-                break;
-            default:
-                break;
-            }
+            translateKey(ev, out, getModifierState());
             return true;
         }
     }
@@ -608,6 +594,31 @@ void SDLCALL Mixer::callback(void* user, SDL_AudioStream* stream, int additional
     static_cast<Mixer*>(user)->render(data.data(), frames);
     SDL_PutAudioStreamData(stream, data.data(), frames * 8);
 }
+uint64 Mixer::mixChannel(Channel& c, float* out, int frames, float volume) {
+    uint64 nonzero = 0;
+    for (int f = 0; f < frames; ++f) {
+        size_t index = size_t(c.position);
+        const size_t frameCount = c.data->samples.size() / c.data->channels;
+        if (index >= frameCount) {
+            if (c.data->samples.empty() || (!c.data->loop && c.data->loops <= 1))
+                break;
+            if (!c.data->loop)
+                --c.data->loops;
+            c.position = std::fmod(c.position, double(frameCount));
+            index = size_t(c.position);
+        }
+        const size_t sample = index * c.data->channels;
+        float left = c.data->samples[sample] * volume;
+        float right = c.data->samples[sample + c.data->channels - 1] * volume;
+        if (left != 0 || right != 0)
+            ++nonzero;
+        out[f * 2] += left;
+        out[f * 2 + 1] += right;
+        c.position += double(c.data->rate) / 48000;
+    }
+    return nonzero;
+}
+
 void Mixer::render(float* out, int frames) {
     std::lock_guard lock(_mutex);
     std::fill(out, out + frames * 2, 0);
@@ -622,26 +633,7 @@ void Mixer::render(float* out, int frames) {
         float volume = float(c.volume) / 255;
         if (c.type == kSpeechSoundType)
             volume *= float(_speechVolume) / 255;
-        for (int f = 0; f < frames; ++f) {
-            size_t index = size_t(c.position);
-            const size_t frameCount = c.data->samples.size() / c.data->channels;
-            if (index >= frameCount) {
-                if (c.data->samples.empty() || (!c.data->loop && c.data->loops <= 1))
-                    break;
-                if (!c.data->loop)
-                    --c.data->loops;
-                c.position = std::fmod(c.position, double(frameCount));
-                index = size_t(c.position);
-            }
-            const size_t sample = index * c.data->channels;
-            float left = c.data->samples[sample] * volume;
-            float right = c.data->samples[sample + c.data->channels - 1] * volume;
-            if (left != 0 || right != 0)
-                ++_effectsNonzero;
-            out[f * 2] += left;
-            out[f * 2 + 1] += right;
-            c.position += double(c.data->rate) / 48000;
-        }
+        _effectsNonzero += mixChannel(c, out, frames, volume);
     }
     std::erase_if(_channels, [](const Channel& c) {
         return !c.data->loop && c.data->loops <= 1 &&

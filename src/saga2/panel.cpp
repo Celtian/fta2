@@ -84,35 +84,16 @@ gPanel::gPanel(gPanelList &list, const Rect16 &box,
 	_userData = nullptr;
 }
 
-gPanel::gPanel(gPanelList &list, const Rect16 &box,
-               gPixelMap &pic, uint16 ident, AppFunc *cmd)
-	: _window(list._window) {
+gPanel::gPanel(gPanelList &list, const Rect16 &box, gPixelMap &pic, uint16 ident, AppFunc *cmd)
+	: gPanel(list._window, box, cmd) {
 	_title = (char *)&pic;
-	_extent = box;
-	_enabled = 1;
-	_ghosted = 0;
-	_selected = 0;
-	_imageLabel = 1;
-	_command = cmd;
 	_id = ident;
-	_wantMousePoll = 0;
-	_userData = nullptr;
+	_imageLabel = 1;
 }
 
-gPanel::gPanel(gPanelList &list, const StaticRect &box,
-               const char *newTitle, uint16 ident, AppFunc *cmd)
-	: _window(list._window) {
-	_title = Native::ui(newTitle);
-	_extent = Rect16(box);
-	_enabled = 1;
-	_ghosted = 0;
-	_selected = 0;
-	_imageLabel = 0;
-	_command = cmd;
-	_id = ident;
-	_wantMousePoll = 0;
-	_userData = nullptr;
-}
+gPanel::gPanel(gPanelList &list, const StaticRect &box, const char *newTitle, uint16 ident,
+			   AppFunc *cmd)
+	: gPanel(list, Rect16(box), newTitle, ident, cmd) {}
 
 //  Dummy virtual functions
 
@@ -800,69 +781,73 @@ void gToolBase::handleWheel(const Native::Event &event, ContainerView *wheelView
 	}
 }
 
+void gToolBase::pressMousePanel() {
+	if (!_mousePanel)
+		return;
+	// if over a control
+	setMsgQ(_msg, _mousePanel); // set up gPanelMessage
+	//				_msg._pickPos.x = _pickPos.x - _mousePanel->extent.x;
+	//				_msg._pickPos.y = _pickPos.y - _mousePanel->extent.y;
+	_msg._inPanel = 1;
+
+	if (_activeWindow && _activeWindow->isModal()) {
+		_mouseWindow = _activeWindow;
+	} else if (_mouseWindow == nullptr) {
+		_mouseWindow = &_mousePanel->_window;
+	}
+
+	if (_mouseWindow && _mouseWindow != _activeWindow) {
+		_msg._pickAbsPos = _pickPos;
+		//  Re-order the windows.
+		_mouseWindow->toFront();
+	}
+	// send it a hit message
+	if (_mousePanel->pointerHit(_msg)) {
+		_activePanel = _mousePanel;
+		if (_curMouseState.left)
+			_leftDrag = true;
+		else
+			_rightDrag = true;
+	}
+}
+
 void gToolBase::dispatchMouseButtons(const gMouseState &prevState, int32 &lastClickTime,
 									 Point16 &lastClickPos) {
-	if (prevState.left != _curMouseState.left // if buttons changed state
-		|| prevState.right != _curMouseState.right) {
+	if (prevState.left == _curMouseState.left && prevState.right == _curMouseState.right)
+		return;
 
-		//  If both buttons were previously up, then a mouse
-		//  hit must have occurred.
+	//  If both buttons were previously up, then a mouse
+	//  hit must have occurred.
 
-		if (prevState.left == 0 && prevState.right == 0) {
+	if (prevState.left == 0 && prevState.right == 0) {
 
-			//  Check for mouse double-click. Check to see that
-			//  the elapsed time from the last click is less than
-			//  1/3 of a second, and that the mouse ptr hasn't moved
-			//  very much.
+		//  Check for mouse double-click. Check to see that
+		//  the elapsed time from the last click is less than
+		//  1/3 of a second, and that the mouse ptr hasn't moved
+		//  very much.
 
-			if (((uint32)(_msg._timeStamp - lastClickTime) < 333) || _curMouseState.left > 1 ||
-				_curMouseState.right > 1) {
-				Point16 diff = lastClickPos - _curMouseState.pos;
+		if (((uint32)(_msg._timeStamp - lastClickTime) < 333) || _curMouseState.left > 1 ||
+			_curMouseState.right > 1) {
+			Point16 diff = lastClickPos - _curMouseState.pos;
 
-				if (ABS(diff.x) + ABS(diff.y) < 6)
-					_msg._doubleClick = 1;
-			}
-
-			//  Record the last mouse time and position for
-			//  future double-click checks.
-
-			lastClickTime = _msg._timeStamp;
-			lastClickPos = _curMouseState.pos;
-
-			if (_mousePanel) {				// if over a control
-				setMsgQ(_msg, _mousePanel); // set up gPanelMessage
-				//				_msg._pickPos.x = _pickPos.x - _mousePanel->extent.x;
-				//				_msg._pickPos.y = _pickPos.y - _mousePanel->extent.y;
-				_msg._inPanel = 1;
-
-				if (_activeWindow && _activeWindow->isModal()) {
-					_mouseWindow = _activeWindow;
-				} else if (_mouseWindow == nullptr) {
-					_mouseWindow = &_mousePanel->_window;
-				}
-
-				if (_mouseWindow && _mouseWindow != _activeWindow) {
-					_msg._pickAbsPos = _pickPos;
-					//  Re-order the windows.
-					_mouseWindow->toFront();
-				}
-				// send it a hit message
-				if (_mousePanel->pointerHit(_msg)) {
-					_activePanel = _mousePanel;
-					if (_curMouseState.left)
-						_leftDrag = true;
-					else
-						_rightDrag = true;
-				}
-			}
-		} else if ((_leftDrag && _curMouseState.left == false) // check for release
-				   || (_rightDrag && _curMouseState.right == false)) {
-			if (_activePanel && _mousePanel) { // if a control is active
-				setMsg(_msg, _mousePanel);	   // send it a release message
-				_mousePanel->pointerRelease(_msg);
-			}
-			_leftDrag = _rightDrag = false;
+			if (ABS(diff.x) + ABS(diff.y) < 6)
+				_msg._doubleClick = 1;
 		}
+
+		//  Record the last mouse time and position for
+		//  future double-click checks.
+
+		lastClickTime = _msg._timeStamp;
+		lastClickPos = _curMouseState.pos;
+
+		pressMousePanel();
+	} else if ((_leftDrag && _curMouseState.left == false) // check for release
+			   || (_rightDrag && _curMouseState.right == false)) {
+		if (_activePanel && _mousePanel) { // if a control is active
+			setMsg(_msg, _mousePanel);	   // send it a release message
+			_mousePanel->pointerRelease(_msg);
+		}
+		_leftDrag = _rightDrag = false;
 	}
 }
 

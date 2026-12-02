@@ -353,6 +353,10 @@ struct NoteTimer {
  */
 class MidiParser {
 protected:
+	void restoreTracking(const Tracker &position, EventInfo *event, const EventInfo *subtracks);
+	bool loopBeforeEvent(uint32 eventTick, uint32 eventTime, uint32 endTime);
+	void finishTrack(const EventInfo &info, bool fireEvents);
+	bool processMetaEvent(const EventInfo &info, bool fireEvents);
 	bool processSysEx(const EventInfo &info, bool fireEvents);
 	bool processTimedEvent(EventInfo &info, uint32 endTime, uint32 eventTime);
 	void expireHangingNotes();

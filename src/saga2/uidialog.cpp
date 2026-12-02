@@ -1605,49 +1605,54 @@ CPlacardWindow::CPlacardWindow(
 	positionText(windowText, Rect16(0, 0, r.width, r.height));
 }
 
+static void centerPlacardLines(Point16 *positions, char **strings, int16 &count, gFont *font,
+							   const Rect16 &area) {
+	int16 fontHeight = font->height;
+	int16 yPos = area.y + ((area.height - count * fontHeight) >> 1);
+	yPos = MAX(yPos, area.y);
+	int16 maxY = area.y + area.height - fontHeight;
+	for (int16 i = 0; i < count; i++, yPos += fontHeight) {
+		if (yPos < maxY) {
+			positions[i].y = yPos;
+			positions[i].x = area.x + ((area.width - TextWidth(font, strings[i], -1, 0)) >> 1);
+		} else
+			count = i;
+	}
+}
+
 void CPlacardWindow::positionText(
     char *windowText,
     const Rect16 &textArea) {
-	if (windowText) {
-		int16   i,
-		        yPos,
-		        maxY;
+	if (!windowText) {
+		_titleCount = 0;
+		return;
+	}
+	int16 i, yPos, maxY;
 
-		int16   fontHeight = _textFont->height;
+	int16 fontHeight = _textFont->height;
 
-		// make a copy of the window text string
-		if (Native::language() != Native::Language::English && strlen(windowText) >= sizeof(_titleBuf))
-			Native::reportTextOverflow("placard buffer", strlen(windowText), 1, sizeof(_titleBuf) - 1, 1);
-		Native::sprintf_s(_titleBuf, "%s", windowText);
+	// make a copy of the window text string
+	if (Native::language() != Native::Language::English && strlen(windowText) >= sizeof(_titleBuf))
+		Native::reportTextOverflow("placard buffer", strlen(windowText), 1, sizeof(_titleBuf) - 1,
+								   1);
+	Native::sprintf_s(_titleBuf, "%s", windowText);
 
-		//  break up the title text string
-		_titleCount = SplitString(_titleBuf, _titleStrings, kMaxLines, '\n');
-		if (Native::language() != Native::Language::English) {
-			int lines = 1;
-			for (const char *p = windowText; *p; ++p) if (*p == '\n') ++lines;
-			if (lines > kMaxLines || lines * fontHeight + 2 > textArea.height - 12)
-				Native::reportTextOverflow("placard block", textArea.width, lines * fontHeight + 2, textArea.width, textArea.height - 12);
-			for (i = 0; i < _titleCount; ++i)
-				Native::checkTextFit(_titleStrings[i], _textFont, textArea.width - 12, fontHeight + 2, kTextStyleOutline, "placard line");
-		}
+	//  break up the title text string
+	_titleCount = SplitString(_titleBuf, _titleStrings, kMaxLines, '\n');
+	if (Native::language() != Native::Language::English) {
+		int lines = 1;
+		for (const char *p = windowText; *p; ++p)
+			if (*p == '\n')
+				++lines;
+		if (lines > kMaxLines || lines * fontHeight + 2 > textArea.height - 12)
+			Native::reportTextOverflow("placard block", textArea.width, lines * fontHeight + 2,
+									   textArea.width, textArea.height - 12);
+		for (i = 0; i < _titleCount; ++i)
+			Native::checkTextFit(_titleStrings[i], _textFont, textArea.width - 12, fontHeight + 2,
+								 kTextStyleOutline, "placard line");
+	}
 
-		yPos = textArea.y +
-		       ((textArea.height - _titleCount * fontHeight) >> 1);
-		yPos = MAX(yPos, textArea.y);
-
-		maxY = textArea.y + textArea.height - fontHeight;
-
-		for (i = 0; i < _titleCount; i++, yPos += fontHeight) {
-			if (yPos < maxY) {
-				_titlePos[i].y = yPos;
-				_titlePos[i].x =
-				    textArea.x +
-				    ((textArea.width -
-				      TextWidth(_textFont, _titleStrings[i], -1, 0))
-				     >> 1);
-			} else _titleCount = i;
-		}
-	} else _titleCount = 0;
+	centerPlacardLines(_titlePos, _titleStrings, _titleCount, _textFont, textArea);
 }
 
 int16 CPlacardWindow:: SplitString(
@@ -1730,46 +1735,36 @@ CPlacardPanel::CPlacardPanel(gPanelList &gpl, const Rect16 &r, const char *t, gF
 
 void CPlacardPanel::positionText(const char *windowText, const Rect16 &textArea) {
 	windowText = Native::ui(windowText);
-	if (windowText) {
-		int16   i,
-		        yPos,
-		        maxY;
+	if (!windowText) {
+		_titleCount = 0;
+		return;
+	}
+	int16 i, yPos, maxY;
 
-		int16   fontHeight = _buttonFont->height;
+	int16 fontHeight = _buttonFont->height;
 
-		// make a copy of the window text string
-		if (Native::language() != Native::Language::English && strlen(windowText) >= sizeof(_titleBuf))
-			Native::reportTextOverflow("message buffer", strlen(windowText), 1, sizeof(_titleBuf) - 1, 1);
-		Native::sprintf_s(_titleBuf, "%s", windowText);
+	// make a copy of the window text string
+	if (Native::language() != Native::Language::English && strlen(windowText) >= sizeof(_titleBuf))
+		Native::reportTextOverflow("message buffer", strlen(windowText), 1, sizeof(_titleBuf) - 1,
+								   1);
+	Native::sprintf_s(_titleBuf, "%s", windowText);
 
-		//  break up the title text string
-		_titleCount = SplitString(_titleBuf, _titleStrings, kMaxLines, '\n');
-		if (Native::language() != Native::Language::English) {
-			int lines = 1;
-			for (const char *p = windowText; *p; ++p) if (*p == '\n') ++lines;
-			if (lines > kMaxLines || lines * fontHeight + 2 > textArea.height)
-				Native::reportTextOverflow("message block", textArea.width, lines * fontHeight + 2, textArea.width, textArea.height);
-			for (i = 0; i < _titleCount; ++i)
-				Native::checkTextFit(_titleStrings[i], _buttonFont, textArea.width, fontHeight + 2, kTextStyleOutline, "message line");
-		}
+	//  break up the title text string
+	_titleCount = SplitString(_titleBuf, _titleStrings, kMaxLines, '\n');
+	if (Native::language() != Native::Language::English) {
+		int lines = 1;
+		for (const char *p = windowText; *p; ++p)
+			if (*p == '\n')
+				++lines;
+		if (lines > kMaxLines || lines * fontHeight + 2 > textArea.height)
+			Native::reportTextOverflow("message block", textArea.width, lines * fontHeight + 2,
+									   textArea.width, textArea.height);
+		for (i = 0; i < _titleCount; ++i)
+			Native::checkTextFit(_titleStrings[i], _buttonFont, textArea.width, fontHeight + 2,
+								 kTextStyleOutline, "message line");
+	}
 
-		yPos = textArea.y +
-		       ((textArea.height - _titleCount * fontHeight) >> 1);
-		yPos = MAX(yPos, textArea.y);
-
-		maxY = textArea.y + textArea.height - fontHeight;
-
-		for (i = 0; i < _titleCount; i++, yPos += fontHeight) {
-			if (yPos < maxY) {
-				_titlePos[i].y = yPos;
-				_titlePos[i].x =
-				    textArea.x +
-				    ((textArea.width -
-				      TextWidth(_buttonFont, _titleStrings[i], -1, 0))
-				     >> 1);
-			} else _titleCount = i;
-		}
-	} else _titleCount = 0;
+	centerPlacardLines(_titlePos, _titleStrings, _titleCount, _buttonFont, textArea);
 }
 
 int16 CPlacardPanel:: SplitString(

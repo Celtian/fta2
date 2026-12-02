@@ -639,6 +639,64 @@ void Thread::randomBranch(uint8 op, uint8 *&pc, int16 *&stack) {
 	}
 }
 
+bool Thread::executeBinary(uint8 op, const uint8 *pc, int16 *&stack) {
+	struct BinaryOperation {
+		int16 (*apply)(int16, int16) = nullptr;
+		const char *name = nullptr;
+	};
+	static const auto operations = [] {
+		std::array<BinaryOperation, kOpLxor - kOpAdd + 1> result{};
+		result[kOpAdd - kOpAdd] = {+[](int16 left, int16 right) -> int16 { return (left + right); },
+								   "kOpAdd"};
+		result[kOpSub - kOpAdd] = {+[](int16 left, int16 right) -> int16 { return (left - right); },
+								   "kOpSub"};
+		result[kOpMul - kOpAdd] = {+[](int16 left, int16 right) -> int16 { return (left * right); },
+								   "kOpMul"};
+		result[kOpDiv - kOpAdd] = {+[](int16 left, int16 right) -> int16 { return (left / right); },
+								   "kOpDiv"};
+		result[kOpMod - kOpAdd] = {+[](int16 left, int16 right) -> int16 { return (left % right); },
+								   "kOpMod"};
+		result[kOpEq - kOpAdd] = {+[](int16 left, int16 right) -> int16 { return (left == right); },
+								  "kOpEq"};
+		result[kOpNe - kOpAdd] = {+[](int16 left, int16 right) -> int16 { return (left != right); },
+								  "kOpNe"};
+		result[kOpGt - kOpAdd] = {+[](int16 left, int16 right) -> int16 { return (left > right); },
+								  "kOpGt"};
+		result[kOpLt - kOpAdd] = {+[](int16 left, int16 right) -> int16 { return (left < right); },
+								  "kOpLt"};
+		result[kOpGe - kOpAdd] = {+[](int16 left, int16 right) -> int16 { return (left >= right); },
+								  "kOpGe"};
+		result[kOpLe - kOpAdd] = {+[](int16 left, int16 right) -> int16 { return (left <= right); },
+								  "kOpLe"};
+		result[kOpRsh - kOpAdd] = {
+			+[](int16 left, int16 right) -> int16 { return (left >> right); }, "kOpRsh"};
+		result[kOpLsh - kOpAdd] = {
+			+[](int16 left, int16 right) -> int16 { return (left << right); }, "kOpLsh"};
+		result[kOpAnd - kOpAdd] = {+[](int16 left, int16 right) -> int16 { return (left & right); },
+								   "kOpAnd"};
+		result[kOpOr - kOpAdd] = {+[](int16 left, int16 right) -> int16 { return (left | right); },
+								  "kOpOr"};
+		result[kOpXor - kOpAdd] = {+[](int16 left, int16 right) -> int16 { return (left ^ right); },
+								   "kOpXor"};
+		result[kOpLand - kOpAdd] = {
+			+[](int16 left, int16 right) -> int16 { return (left && right); }, "kOpLand"};
+		result[kOpLor - kOpAdd] = {
+			+[](int16 left, int16 right) -> int16 { return (left || right); }, "kOpLor"};
+		result[kOpLxor - kOpAdd] = {
+			+[](int16 left, int16 right) -> int16 { return (left && !right) || (!left && right); },
+			"kOpLxor"};
+		return result;
+	}();
+	if (op < kOpAdd || op > kOpLxor || !operations[op - kOpAdd].apply)
+		return false;
+	const auto &operation = operations[op - kOpAdd];
+	debugC(1, kDebugScripts, "[%04ld 0x%04lx]: %s", long(pc - _codeSeg - 1),
+		   long(pc - _codeSeg - 1), operation.name);
+	const int16 result = operation.apply(stack[1], stack[0]);
+	*++stack = result;
+	return true;
+}
+
 bool Thread::interpret() {
 	uint8               *pc,
 	                    *addr;
@@ -656,7 +714,10 @@ bool Thread::interpret() {
 	for (instruction_count = 0; instruction_count < maxTimeSlice; instruction_count++) {
 		print_stack((int16 *)_stackBase, stack);
 
-		switch (op = *pc++) {
+		op = *pc++;
+		if (executeBinary(op, pc, stack))
+			continue;
+		switch (op) {
 		case kOpDup:
 			--stack;
 			*stack = stack[1];              // duplicate value on stack
@@ -1066,101 +1127,6 @@ bool Thread::interpret() {
 		//  stack is incremented before storing to skip over the
 		//  dropped variable.
 
-		case kOpAdd:
-			D_OP(kOpAdd);
-			w = (stack[1] +  stack[0]);
-			*++stack = w;
-			break;
-		case kOpSub:
-			D_OP(kOpSub);
-			w = (stack[1] -  stack[0]);
-			*++stack = w;
-			break;
-		case kOpMul:
-			D_OP(kOpMul);
-			w = (stack[1] *  stack[0]);
-			*++stack = w;
-			break;
-		case kOpDiv:
-			D_OP(kOpDiv);
-			w = (stack[1] /  stack[0]);
-			*++stack = w;
-			break;
-		case kOpMod:
-			D_OP(kOpMod);
-			w = (stack[1] %  stack[0]);
-			*++stack = w;
-			break;
-		case kOpEq:
-			D_OP(kOpEq);
-			w = (stack[1] == stack[0]);
-			*++stack = w;
-			break;
-		case kOpNe:
-			D_OP(kOpNe);
-			w = (stack[1] != stack[0]);
-			*++stack = w;
-			break;
-		case kOpGt:
-			D_OP(kOpGt);
-			w = (stack[1] >  stack[0]);
-			*++stack = w;
-			break;
-		case kOpLt:
-			D_OP(kOpLt);
-			w = (stack[1] <  stack[0]);
-			*++stack = w;
-			break;
-		case kOpGe:
-			D_OP(kOpGe);
-			w = (stack[1] >= stack[0]);
-			*++stack = w;
-			break;
-		case kOpLe:
-			D_OP(kOpLe);
-			w = (stack[1] <= stack[0]);
-			*++stack = w;
-			break;
-		case kOpRsh:
-			D_OP(kOpRsh);
-			w = (stack[1] >> stack[0]);
-			*++stack = w;
-			break;
-		case kOpLsh:
-			D_OP(kOpLsh);
-			w = (stack[1] << stack[0]);
-			*++stack = w;
-			break;
-		case kOpAnd:
-			D_OP(kOpAnd);
-			w = (stack[1] &  stack[0]);
-			*++stack = w;
-			break;
-		case kOpOr:
-			D_OP(kOpOr);
-			w = (stack[1] |  stack[0]);
-			*++stack = w;
-			break;
-		case kOpXor:
-			D_OP(kOpXor);
-			w = (stack[1] ^  stack[0]);
-			*++stack = w;
-			break;
-		case kOpLand:
-			D_OP(kOpLand);
-			w = (stack[1] && stack[0]);
-			*++stack = w;
-			break;
-		case kOpLor:
-			D_OP(kOpLor);
-			w = (stack[1] || stack[0]);
-			*++stack = w;
-			break;
-		case kOpLxor:
-			D_OP(kOpLxor);
-			w = (stack[1] && !stack[0]) || (!stack[1] && stack[0]);
-			*++stack = w;
-			break;
 
 		case kOpSpeak:
 		case kOpDialogBegin:
@@ -1343,20 +1309,12 @@ Thread *ThreadList::first() {
 }
 
 Thread *ThreadList::next(Thread *thread) {
-	uint i;
-	for (i = 0; i < kNumThreads; i++)
-		if (_list[i] == thread)
-			break;
-
-	i++;
-	if (i >= kNumThreads)
+	auto current = std::find(std::begin(_list), std::end(_list), thread);
+	if (current == std::end(_list))
 		return nullptr;
-
-	for (; i < kNumThreads; i++)
-		if (_list[i])
-			return _list[i];
-
-	return nullptr;
+	auto next =
+		std::find_if(current + 1, std::end(_list), [](Thread *entry) { return entry != nullptr; });
+	return next == std::end(_list) ? nullptr : *next;
 }
 
 
@@ -1564,38 +1522,37 @@ void Thread::write(Native::MemoryWriteStreamDynamic *out) {
 //	Thread dispatcher
 
 void Thread::wakeIfReady() {
-	if (_flags & kTFWaiting) {
-		switch (_waitType) {
+	if (!(_flags & kTFWaiting))
+		return;
+	switch (_waitType) {
 
-		case kWaitDelay:
+	case kWaitDelay:
 
-			//  Wake up the thread!
+		//  Wake up the thread!
 
-			if (_waitAlarm.check())
-				_flags &= ~kTFWaiting;
-			break;
+		if (_waitAlarm.check())
+			_flags &= ~kTFWaiting;
+		break;
 
-		case kWaitFrameDelay:
+	case kWaitFrameDelay:
 
-			if (_waitFrameAlarm.check())
-				_flags &= ~kTFWaiting;
-			break;
+		if (_waitFrameAlarm.check())
+			_flags &= ~kTFWaiting;
+		break;
 
-		case kWaitTagSemaphore:
-			if (_waitParam->isExclusive() == false) {
-				_flags &= ~kTFWaiting;
-				_waitParam->setExclusive(true);
-			}
-			break;
-		default:
-			break;
+	case kWaitTagSemaphore:
+		if (_waitParam->isExclusive() == false) {
+			_flags &= ~kTFWaiting;
+			_waitParam->setExclusive(true);
 		}
+		break;
+	default:
+		break;
 	}
 }
 
-void Thread::dispatch() {
-	Thread              *th,
-	                    *nextThread;
+static void logThreadCounts() {
+	Thread *th;
 
 	int                 numThreads = 0,
 	                    numExecute = 0,
@@ -1605,27 +1562,33 @@ void Thread::dispatch() {
 	                    numWaitOther = 0;
 
 	for (th = threadList.first(); th; th = threadList.next(th)) {
-		if (th->_flags & kTFWaiting) {
+		if (th->_flags & Thread::kTFWaiting) {
 			switch (th->_waitType) {
 
-			case kWaitDelay:
+			case Thread::kWaitDelay:
 				numWaitDelay++;
 				break;
-			case kWaitFrameDelay:
+			case Thread::kWaitFrameDelay:
 				numWaitFrames++;
 				break;
-			case kWaitTagSemaphore:
+			case Thread::kWaitTagSemaphore:
 				numWaitSemi++;
 				break;
 			default:
 				numWaitOther++;
 				break;
 			}
-		} else numExecute++;
+		} else
+			numExecute++;
 		numThreads++;
 	}
 
 	debugC(9, kDebugScripts, "Threads:%d X:%d D:%d F:%d T:%d O:%d", numThreads, numExecute, numWaitDelay, numWaitFrames, numWaitSemi, numWaitOther);
+}
+
+void Thread::dispatch() {
+	Thread *th, *nextThread;
+	logThreadCounts();
 
 	for (th = threadList.first(); th; th = nextThread) {
 		nextThread = threadList.next(th);
@@ -1855,52 +1818,54 @@ scriptResult runMethod(
 	if (segNum == 0xffff) {                 // it's a CFUNC or NULL func
 		if (segOff == 0xffff) {             // it's a NULL function
 			return kScriptResultNoScript;
-		} else {                            //  It's a C function
-			int16   funcNum = segOff;       // function number
-			int16   stack[1];             // dummy stack argument
-			C_Call  *cfunc;
-
-			//  Make sure the C function number is OK
-			assert(funcNum >= 0);
-			assert(funcNum < globalCFuncs.numEntries);
-			cfunc = globalCFuncs.table[funcNum];
-
-			//  Build a temporary dummy thread
-			th = new Thread(0, 0, args);
-			thisThread = th;
-			if (th == nullptr)
-				return kScriptResultNoScript;
-			else if (!th->_valid)
-				return kScriptResultNoScript;
-
-			result = (scriptResult)cfunc(stack);   // call the function
-			delete th;
 		}
-	} else {
-		//  Create a new thread
-		th = new Thread(segNum, segOff, args);
+		int16 funcNum = segOff; // function number
+		int16 stack[1];			// dummy stack argument
+		C_Call *cfunc;
+
+		//  Make sure the C function number is OK
+		assert(funcNum >= 0);
+		assert(funcNum < globalCFuncs.numEntries);
+		cfunc = globalCFuncs.table[funcNum];
+
+		//  Build a temporary dummy thread
+		th = new Thread(0, 0, args);
 		thisThread = th;
-		if (th == nullptr) {
-			debugC(3, kDebugScripts, "Couldn't allocate memory for Thread(%d, %d)", segNum, segOff);
+		if (th == nullptr)
 			return kScriptResultNoScript;
-		} else if (!th->_valid) {
-			debugC(3, kDebugScripts, "Scripts: %d is not valid", lastExport);
+		else if (!th->_valid)
 			return kScriptResultNoScript;
-		}
-		print_script_name((th->_codeSeg) + th->_programCounter.offset, objectName(bType, index));
 
-		//  Put the object segment and ID onto the dummy stack frame
-		((uint16 *)th->_stackPtr)[3] = bType;
-		((uint16 *)th->_stackPtr)[4] = index;
+		result = (scriptResult)cfunc(stack); // call the function
+		delete th;
 
-		//  Run the thread to completion
-		result = th->run();
-		args.returnVal = th->_returnVal;
-		debugC(3, kDebugScripts, "return: %d", th->_returnVal);
-
-		if (result != kScriptResultAsync) delete th;
+		thisThread = saveThread;
+		return result;
 	}
 
+	//  Create a new thread
+	th = new Thread(segNum, segOff, args);
+	thisThread = th;
+	if (th == nullptr) {
+		debugC(3, kDebugScripts, "Couldn't allocate memory for Thread(%d, %d)", segNum, segOff);
+		return kScriptResultNoScript;
+	} else if (!th->_valid) {
+		debugC(3, kDebugScripts, "Scripts: %d is not valid", lastExport);
+		return kScriptResultNoScript;
+	}
+	print_script_name((th->_codeSeg) + th->_programCounter.offset, objectName(bType, index));
+
+	//  Put the object segment and ID onto the dummy stack frame
+	((uint16 *)th->_stackPtr)[3] = bType;
+	((uint16 *)th->_stackPtr)[4] = index;
+
+	//  Run the thread to completion
+	result = th->run();
+	args.returnVal = th->_returnVal;
+	debugC(3, kDebugScripts, "return: %d", th->_returnVal);
+
+	if (result != kScriptResultAsync)
+		delete th;
 	thisThread = saveThread;        // restore "thisThread" ptr.
 	return result;
 }

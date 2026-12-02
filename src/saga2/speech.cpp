@@ -66,6 +66,54 @@ const int           bulletWidth = 13;       // width of bullet symbol
 //-----------------------------------------------------------------------
 //	prototypes
 
+static void findSpeechButtons(TextSpan *lineList, int16 lineCount, TextSpan *buttonList,
+							  int16 &buttonCount, char *text, gPort &textPort) {
+	int16 i, buttonPixels, buttonChars, charPixels;
+	buttonCount = 0;		 // assume zero buttons
+	buttonPixels = 0;		 // no pixels counted yet
+	buttonChars = 0;		 // no chars counted yet
+	buttonList->text = text; // set ptr to 1st button
+
+	//  For each line, look for button markers
+
+	for (int l = 0; l < lineCount; l++, lineList++) {
+		for (i = 0; i < lineList->charWidth; i++) {
+			uint8 c = lineList->text[i];
+
+			// REM: Translate from foreign character set if needed...
+			// c = TranslationTable[c];
+
+			if (c == '@') { // button indicator...
+				if (buttonCount >= 63)
+					error("Dialogue exceeds the 63-choice layout capacity");
+				//  A new button
+				buttonList->charWidth = buttonChars;
+				buttonList->pixelWidth = buttonPixels;
+
+				buttonPixels = 0;
+				buttonChars = 0;
+				buttonList++;
+				buttonCount++;
+				buttonList->text = text; // set ptr to 1st button
+
+				//  Set width of 'bullet' symbol.
+				charPixels = bulletWidth;
+
+			} else { //  Any other character
+				//  Add to pixel length
+				charPixels = textPort._font->charKern[c] + textPort._font->charSpace[c];
+			}
+
+			buttonPixels += charPixels;
+			buttonChars++;
+		}
+	}
+
+	//  Clean up the final button
+	buttonList->charWidth = buttonChars;
+	buttonList->pixelWidth = buttonPixels;
+}
+
 int16 buttonWrap(
     TextSpan        *lineList,              // indicates where line breaks are
     TextSpan        *buttonList,            // indicates where button breaks are
@@ -654,8 +702,6 @@ int16 buttonWrap(
 	                last_space_pixels = 0,  // pixel pos of last space
 	                charPixels,             // pixel length of character
 	                linePixels,             // pixels in current line
-	                buttonPixels,           // pixels in current button
-	                buttonChars,            // char count of current button
 	                lineCount = 0;          // number of lines
 
 	//  If we are not showing the text of the speech, skip over all text
@@ -736,51 +782,7 @@ int16 buttonWrap(
 		}
 	}
 
-	buttonCount = 0;                        // assume zero buttons
-	buttonPixels = 0;                       // no pixels counted yet
-	buttonChars = 0;                        // no chars counted yet
-	buttonList->text = text;                // set ptr to 1st button
-	lineList -= lineCount;                  // reset line list
-
-	//  For each line, look for button markers
-
-	for (int l = 0; l < lineCount; l++, lineList++) {
-		for (i = 0; i < lineList->charWidth; i++) {
-			uint8           c = lineList->text[i];
-
-			// REM: Translate from foreign character set if needed...
-			// c = TranslationTable[c];
-
-			if (c == '@') {             // button indicator...
-				if (buttonCount >= 63) error("Dialogue exceeds the 63-choice layout capacity");
-				//  A new button
-				buttonList->charWidth = buttonChars;
-				buttonList->pixelWidth = buttonPixels;
-
-				buttonPixels = 0;
-				buttonChars = 0;
-				buttonList++;
-				buttonCount++;
-				buttonList->text = text;    // set ptr to 1st button
-
-				//  Set width of 'bullet' symbol.
-				charPixels = bulletWidth;
-
-			} else { //  Any other character
-				//  Add to pixel length
-				charPixels
-				    = textPort._font->charKern[c]
-				      + textPort._font->charSpace[c];
-			}
-
-			buttonPixels += charPixels;
-			buttonChars++;
-		}
-	}
-
-	//  Clean up the final button
-	buttonList->charWidth = buttonChars;
-	buttonList->pixelWidth = buttonPixels;
+	findSpeechButtons(lineList - lineCount, lineCount, buttonList, buttonCount, text, textPort);
 
 	return lineCount;
 }

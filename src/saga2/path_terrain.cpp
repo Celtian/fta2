@@ -488,6 +488,32 @@ uint32 tileTerrain(PathTilePosInfo *tilePos, int16 mask, int16 minZ, int16 maxZ)
 
 const uint32 terrainSink = kTerrainInsubstantial | kTerrainSupportingRaised | kTerrainWater;
 
+static bool pathSupportHeight(PathTileInfo *pti, const TilePoint &pt, const TilePoint &subTile,
+							  int &supportHeight, int16 &tileBase) {
+	TileInfo *ti = pti->surfaceTile;
+	int height = pti->surfaceHeight;
+	TileAttrs &attrs = ti->attrs;
+	tileBase = height;
+	int32 subTileTerrain = attrs.testTerrain(calcSubTileMask(subTile.u, subTile.v));
+	if (subTileTerrain & terrainSink) {
+		if (subTileTerrain & kTerrainInsubstantial)
+			return false;
+		else if (subTileTerrain & kTerrainSupportingRaised)
+			// calculate height of raised surface
+			supportHeight = height + attrs.terrainHeight;
+		else {
+			// calculate depth of water
+			supportHeight = height - attrs.terrainHeight;
+			tileBase = supportHeight;
+		}
+	} else
+		// calculate height of unraised surface
+		supportHeight = height + ptHeight(TilePoint(pt.u & kTileUVMask, pt.v & kTileUVMask, 0),
+										  attrs.cornerHeight);
+
+	return true;
+}
+
 int16 tileSlopeHeight(PathTileRegion &tileArr, const TilePoint &pt, GameObject *obj,
                       PathTileInfo *ptiResult, uint8 *platformResult) {
 	//  Calculate coordinates of tile and subtile
@@ -513,42 +539,25 @@ int16 tileSlopeHeight(PathTileRegion &tileArr, const TilePoint &pt, GameObject *
 		PathTileInfo *pti = ((PathTileInfo *)(&tilePosInfo)) + i; // &tilePosInfo[i];
 		TileInfo *ti = pti->surfaceTile;
 
-		if (ti) {
-			int height = pti->surfaceHeight;
-			TileAttrs &attrs = ti->attrs;
-			int16 tileBase = height;
-			int32 subTileTerrain = attrs.testTerrain(calcSubTileMask(subTile.u, subTile.v));
-			if (subTileTerrain & terrainSink) {
-				if (subTileTerrain & kTerrainInsubstantial)
-					continue;
-				else if (subTileTerrain & kTerrainSupportingRaised)
-					// calculate height of raised surface
-					supportHeight = height + attrs.terrainHeight;
-				else {
-					// calculate depth of water
-					supportHeight = height - attrs.terrainHeight;
-					tileBase = supportHeight;
-				}
-			} else
-				// calculate height of unraised surface
-				supportHeight =
-				    height + ptHeight(TilePoint(pt.u & kTileUVMask, pt.v & kTileUVMask, 0),
-				                      attrs.cornerHeight);
+		if (!ti)
+			continue;
+		int16 tileBase;
+		if (!pathSupportHeight(pti, pt, subTile, supportHeight, tileBase))
+			continue;
 
-			//  See if the tile is a potential supporting surface
-			if (tileBase < pt.z + objProtHt && supportHeight >= highestSupportHeight &&
-			    (ti->combinedTerrainMask() & (kTerrainSurface | kTerrainRaised))) {
-				highestTileFlag = true;
-				highestTile = *pti;
-				highestSupportHeight = supportHeight;
-				highestSupportPlatform = i;
-			} else if (!highestTileFlag && supportHeight <= lowestSupportHeight &&
-			           (ti->combinedTerrainMask() & (kTerrainSurface | kTerrainRaised))) {
-				lowestTileFlag = true;
-				lowestTile = *pti;
-				lowestSupportHeight = supportHeight;
-				lowestSupportPlatform = i;
-			}
+		//  See if the tile is a potential supporting surface
+		if (tileBase < pt.z + objProtHt && supportHeight >= highestSupportHeight &&
+			(ti->combinedTerrainMask() & (kTerrainSurface | kTerrainRaised))) {
+			highestTileFlag = true;
+			highestTile = *pti;
+			highestSupportHeight = supportHeight;
+			highestSupportPlatform = i;
+		} else if (!highestTileFlag && supportHeight <= lowestSupportHeight &&
+				   (ti->combinedTerrainMask() & (kTerrainSurface | kTerrainRaised))) {
+			lowestTileFlag = true;
+			lowestTile = *pti;
+			lowestSupportHeight = supportHeight;
+			lowestSupportPlatform = i;
 		}
 	}
 

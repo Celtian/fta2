@@ -259,44 +259,30 @@ static void OPL3_EnvelopeUpdateRate(opl3_slot *slot)
 static uint8_t OPL3_EnvelopeShift(opl3_slot *slot, uint8_t rate_hi, uint8_t rate_lo,
                                   uint8_t nonzero)
 {
-    uint8_t eg_shift, shift;
-    eg_shift = rate_hi + slot->chip->eg_add;
-    shift = 0;
-    if (nonzero)
+    const uint8_t eg_shift = rate_hi + slot->chip->eg_add;
+    if (!nonzero)
+        return 0;
+    if (rate_hi < 12)
     {
-        if (rate_hi < 12)
+        if (!slot->chip->eg_state)
+            return 0;
+        switch (eg_shift)
         {
-            if (slot->chip->eg_state)
-            {
-                switch (eg_shift)
-                {
-                case 12:
-                    shift = 1;
-                    break;
-                case 13:
-                    shift = (rate_lo >> 1) & 0x01;
-                    break;
-                case 14:
-                    shift = rate_lo & 0x01;
-                    break;
-                default:
-                    break;
-                }
-            }
-        }
-        else
-        {
-            shift = (rate_hi & 0x03) + eg_incstep[rate_lo][slot->chip->eg_timer_lo];
-            if (shift & 0x04)
-            {
-                shift = 0x03;
-            }
-            if (!shift)
-            {
-                shift = slot->chip->eg_state;
-            }
+        case 12:
+            return 1;
+        case 13:
+            return (rate_lo >> 1) & 0x01;
+        case 14:
+            return rate_lo & 0x01;
+        default:
+            return 0;
         }
     }
+    uint8_t shift = (rate_hi & 0x03) + eg_incstep[rate_lo][slot->chip->eg_timer_lo];
+    if (shift & 0x04)
+        shift = 0x03;
+    if (!shift)
+        shift = slot->chip->eg_state;
     return shift;
 }
 
@@ -1194,16 +1180,17 @@ static void OPL3_MixRight(opl3_chip *chip)
     chip->mixbuff[3] = mix1;
 }
 
-static void OPL3_AdvanceEnvelopeTimer(opl3_chip *chip)
+static void OPL3_UpdateEnvelopeClock(opl3_chip *chip)
 {
     uint8_t shift = 0;
-    if (chip->eg_state)
+    if (!chip->eg_state)
+        return;
+
+    uint32_t eg_timer_low = (uint32_t)chip->eg_timer & 0x1fffu;
+    if (!eg_timer_low)
     {
-        uint32_t eg_timer_low = (uint32_t)chip->eg_timer & 0x1fffu;
-        if (!eg_timer_low)
-        {
-            chip->eg_add = 0;
-        }
+        chip->eg_add = 0;
+    }
         else
         {
 #if defined(__GNUC__) || defined(__clang__)
@@ -1217,7 +1204,11 @@ static void OPL3_AdvanceEnvelopeTimer(opl3_chip *chip)
             chip->eg_add = shift + 1;
         }
         chip->eg_timer_lo = (uint8_t)(chip->eg_timer & 0x3u);
-    }
+}
+
+static void OPL3_AdvanceEnvelopeTimer(opl3_chip *chip)
+{
+    OPL3_UpdateEnvelopeClock(chip);
 
     if (chip->eg_timerrem || chip->eg_state)
     {

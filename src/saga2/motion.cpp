@@ -146,29 +146,27 @@ extern SpellStuff *spellBook;
 
 int32 getPathFindIQ(GameObject *obj) {
 	int32 pfIQ = 50;
-	if (isActor(obj)) {
-		Actor   *a = (Actor *)obj;
+	if (!isActor(obj))
+		return pfIQ;
 
-		if (a == getCenterActor())
-			pfIQ = 400;
-		else if (isPlayerActor(a))
-			pfIQ = 300;
-		else {
-			if (objRoofRipped(obj))
-				pfIQ = 75;
-			else if (a->_disposition == 1)
-				pfIQ = 250;
-			else
-				pfIQ = 100;
-			if (g_vm->_rnd->getRandomNumber(9) == 5)
-				pfIQ += 200;
+	Actor *a = (Actor *)obj;
 
-		}
-		int32 p = clamp(50, currentGamePerformance(), 200);
-		pfIQ = (pfIQ * p) / 200;
+	if (a == getCenterActor())
+		pfIQ = 400;
+	else if (isPlayerActor(a))
+		pfIQ = 300;
+	else {
+		if (objRoofRipped(obj))
+			pfIQ = 75;
+		else if (a->_disposition == 1)
+			pfIQ = 250;
+		else
+			pfIQ = 100;
+		if (g_vm->_rnd->getRandomNumber(9) == 5)
+			pfIQ += 200;
 	}
-
-
+	int32 p = clamp(50, currentGamePerformance(), 200);
+	pfIQ = (pfIQ * p) / 200;
 
 	return pfIQ;
 }
@@ -258,26 +256,27 @@ bool unstickObject(GameObject *obj) {
 
 		//  If under the same roof, and no blockages...
 
-		if (outside == (objRoofID(obj, mapNum, pos) == 0)
-		        &&  checkBlocked(obj, pos) == kBlockageNone) {
-			int32   newRadius;
+		if (!(outside == (objRoofID(obj, mapNum, pos) == 0) &&
+			  checkBlocked(obj, pos) == kBlockageNone))
+			continue;
 
-			//  Then this is the best one found so far.
+		int32 newRadius;
 
-			//  Set new radius to maximum of abs of the 3 coords, minus 1
-			//  (Because we want solution to converge faster)
-			newRadius = MAX(MAX(ABS(dx), ABS(dy)), ABS(dz)) - 1;
-			if (newRadius < radius) {
-				radius = newRadius;
+		//  Then this is the best one found so far.
 
-				//  Each time radius gets reduced, we try a few more times
-				//  to find a better solution.
-				tries = radius * 2 + 8;
-			}
+		//  Set new radius to maximum of abs of the 3 coords, minus 1
+		//  (Because we want solution to converge faster)
+		newRadius = MAX(MAX(ABS(dx), ABS(dy)), ABS(dz)) - 1;
+		if (newRadius < radius) {
+			radius = newRadius;
 
-			pos.z = tHeight;
-			bestPos = pos;
+			//  Each time radius gets reduced, we try a few more times
+			//  to find a better solution.
+			tries = radius * 2 + 8;
 		}
+
+		pos.z = tHeight;
+		bestPos = pos;
 	}
 
 	if (radius < 128) {
@@ -619,27 +618,22 @@ bool MotionTask::landingAction(Native::List<MotionTask *>::iterator it) {
 		int16 newAction = _motionType == kMotionTypeLand ? kActionJumpUp : kActionFallBadly;
 
 		if (!a->isActionAvailable(newAction)) {
-			if (_prevMotionType == kMotionTypeWalk) {
+			if (_prevMotionType == kMotionTypeWalk)
 				resumeWalkAfterLanding(it);
-			}
-		} else {
-			a->setAction(newAction, 0);
-			a->setInterruptablity(false);
-			_flags &= ~kMfReset;
+			return moveTaskDone;
 		}
+		a->setAction(newAction, 0);
+		a->setInterruptablity(false);
+		_flags &= ~kMfReset;
+		return moveTaskDone;
 	} else if (a->nextAnimationFrame() || (_flags & kMfInWater)) {
 		if (_prevMotionType == kMotionTypeWalk) {
 			resumeWalkAfterLanding(it);
 		} else if (freeFall(obj->_data.location, sti) == false)
 			moveTaskDone = true;
-	} else {
-		//  If actor was running, go through an abbreviated
-		//  landing sequence by aborting the landing animation
-		//  after the first frame.
-		if (_prevMotionType == kMotionTypeWalk && _flags & kMfRequestRun && _runCount == 0 &&
-		    !(_flags & kMfInWater)) {
-			resumeWalkAfterLanding(it);
-		}
+	} else if (_prevMotionType == kMotionTypeWalk && _flags & kMfRequestRun && _runCount == 0 &&
+			   !(_flags & kMfInWater)) {
+		resumeWalkAfterLanding(it);
 	}
 	return moveTaskDone;
 }
@@ -700,6 +694,18 @@ bool MotionTask::useObjectAction() {
 	return true;
 }
 
+bool MotionTask::useObjectNow(Native::List<MotionTask *>::iterator it) {
+	Actor *a = (Actor *)_object;
+	//  The actor will now be uniterruptable
+	a->setActionPoints(2);
+	_o.directObject->useOn(a->thisID(), _o.indirectObject->thisID());
+	if (_motionType == kMotionTypeUseObjectOnObject)
+		return true;
+	else
+		g_vm->_mTaskList->_nextMT = it;
+	return false;
+}
+
 bool MotionTask::useObjectOnObjectAction(Native::List<MotionTask *>::iterator it) {
 	Actor *a = (Actor *)_object;
 	bool moveTaskDone = false;
@@ -713,46 +719,49 @@ bool MotionTask::useObjectOnObjectAction(Native::List<MotionTask *>::iterator it
 			if (a->_currentFacing != _direction)
 				a->turn(_direction);
 			else {
-				//  The actor will now be uniterruptable
-				a->setActionPoints(2);
-				_o.directObject->useOn(a->thisID(), _o.indirectObject->thisID());
-				if (_motionType == kMotionTypeUseObjectOnObject)
-					moveTaskDone = true;
-				else
-					g_vm->_mTaskList->_nextMT = it;
+				moveTaskDone = useObjectNow(it);
 			}
 		}
 	} else {
-		//  The actor will now be uniterruptable
-		a->setActionPoints(2);
-		_o.directObject->useOn(a->thisID(), _o.indirectObject->thisID());
-		if (_motionType == kMotionTypeUseObjectOnObject)
-			moveTaskDone = true;
-		else
-			g_vm->_mTaskList->_nextMT = it;
+		moveTaskDone = useObjectNow(it);
 	}
 	return moveTaskDone;
+}
+
+static TilePoint closestMotionTAI(const TilePoint &actorLoc, ActiveItem *tai) {
+	TilePoint TAILoc;
+	TileRegion TAIReg;
+	ActiveItem *TAG = tai->getGroup();
+
+	//  Compute in points the region of the TAI
+	TAIReg.min.u = tai->_data.instance.u << kTileUVShift;
+	TAIReg.min.v = tai->_data.instance.v << kTileUVShift;
+	TAIReg.max.u = TAIReg.min.u + (TAG->_data.group.uSize << kTileUVShift);
+	TAIReg.max.v = TAIReg.min.v + (TAG->_data.group.vSize << kTileUVShift);
+	TAIReg.min.z = TAIReg.max.z = 0;
+
+	//  Find the point on the TAI closest to the actor
+	TAILoc.u = clamp(TAIReg.min.u, actorLoc.u, TAIReg.max.u - 1);
+	TAILoc.v = clamp(TAIReg.min.v, actorLoc.v, TAIReg.max.v - 1);
+	TAILoc.z = actorLoc.z;
+
+	return TAILoc;
+}
+
+bool MotionTask::finishObjectInteraction(Native::List<MotionTask *>::iterator it,
+										 int16 expectedType) {
+	if (_motionType == expectedType)
+		return true;
+	g_vm->_mTaskList->_nextMT = it;
+	return false;
 }
 
 bool MotionTask::useObjectOnTAIAction(Native::List<MotionTask *>::iterator it) {
 	Actor *a = (Actor *)_object;
 	bool moveTaskDone = false;
 	if (_flags & kMfReset) {
-		TilePoint actorLoc = a->getLocation(), TAILoc;
-		TileRegion TAIReg;
-		ActiveItem *TAG = _o.TAI->getGroup();
-
-		//  Compute in points the region of the TAI
-		TAIReg.min.u = _o.TAI->_data.instance.u << kTileUVShift;
-		TAIReg.min.v = _o.TAI->_data.instance.v << kTileUVShift;
-		TAIReg.max.u = TAIReg.min.u + (TAG->_data.group.uSize << kTileUVShift);
-		TAIReg.max.v = TAIReg.min.v + (TAG->_data.group.vSize << kTileUVShift);
-		TAIReg.min.z = TAIReg.max.z = 0;
-
-		//  Find the point on the TAI closest to the actor
-		TAILoc.u = clamp(TAIReg.min.u, actorLoc.u, TAIReg.max.u - 1);
-		TAILoc.v = clamp(TAIReg.min.v, actorLoc.v, TAIReg.max.v - 1);
-		TAILoc.z = actorLoc.z;
+		const TilePoint actorLoc = a->getLocation();
+		const TilePoint TAILoc = closestMotionTAI(actorLoc, _o.TAI);
 
 		//  Compute the direction from the actor to the TAI
 		_direction = (TAILoc - actorLoc).quickDir();
@@ -765,10 +774,7 @@ bool MotionTask::useObjectOnTAIAction(Native::List<MotionTask *>::iterator it) {
 		//  The actor will now be uniterruptable
 		a->setActionPoints(2);
 		_o.directObject->useOn(a->thisID(), _o.TAI);
-		if (_motionType == kMotionTypeUseObjectOnTAI)
-			moveTaskDone = true;
-		else
-			g_vm->_mTaskList->_nextMT = it;
+		moveTaskDone = finishObjectInteraction(it, kMotionTypeUseObjectOnTAI);
 	}
 	return moveTaskDone;
 }
@@ -787,10 +793,7 @@ bool MotionTask::useObjectOnLocationAction(Native::List<MotionTask *>::iterator 
 		//  The actor will now be uniterruptable
 		a->setActionPoints(2);
 		_o.directObject->useOn(a->thisID(), _targetLoc);
-		if (_motionType == kMotionTypeUseObjectOnLocation)
-			moveTaskDone = true;
-		else
-			g_vm->_mTaskList->_nextMT = it;
+		moveTaskDone = finishObjectInteraction(it, kMotionTypeUseObjectOnLocation);
 	}
 	return moveTaskDone;
 }
@@ -799,21 +802,8 @@ bool MotionTask::useTAIAction() {
 	Actor *a = (Actor *)_object;
 	bool moveTaskDone = false;
 	if (_flags & kMfReset) {
-		TilePoint actorLoc = a->getLocation(), TAILoc;
-		TileRegion TAIReg;
-		ActiveItem *TAG = _o.TAI->getGroup();
-
-		//  Compute in points the region of the TAI
-		TAIReg.min.u = _o.TAI->_data.instance.u << kTileUVShift;
-		TAIReg.min.v = _o.TAI->_data.instance.v << kTileUVShift;
-		TAIReg.max.u = TAIReg.min.u + (TAG->_data.group.uSize << kTileUVShift);
-		TAIReg.max.v = TAIReg.min.v + (TAG->_data.group.vSize << kTileUVShift);
-		TAIReg.min.z = TAIReg.max.z = 0;
-
-		//  Find the point on the TAI closest to the actor
-		TAILoc.u = clamp(TAIReg.min.u, actorLoc.u, TAIReg.max.u - 1);
-		TAILoc.v = clamp(TAIReg.min.v, actorLoc.v, TAIReg.max.v - 1);
-		TAILoc.z = actorLoc.z;
+		const TilePoint actorLoc = a->getLocation();
+		const TilePoint TAILoc = closestMotionTAI(actorLoc, _o.TAI);
 
 		//  Compute the direction from the actor to the TAI
 		_direction = (TAILoc - actorLoc).quickDir();
@@ -846,19 +836,13 @@ bool MotionTask::dropObjectAction(Native::List<MotionTask *>::iterator it) {
 			//  The actor will now be uniterruptable
 			a->setActionPoints(2);
 			_o.directObject->drop(a->thisID(), _targetLoc, moveCount);
-			if (_motionType == kMotionTypeDropObject)
-				moveTaskDone = true;
-			else
-				g_vm->_mTaskList->_nextMT = it;
+			moveTaskDone = finishObjectInteraction(it, kMotionTypeDropObject);
 		}
 	} else {
 		//  The actor will now be uniterruptable
 		a->setActionPoints(2);
 		_o.directObject->drop(a->thisID(), _targetLoc, moveCount);
-		if (_motionType == kMotionTypeDropObject)
-			moveTaskDone = true;
-		else
-			g_vm->_mTaskList->_nextMT = it;
+		moveTaskDone = finishObjectInteraction(it, kMotionTypeDropObject);
 	}
 
 	CMassWeightIndicator::_bRedraw = true; // tell the mass/weight indicators to refresh
@@ -876,19 +860,13 @@ bool MotionTask::dropObjectOnObjectAction(Native::List<MotionTask *>::iterator i
 			//  The actor will now be uniterruptable
 			a->setActionPoints(2);
 			_o.directObject->dropOn(a->thisID(), _o.indirectObject->thisID(), moveCount);
-			if (_motionType == kMotionTypeDropObjectOnObject)
-				moveTaskDone = true;
-			else
-				g_vm->_mTaskList->_nextMT = it;
+			moveTaskDone = finishObjectInteraction(it, kMotionTypeDropObjectOnObject);
 		}
 	} else {
 		//  The actor will now be uniterruptable
 		a->setActionPoints(2);
 		_o.directObject->dropOn(a->thisID(), _o.indirectObject->thisID(), moveCount);
-		if (_motionType == kMotionTypeDropObjectOnObject)
-			moveTaskDone = true;
-		else
-			g_vm->_mTaskList->_nextMT = it;
+		moveTaskDone = finishObjectInteraction(it, kMotionTypeDropObjectOnObject);
 	}
 
 	CMassWeightIndicator::_bRedraw = true; // tell the mass/weight indicators to refresh
@@ -909,10 +887,7 @@ bool MotionTask::dropObjectOnTAIAction(Native::List<MotionTask *>::iterator it) 
 		//  The actor will now be uniterruptable
 		a->setActionPoints(2);
 		_o.directObject->dropOn(a->thisID(), _o.TAI, _targetLoc);
-		if (_motionType == kMotionTypeDropObjectOnTAI)
-			moveTaskDone = true;
-		else
-			g_vm->_mTaskList->_nextMT = it;
+		moveTaskDone = finishObjectInteraction(it, kMotionTypeDropObjectOnTAI);
 	}
 	return moveTaskDone;
 }

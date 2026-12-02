@@ -439,6 +439,29 @@ struct TileSurfacePicker {
 		yBound = ABS(subTileRel.x >> 1);
 		return true;
 	}
+	void advanceRaisedSubtile() {
+		if (subTileRel.x & 0xFFFE) { //  if subTileRel.x != 0 or 1
+			//  crabwalk up the subtiles
+			if (subTileRel.x > 0) {
+				subTileRel.x -= kSubTileDX;
+				subTile.u++;
+				sMask <<= kSubTileMaskUShift;
+			} else {
+				subTileRel.x += kSubTileDX;
+				subTile.v++;
+				sMask <<= kSubTileMaskVShift;
+			}
+			subTileRel.y -= kSubTileDY;
+		} else { //  subTileRel.x == 0 or 1
+			//  move up to the next vertical subtile
+			subTile.u++;
+			subTile.v++;
+			sMask <<= kSubTileMaskUShift + kSubTileMaskVShift;
+			subTileRel.y -= kSubTileDY * 2;
+		}
+		yBound = ABS(subTileRel.x >> 1);
+	}
+
 	void pickRaised() {
 		int16 y;
 		TilePoint lastRaisedSubTile(-1, -1, -1);
@@ -489,26 +512,7 @@ struct TileSurfacePicker {
 					break;
 			}
 
-			if (subTileRel.x & 0xFFFE) { //  if subTileRel.x != 0 or 1
-				//  crabwalk up the subtiles
-				if (subTileRel.x > 0) {
-					subTileRel.x -= kSubTileDX;
-					subTile.u++;
-					sMask <<= kSubTileMaskUShift;
-				} else {
-					subTileRel.x += kSubTileDX;
-					subTile.v++;
-					sMask <<= kSubTileMaskVShift;
-				}
-				subTileRel.y -= kSubTileDY;
-			} else { //  subTileRel.x == 0 or 1
-				//  move up to the next vertical subtile
-				subTile.u++;
-				subTile.v++;
-				sMask <<= kSubTileMaskUShift + kSubTileMaskVShift;
-				subTileRel.y -= kSubTileDY * 2;
-			}
-			yBound = ABS(subTileRel.x >> 1);
+			advanceRaisedSubtile();
 
 			if (subTile.u >= 4 || subTile.v >= 4) {
 				//  No subtile was found, so lets move the pointer.
@@ -755,35 +759,36 @@ StaticTilePoint pickTile(Point32 pos, const TilePoint &protagPos, StaticTilePoin
 				if ((relPos.y - sti.surfaceHeight) < ABS(relPos.x >> 1))
 					continue;
 
-				if (ti->attrs.height > 0) {
-					if (isTilePixelOpaque(relPos.x, relPos.y - sti.surfaceHeight, ti->attrs.height,
-					                      imageData)) {
-						SurfaceType surface;
+				if (ti->attrs.height <= 0)
+					continue;
+				if (!(isTilePixelOpaque(relPos.x, relPos.y - sti.surfaceHeight, ti->attrs.height,
+										imageData)))
+					continue;
 
-						//  Determine picked point on tile
-						surface = pointOnTile(ti, relPos, sti.surfaceHeight, tCoords + origin,
-						                      pCoords, fCoords);
+				SurfaceType surface;
 
-						if (sti.surfaceTAG == nullptr) {
-							if (surface != surfaceHoriz &&
-							    pointOnHiddenSurface(tCoords + origin, pCoords, surface)) {
-								surface = surface == surfaceVertU ? surfaceVertV : surfaceVertU;
-							}
+				//  Determine picked point on tile
+				surface =
+					pointOnTile(ti, relPos, sti.surfaceHeight, tCoords + origin, pCoords, fCoords);
 
-							//  If pick point is on vertical surface
-							//  not facing protagonist, reject tile
-							if (surface == surfaceVertU && pCoords.v < protagPos.v)
-								continue;
-							if (surface == surfaceVertV && pCoords.u < protagPos.u)
-								continue;
-						}
-
-						pickCoords = pCoords;
-						floorCoords = fCoords;
-						bestTile = ti;
-						bestTileTAI = sti.surfaceTAG;
+				if (sti.surfaceTAG == nullptr) {
+					if (surface != surfaceHoriz &&
+						pointOnHiddenSurface(tCoords + origin, pCoords, surface)) {
+						surface = surface == surfaceVertU ? surfaceVertV : surfaceVertU;
 					}
+
+					//  If pick point is on vertical surface
+					//  not facing protagonist, reject tile
+					if (surface == surfaceVertU && pCoords.v < protagPos.v)
+						continue;
+					if (surface == surfaceVertV && pCoords.u < protagPos.u)
+						continue;
 				}
+
+				pickCoords = pCoords;
+				floorCoords = fCoords;
+				bestTile = ti;
+				bestTileTAI = sti.surfaceTAG;
 			}
 		}
 

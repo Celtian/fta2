@@ -446,17 +446,20 @@ void ContainerView::deactivate() {
 	gPanel::deactivate();
 }
 
+static bool isReorderableSpell(GameObject *object) {
+	return (object->containmentSet() & (ProtoObj::kIsSpell | ProtoObj::kIsSkill)) &&
+		   !object->isTrueSkill();
+}
+
 bool ContainerView::validSpellDrag() const {
 	if (_spellDragObject == Nothing || _node.getType() != ContainerNode::kMentalType ||
 	    _node._mindType != 1 || !_containerObject ||
 	    _containerObject->thisID() != _spellDragContainer) return false;
 	const auto object = GameObject::objectAddress(_spellDragObject);
 	return object->IDParent() == _spellDragContainer &&
-	       _containerObject->possessor() == _node.getObject() &&
-	       (object->containmentSet() & (ProtoObj::kIsSpell | ProtoObj::kIsSkill)) &&
-	       !object->isTrueSkill() &&
-	       object->getLocation() == _spellDragSlot &&
-	       g_vm->_mouseInfo->getObjectId() == _spellDragObject;
+		   _containerObject->possessor() == _node.getObject() && isReorderableSpell(object) &&
+		   object->getLocation() == _spellDragSlot &&
+		   g_vm->_mouseInfo->getObjectId() == _spellDragObject;
 }
 
 void ContainerView::cancelSpellDrag() {
@@ -475,8 +478,8 @@ void ContainerView::cancelSpellDrag() {
 }
 
 bool ContainerView::gridDropInside(Point16 position) const {
-	if (ModalWindow::_current || position.x < 0 || position.y < 0 ||
-	    position.x >= _extent.width || position.y >= _extent.height) return false;
+	if (ModalWindow::_current || !Rect16(0, 0, _extent.width, _extent.height).ptInside(position))
+		return false;
 	const auto box = _window.getExtent();
 	const auto absolute = position + Point16(box.x + _extent.x, box.y + _extent.y);
 	gWindow *front = nullptr;
@@ -549,7 +552,9 @@ void ContainerView::dispatchHeldObject(gPanelMessage &msg, GameObject *mouseObje
 			// !!!! bad state, reset cursor
 			g_vm->_mouseInfo->replaceObject();
 		}
-	} else if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntUse) {
+		return;
+	}
+	if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntUse) {
 		if (mouseSet & ProtoObj::kIsTangible) {
 			usePhysical(msg, mouseObject, slotObject);
 		} else if ((mouseSet & ProtoObj::kIsSpell) || (mouseSet & ProtoObj::kIsSkill)) {
@@ -557,10 +562,11 @@ void ContainerView::dispatchHeldObject(gPanelMessage &msg, GameObject *mouseObje
 		} else {
 			useConcept(msg, mouseObject, slotObject);
 		}
-	} else {
-		// !!!! bad state, reset cursor
-		g_vm->_mouseInfo->replaceObject();
+
+		return;
 	}
+	// Invalid intent resets the held object.
+	g_vm->_mouseInfo->replaceObject();
 }
 
 bool ContainerView::pointerHit(gPanelMessage &msg) {
@@ -572,10 +578,9 @@ bool ContainerView::pointerHit(gPanelMessage &msg) {
 
 	if (!g_vm->_mouseInfo->getDoable()) return false;
 	const bool reorderCandidate = _node.getType() == ContainerNode::kMentalType &&
-	                              _node._mindType == 1 && slotObject && !mouseObject &&
-	                              msg._leftButton && !msg._rightButton && !msg._doubleClick &&
-	                              (slotObject->containmentSet() & (ProtoObj::kIsSpell | ProtoObj::kIsSkill)) &&
-	                              !slotObject->isTrueSkill();
+								  _node._mindType == 1 && slotObject && !mouseObject &&
+								  msg._leftButton && !msg._rightButton && !msg._doubleClick &&
+								  isReorderableSpell(slotObject);
 
 	if (msg._doubleClick && !g_vm->_cnm->_alreadyDone) {
 		dblClick(mouseObject, slotObject, msg);

@@ -388,11 +388,11 @@ void CheckCombatMood() {
 	wasHostile = false;
 	clearActiveFactions();
 	for (iter8.first(&obj); obj != nullptr; iter8.next(&obj)) {
-		if (isLivingEnemy(obj)) {
-			if (agress || !(((Actor *)obj)->_flags & Actor::kAFAfraid)) {
-				incrementActiveFaction((Actor *) obj);
-				wasHostile = true;
-			}
+		if (!isLivingEnemy(obj))
+			continue;
+		if (agress || !(((Actor *)obj)->_flags & Actor::kAFAfraid)) {
+			incrementActiveFaction((Actor *)obj);
+			wasHostile = true;
 		}
 	}
 	useActiveFactions();
@@ -481,24 +481,22 @@ static void evaluateHoverMouse(GameObject *obj, Actor *a, bool interruptable) {
 			g_vm->_mouseInfo->setIntent(GrabInfo::kIntWalkTo);
 			walkToPos.set(obj->getLocation().u, obj->getLocation().v, obj->getLocation().z);
 		}
-	} else
-	//  Center actor is not aggressive
-	{
-		//  If pointing at an actor, set the
-		//  intention to walk to the actor, else
-		//  set the intention to pick up the object
-		if (isActor(pickedObject)) {
-			a = (Actor *)obj;
+		return;
+	}
 
-			g_vm->_mouseInfo->setIntent(!a->isDead() ? GrabInfo::kIntWalkTo : GrabInfo::kIntOpen);
-			walkToPos.set(obj->getLocation().u, obj->getLocation().v, obj->getLocation().z);
-		} else {
-			g_vm->_mouseInfo->setIntent(obj->isCarryable() ? GrabInfo::kIntPickUp
-														   : GrabInfo::kIntOpen);
-			g_vm->_mouseInfo->setDoable(
-				interruptable && a->inReach(obj->getLocation()) &&
-				(a->inRange(obj->getLocation(), 8) || lineOfSight(a, obj, kTerrainTransparent)));
-		}
+	//  If pointing at an actor, set the
+	//  intention to walk to the actor, else
+	//  set the intention to pick up the object
+	if (isActor(pickedObject)) {
+		a = (Actor *)obj;
+
+		g_vm->_mouseInfo->setIntent(!a->isDead() ? GrabInfo::kIntWalkTo : GrabInfo::kIntOpen);
+		walkToPos.set(obj->getLocation().u, obj->getLocation().v, obj->getLocation().z);
+	} else {
+		g_vm->_mouseInfo->setIntent(obj->isCarryable() ? GrabInfo::kIntPickUp : GrabInfo::kIntOpen);
+		g_vm->_mouseInfo->setDoable(
+			interruptable && a->inReach(obj->getLocation()) &&
+			(a->inRange(obj->getLocation(), 8) || lineOfSight(a, obj, kTerrainTransparent)));
 	}
 }
 
@@ -671,19 +669,18 @@ static int postDisplayFrame = 3;
 extern int          lockUINest;
 
 static void updateCombatState(int phase) {
-	if ((phase & 0xF) == 0)
+	if ((phase & 0xF) == 0) {
 		CheckCombatMood();
-	else if (timeSinceLastAggressiveAct() < 60 && areThereActiveEnemies()) {
-		if (!inCombat) {
-			inCombat = true;
-			startCombat();
-		}
-	} else {
-		if (inCombat) {
-			inCombat = false;
-			endCombat();
-		}
+		return;
 	}
+	const bool shouldFight = timeSinceLastAggressiveAct() < 60 && areThereActiveEnemies();
+	if (inCombat == shouldFight)
+		return;
+	inCombat = shouldFight;
+	if (inCombat)
+		startCombat();
+	else
+		endCombat();
 }
 
 static void updateCombatPause(Actor *a) {
@@ -965,6 +962,60 @@ static int mindShortcut(int key) {
 	}
 }
 
+static bool dispatchMapShortcut(int action, Actor *a, int16 qualifiers) {
+	struct Shortcut {
+		int key;
+		void (*run)(Actor *, int16);
+	};
+	static const Shortcut shortcuts[] = {
+		{' ',
+		 +[](Actor *a, int16 qualifiers) {
+			 abortSpeech();
+			 if (uiKeysEnabled) {
+				 waitOnMap(a);
+			 }
+		 }},
+		{'a',
+		 +[](Actor *a, int16 qualifiers) {
+			 toggleAgression(getCenterActorPlayerID(), qualifiers & kQualifierShift);
+		 }},
+		{'b',
+		 +[](Actor *a, int16 qualifiers) {
+			 toggleBanding(getCenterActorPlayerID(), qualifiers & kQualifierShift);
+		 }},
+		{'\t', +[](Actor *a, int16 qualifiers) { toggleIndivMode(); }},
+		{'1', +[](Actor *a, int16 qualifiers) { setCenterBrother(FTA_JULIAN + '1' - '1'); }},
+		{'2', +[](Actor *a, int16 qualifiers) { setCenterBrother(FTA_JULIAN + '2' - '1'); }},
+		{'3', +[](Actor *a, int16 qualifiers) { setCenterBrother(FTA_JULIAN + '3' - '1'); }},
+		{'o', +[](Actor *a, int16 qualifiers) { OptionsDialog(); }},
+		{'g', +[](Actor *a, int16 qualifiers) { useCarriedMap(a, qualifiers); }},
+		{'i',
+		 +[](Actor *a, int16 qualifiers) {
+			 OpenMindContainer(getCenterActorPlayerID(), true, mindShortcut('i'));
+		 }},
+		{'s',
+		 +[](Actor *a, int16 qualifiers) {
+			 OpenMindContainer(getCenterActorPlayerID(), true, mindShortcut('s'));
+		 }},
+		{'k',
+		 +[](Actor *a, int16 qualifiers) {
+			 OpenMindContainer(getCenterActorPlayerID(), true, mindShortcut('k'));
+		 }},
+		{'m', +[](Actor *a, int16 qualifiers) { toggleMusic(); }},
+		{0x1b,
+		 +[](Actor *a, int16 qualifiers) { // Escape key
+			 closeMapOverlay();
+		 }},
+	};
+	for (const auto &shortcut : shortcuts) {
+		if (shortcut.key == action) {
+			shortcut.run(a, qualifiers);
+			return true;
+		}
+	}
+	return false;
+}
+
 void TileModeHandleKey(int16 key, int16 qual) {
 	TilePoint Pos, ActorTP;
 	Actor   *a = getCenterActor();
@@ -994,55 +1045,8 @@ void TileModeHandleKey(int16 key, int16 qual) {
 	if (!uiKeysEnabled && action != ' ' && action != 'm')
 		return;
 
-	switch (action) {
-
-	case ' ':
-		abortSpeech();
-		if (uiKeysEnabled) {
-			waitOnMap(a);
-		}
-		break;
-
-	case 'a':
-		toggleAgression(getCenterActorPlayerID(), qual & kQualifierShift);
-		break;
-	case 'b':
-		toggleBanding(getCenterActorPlayerID(), qual & kQualifierShift);
-		break;
-	case '\t':
-		toggleIndivMode();
-		break;
-	case '1':
-	case '2':
-	case '3':
-		setCenterBrother(FTA_JULIAN + action - '1');
-		break;
-	case 'o':
-		OptionsDialog();
-		break;
-	case 'g': {
-		useCarriedMap(a, qual);
-		break;
-	}
-
-	//  Keyboard equivalents for mental containers
-	case 'i':
-	case 's':
-	case 'k':
-		OpenMindContainer(getCenterActorPlayerID(), true, mindShortcut(action));
-		break;
-
-	case 'm':
-		toggleMusic();
-		break;
-
-	case 0x1b: // Escape key
-		closeMapOverlay();
-		break;
-
-	default:
+	if (!dispatchMapShortcut(action, a, qual))
 		lastUnusedKey = key;
-	}
 }
 
 //-----------------------------------------------------------------------

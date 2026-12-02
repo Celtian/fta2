@@ -612,23 +612,7 @@ bool GameObject::isTrueSkill() {
 }
 
 //  Returns the _data.location of an object within the world
-TilePoint GameObject::getWorldLocation() {
-	GameObject      *obj = this;
-	ObjectID        id;
-	uint8           objHeight = _prototype->height;
-
-	for (;;) {
-		id = obj->_data.parentID;
-		if (isWorld(id)) {
-			TilePoint       loc = obj->_data.location;
-
-			loc.z += (obj->_prototype->height - objHeight) / 2;
-			return loc;
-		} else if (id == Nothing) return Nowhere;
-
-		obj = objectAddress(id);
-	}
-}
+TilePoint GameObject::getWorldLocation() { return notGetWorldLocation(); }
 
 //  Return a pointer to the world on which this object resides
 GameWorld *GameObject::world() {

@@ -380,6 +380,43 @@ int32 MotionTask::archiveSize() {
 	return size;
 }
 
+void MotionTask::writeWalkState(Native::MemoryWriteStreamDynamic *out) {
+	//  Store the target _data.locations
+	_immediateLocation.write(out);
+	_finalTarget.write(out);
+
+	//  If there is a tether store it
+	if (_flags & kMfTethered) {
+		out->writeSint16LE(_tetherMinU);
+		out->writeSint16LE(_tetherMinV);
+		out->writeSint16LE(_tetherMaxU);
+		out->writeSint16LE(_tetherMaxV);
+	}
+
+	//  Store the direction
+	out->writeByte(_direction);
+
+	//  Store the path index and path count
+	out->writeSint16LE(_pathIndex);
+	out->writeSint16LE(_pathCount);
+	out->writeSint16LE(_runCount);
+
+	//  Store the action counter if needed
+	if (_flags & kMfAgitated)
+		out->writeSint16LE(actionCounter);
+
+	//  If there are valid path way points, store them
+	if (_pathIndex >= 0 && _pathIndex < _pathCount) {
+		int16 wayPointIndex = _pathIndex;
+
+		while (wayPointIndex < _pathCount) {
+			_pathList[wayPointIndex].write(out);
+
+			wayPointIndex++;
+		}
+	}
+}
+
 void MotionTask::write(Native::MemoryWriteStreamDynamic *out) {
 	ObjectID objectID;
 
@@ -400,40 +437,7 @@ void MotionTask::write(Native::MemoryWriteStreamDynamic *out) {
 	out->writeUint16LE(objectID);
 
 	if (_motionType == kMotionTypeWalk || _prevMotionType == kMotionTypeWalk) {
-		//  Store the target _data.locations
-		_immediateLocation.write(out);
-		_finalTarget.write(out);
-
-		//  If there is a tether store it
-		if (_flags & kMfTethered) {
-			out->writeSint16LE(_tetherMinU);
-			out->writeSint16LE(_tetherMinV);
-			out->writeSint16LE(_tetherMaxU);
-			out->writeSint16LE(_tetherMaxV);
-		}
-
-		//  Store the direction
-		out->writeByte(_direction);
-
-		//  Store the path index and path count
-		out->writeSint16LE(_pathIndex);
-		out->writeSint16LE(_pathCount);
-		out->writeSint16LE(_runCount);
-
-		//  Store the action counter if needed
-		if (_flags & kMfAgitated)
-			out->writeSint16LE(actionCounter);
-
-		//  If there are valid path way points, store them
-		if (_pathIndex >= 0 && _pathIndex < _pathCount) {
-			int16 wayPointIndex = _pathIndex;
-
-			while (wayPointIndex < _pathCount) {
-				_pathList[wayPointIndex].write(out);
-
-				wayPointIndex++;
-			}
-		}
+		writeWalkState(out);
 	}
 
 	if (archivesBallistics()) {

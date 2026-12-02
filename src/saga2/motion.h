@@ -319,6 +319,11 @@ private:
 	void findWalkTarget(WalkState &state);
 	void chooseWalkStep(WalkState &state);
 	void finishWalkStep(WalkState &state);
+	bool finishObjectInteraction(Native::List<MotionTask *>::iterator it, int16 expectedType);
+	bool useObjectNow(Native::List<MotionTask *>::iterator it);
+	void writeWalkState(Native::MemoryWriteStreamDynamic *out);
+	void continueWalkAnimation(WalkState &state);
+	void advanceWalkAnimation(WalkState &state, int16 action);
 	int16 walkAnimation(WalkState &state);
 	void walkAction();
 	void giveAction();

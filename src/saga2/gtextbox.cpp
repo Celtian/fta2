@@ -880,6 +880,69 @@ void gTextBox::editRectFill(gPort &fillPort, gPen *pen) {
 
 //-----------------------------------------------------------------------
 
+int16 gTextBox::drawSelection(gPort &tPort, int16 cPos, int16 aPos) {
+	int16 cursorX, anchorX = 0, _hiliteX, _hiliteWidth;
+	if (!_selected)
+		return 0;
+	// if panel is selected
+	//  Determine the pixel position of the cursor and
+	//  anchor positions.
+
+	if (!_displayOnly) {
+		if (cPos == aPos) {
+			//  If it's an insertion point, then make the cursor
+			//  1 pixel wide. (And blink it...)
+			cursorX = TextWidth(_textFont, _fieldStrings[_index], cPos, 0);
+			anchorX = cursorX + 1;
+		} else {
+			if (cPos == 0) {
+				cursorX = 0;
+			} else {
+				cursorX = TextWidth(_textFont, _fieldStrings[_index], cPos, 0) + 1;
+			}
+
+			if (aPos == 0) {
+				anchorX = 0;
+			} else {
+				anchorX = TextWidth(_textFont, _fieldStrings[_index], aPos, 0) + 1;
+			}
+		}
+
+		//  Adjust the scrolling of the text string
+
+		if (_scrollPixels > cursorX) {
+			_scrollPixels = cursorX;
+		} else if (_scrollPixels + (_editRect.width - 1) < cursorX) {
+			_scrollPixels = cursorX - (_editRect.width - 1);
+		}
+
+		//  Adjust the cursor positions to match the scroll
+
+		cursorX -= _scrollPixels;
+		anchorX -= _scrollPixels;
+#ifdef BADINTERFACE
+		//  If it's a selection, then check to see if either
+		//  end of the selection is after the last character,
+		//  in which case, also include the blank space after
+		//  the end in the highlight.
+
+		if (cPos != aPos) {
+			if (cPos == _currentLen[_index])
+				cursorX = _editRect.width;
+			if (aPos == _currentLen[_index])
+				anchorX = _editRect.width;
+		}
+#endif
+		_hiliteX = MIN(cursorX, anchorX);
+		_hiliteWidth = MAX(cursorX, anchorX) - _hiliteX;
+
+		tPort.setColor(_cursorColor); // draw the highlight
+		tPort.fillRect(_hiliteX, 0, _hiliteWidth, _editRect.height);
+	}
+
+	return anchorX;
+}
+
 void gTextBox::drawContents() {
 	int16 cPos, aPos;
 	assert(_textFont);
@@ -909,60 +972,7 @@ void gTextBox::drawContents() {
 			editRectFill(tPort, port._penMap);
 		}
 
-		if (_selected) {                      // if panel is selected
-			//  Determine the pixel position of the cursor and
-			//  anchor positions.
-
-			if (!_displayOnly) {
-				if (cPos == aPos) {
-					//  If it's an insertion point, then make the cursor
-					//  1 pixel wide. (And blink it...)
-					cursorX = TextWidth(_textFont, _fieldStrings[_index], cPos, 0);
-					anchorX = cursorX + 1;
-				} else {
-					if (cPos == 0) {
-						cursorX = 0;
-					} else {
-						cursorX = TextWidth(_textFont, _fieldStrings[_index], cPos, 0) + 1;
-					}
-
-					if (aPos == 0) {
-						anchorX = 0;
-					} else {
-						anchorX = TextWidth(_textFont, _fieldStrings[_index], aPos, 0) + 1;
-					}
-				}
-
-				//  Adjust the scrolling of the text string
-
-				if (_scrollPixels > cursorX) {
-					_scrollPixels = cursorX;
-				} else if (_scrollPixels + (_editRect.width - 1) < cursorX) {
-					_scrollPixels = cursorX - (_editRect.width - 1);
-				}
-
-				//  Adjust the cursor positions to match the scroll
-
-				cursorX -= _scrollPixels;
-				anchorX -= _scrollPixels;
-#ifdef BADINTERFACE
-				//  If it's a selection, then check to see if either
-				//  end of the selection is after the last character,
-				//  in which case, also include the blank space after
-				//  the end in the highlight.
-
-				if (cPos != aPos) {
-					if (cPos == _currentLen[_index]) cursorX = _editRect.width;
-					if (aPos == _currentLen[_index]) anchorX = _editRect.width;
-				}
-#endif
-				_hiliteX = MIN(cursorX, anchorX);
-				_hiliteWidth = MAX(cursorX, anchorX) - _hiliteX;
-
-				tPort.setColor(_cursorColor);     // draw the highlight
-				tPort.fillRect(_hiliteX, 0, _hiliteWidth, _editRect.height);
-			}
-		}
+		anchorX = drawSelection(tPort, cPos, aPos);
 
 		// set up the font
 		tPort.setFont(_textFont);

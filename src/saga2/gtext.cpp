@@ -442,6 +442,38 @@ static void slantTextBitmap(gPixelMap &tempMap, const gFont *font, uint16 style)
 	}
 }
 
+void gPort::applyTextStyles(gPixelMap &tempMap, int16 &xoff, int16 &yoff, int &xpos, int &ypos) {
+	//  Adjust the size and positioning of the temp map due
+	//  to text style effects.
+
+	if (_textStyles & kTextStyleOutline) {
+		xoff = yoff = 1;
+		xpos--;
+		ypos--;
+		tempMap._size.x += 2;
+		tempMap._size.y += 2;
+	} else if (_textStyles & kTextStyleThickOutline) {
+		xoff = yoff = 2;
+		xpos -= 2;
+		ypos -= 2;
+		tempMap._size.x += 4;
+		tempMap._size.y += 4;
+	}
+
+	if (_textStyles & (kTextStyleShadow | kTextStyleUnderScore | kTextStyleUnderBar)) {
+		tempMap._size.x += 1;
+		tempMap._size.y += 1;
+	}
+
+	if (_textStyles & kTextStyleItalics) {
+		int n = (_font->height - _font->baseLine - 1) / 2;
+
+		if (n > 0)
+			xpos += n;
+		tempMap._size.x += tempMap._size.y / 2;
+	}
+}
+
 int16 gPort::drawClippedString(
     const char      *s,                     // string to draw
     int16           len,                    // length of string
@@ -518,34 +550,7 @@ int16 gPort::drawClippedString(
 	tempMap._size.x = clipWidth;
 	tempMap._size.y = _font->height;
 
-	//  Adjust the size and positioning of the temp map due
-	//  to text style effects.
-
-	if (_textStyles & kTextStyleOutline) {
-		xoff = yoff = 1;
-		xpos--;
-		ypos--;
-		tempMap._size.x += 2;
-		tempMap._size.y += 2;
-	} else if (_textStyles & kTextStyleThickOutline) {
-		xoff = yoff = 2;
-		xpos -= 2;
-		ypos -= 2;
-		tempMap._size.x += 4;
-		tempMap._size.y += 4;
-	}
-
-	if (_textStyles & (kTextStyleShadow | kTextStyleUnderScore | kTextStyleUnderBar)) {
-		tempMap._size.x += 1;
-		tempMap._size.y += 1;
-	}
-
-	if (_textStyles & kTextStyleItalics) {
-		int n = (_font->height - _font->baseLine - 1) / 2;
-
-		if (n > 0) xpos += n;
-		tempMap._size.x += tempMap._size.y / 2;
-	}
+	applyTextStyles(tempMap, xoff, yoff, xpos, ypos);
 
 	//  Allocate a temporary bitmap
 

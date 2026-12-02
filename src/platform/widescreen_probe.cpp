@@ -133,14 +133,9 @@ void WidescreenProbe::buttonStates() {
         }
         ++checks;
     };
-    for (int cycle = 0; cycle < 2; ++cycle)
-        for (bool wide : {false, true}) {
-            ConfMan.setBool("widescreen", wide);
-            requestDisplayModeChange();
-            applyPendingDisplayMode();
-            requireWide(g_platform->getWidth() == (wide ? 854 : 640),
-                        "button test has the wrong display mode");
-            for (int individual = 0; individual < 2; ++individual) {
+    auto
+        checkPanel =
+            [&](int cycle, bool wide, int individual) {
                 setCenterBrother(0);
                 if (individual)
                     setControlPanelsToIndividualMode(0);
@@ -208,6 +203,16 @@ void WidescreenProbe::buttonStates() {
                     indivCenterBtn->select(true);
                     verify();
                 }
+            };
+    for (int cycle = 0; cycle < 2; ++cycle)
+        for (bool wide : {false, true}) {
+            ConfMan.setBool("widescreen", wide);
+            requestDisplayModeChange();
+            applyPendingDisplayMode();
+            requireWide(g_platform->getWidth() == (wide ? 854 : 640),
+                        "button test has the wrong display mode");
+            for (int individual = 0; individual < 2; ++individual) {
+                checkPanel(cycle, wide, individual);
             }
         }
     ConfMan.setBool("widescreen", originalMode == DisplayMode::Widescreen);
@@ -245,6 +250,30 @@ void WidescreenProbe::sidebarLayout() {
     verifySidebarLayout(output, [this](bool pregame) { sidebarMenu(pregame); }, sidebarMenus);
 }
 
+void WidescreenProbe::inspectModal(Saga2::gWindow* dialog) {
+    if (modalPhase++ == 0) {
+        if (inspectingMapPanning) {
+            checkMapPanning(dynamic_cast<Saga2::AutoMap*>(dialog));
+        } else if (inspectingExploration) {
+            auto map = Saga2::pAutoMap;
+            requireWide(map && map == dialog && !map->getCheatFlag() &&
+                            map->_trackPos == Saga2::centerActorCoords() &&
+                            map->_centerCoords == (map->_trackPos >> metaShift) &&
+                            Saga2::g_vm->_currentMapNum == explorationMap &&
+                            Saga2::getCenterActor()->world()->_mapNum == explorationMap,
+                        "brother's map has the wrong position, world or exploration mode");
+            g_platform->capture(output / String::format("exploration-%s-%d-%d.ppm",
+                                                        activeDisplayMode == DisplayMode::Widescreen
+                                                            ? "wide"
+                                                            : "classic",
+                                                        explorationBrother, explorationStep)
+                                             .c_str());
+        } else
+            g_platform->capture(output / "wide-modal.ppm");
+        key(SDLK_ESCAPE);
+    }
+}
+
 void WidescreenProbe::modalTick() {
     requireWide(++modalTicks < 80, "modal input timed out");
     auto dialog = Saga2::ModalWindow::_current;
@@ -253,27 +282,7 @@ void WidescreenProbe::modalTick() {
     if (activeDisplayMode == DisplayMode::Widescreen)
         requireWide(r.x == (854 - r.width) / 2, "dialog is not centered");
     if (action == Inspect) {
-        if (modalPhase++ == 0) {
-            if (inspectingMapPanning) {
-                checkMapPanning(dynamic_cast<Saga2::AutoMap*>(dialog));
-            } else if (inspectingExploration) {
-                auto map = Saga2::pAutoMap;
-                requireWide(map && map == dialog && !map->getCheatFlag() &&
-                                map->_trackPos == Saga2::centerActorCoords() &&
-                                map->_centerCoords == (map->_trackPos >> metaShift) &&
-                                Saga2::g_vm->_currentMapNum == explorationMap &&
-                                Saga2::getCenterActor()->world()->_mapNum == explorationMap,
-                            "brother's map has the wrong position, world or exploration mode");
-                g_platform->capture(
-                    output / String::format(
-                                 "exploration-%s-%d-%d.ppm",
-                                 activeDisplayMode == DisplayMode::Widescreen ? "wide" : "classic",
-                                 explorationBrother, explorationStep)
-                                 .c_str());
-            } else
-                g_platform->capture(output / "wide-modal.ppm");
-            key(SDLK_ESCAPE);
-        }
+        inspectModal(dialog);
         return;
     }
     if (action == Sidebar) {

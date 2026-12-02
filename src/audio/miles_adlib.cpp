@@ -278,6 +278,14 @@ private:
 
 	void releaseSustain(byte midiChannel);
 
+	struct VoiceVolume {
+		uint16 composite = 0;
+		uint8 left = 0, right = 0;
+	};
+	VoiceVolume voiceVolume(byte virtualFmVoice);
+	void updateVoiceLevel(byte virtualFmVoice, const InstrumentEntry *instrument,
+						  const VoiceVolume &volume);
+	void updateVoicePitch(byte virtualFmVoice, bool keyOn, const InstrumentEntry *instrument);
 	void updatePhysicalFmVoice(byte virtualFmVoice, bool keyOn, uint16 registerUpdateFlags);
 
 	void controlChange(byte midiChannel, byte controllerNumber, byte controllerValue);
@@ -785,6 +793,210 @@ void MidiDriver_Miles_AdLib::releaseSustain(byte midiChannel) {
 	}
 }
 
+MidiDriver_Miles_AdLib::VoiceVolume MidiDriver_Miles_AdLib::voiceVolume(byte virtualFmVoice) {
+	const byte midiChannel = _virtualFmVoices[virtualFmVoice].actualMidiChannel;
+	VoiceVolume result;
+	// Calculate new volume
+	byte midiVolume = _midiChannels[midiChannel].currentVolume;
+	byte midiVolumeExpression = _midiChannels[midiChannel].currentVolumeExpression;
+	result.composite = midiVolume * midiVolumeExpression * 2;
+
+	result.composite = result.composite >> 8; // get upmost 8 bits
+	if (result.composite)
+		result.composite++; // round up in case result wasn't 0
+
+	result.composite = result.composite * _virtualFmVoices[virtualFmVoice].currentVelocity * 2;
+	result.composite = result.composite >> 8; // get upmost 8 bits
+	if (result.composite)
+		result.composite++; // round up in case result wasn't 0
+
+	// Scale by source volume.
+	result.composite = result.composite * _sources[0].volume / _sources[0].neutralVolume;
+	if (_userVolumeScaling) {
+		if (_userMute) {
+			result.composite = 0;
+		} else {
+			// Scale by user volume.
+			uint16 userVolume = (_sources[0].type == SOURCE_TYPE_SFX
+									 ? _userSfxVolume
+									 : _userMusicVolume); // Treat SOURCE_TYPE_UNDEFINED as music
+			result.composite = (result.composite * userVolume) >> 8;
+		}
+	}
+	// Source volume scaling might clip volume, so reduce to maximum.
+	result.composite = MIN(result.composite, (uint16)0x7F);
+
+	if (_oplType == OPL::Config::kDualOpl2) {
+		// For dual OPL2, Miles pans the notes by playing the same note on
+		// the left and right OPL2 chips at different volume levels.
+		// Calculate the volume for each chip based on the panning value.
+		result.left =
+			(milesAdLibPanningVolumeLookUpTable[_midiChannels[midiChannel].currentPanning] *
+			 result.composite) >>
+			7;
+		if (result.left)
+			result.left++; // round up in case result wasn't 0
+		uint8 invertedPanning = 0 - (_midiChannels[midiChannel].currentPanning - 127);
+		result.right =
+			(milesAdLibPanningVolumeLookUpTable[invertedPanning] * result.composite) >> 7;
+		if (result.right)
+			result.right++; // round up in case result wasn't 0
+	}
+
+	return result;
+}
+
+void MidiDriver_Miles_AdLib::updateVoiceLevel(byte virtualFmVoice,
+											  const InstrumentEntry *instrumentPtr,
+											  const VoiceVolume &volume) {
+	const byte physicalFmVoice = _virtualFmVoices[virtualFmVoice].physicalFmVoice;
+	const uint16 op1Reg = milesAdLibOperator1Register[physicalFmVoice];
+	const uint16 op2Reg = milesAdLibOperator2Register[physicalFmVoice];
+	// Volume (Level Key Scaling / Total Level)
+	byte reg40op1 = instrumentPtr->reg40op1;
+	byte reg40op2 = instrumentPtr->reg40op2;
+
+	uint16 volumeOp1 = (~reg40op1) & 0x3F;
+	uint16 volumeOp2 = (~reg40op2) & 0x3F;
+
+	if (_oplType != OPL::Config::kDualOpl2) {
+		if (instrumentPtr->regC0 & 1) {
+			// operator 2 enabled
+			// scale volume factor
+			volumeOp1 = (volumeOp1 * volume.composite) / 127;
+			// 2nd operator always scaled
+		}
+
+		volumeOp2 = (volumeOp2 * volume.composite) / 127;
+
+		volumeOp1 = (~volumeOp1) & 0x3F; // negate it, so we get the proper value for the register
+		volumeOp2 = (~volumeOp2) & 0x3F; // ditto
+		reg40op1 = (reg40op1 & 0xC0) | volumeOp1; // keep "scaling level" and merge in our volume
+		reg40op2 = (reg40op2 & 0xC0) | volumeOp2;
+
+		setRegister(0x40 + op1Reg, reg40op1);
+		setRegister(0x40 + op2Reg, reg40op2);
+	} else {
+		// For dual OPL2, separate register values are calculated for the
+		// left and right OPL2 chip.
+		uint8 volumeLeftOp1 = volumeOp1;
+		uint8 volumeRightOp1 = volumeOp1;
+
+		if (instrumentPtr->regC0 & 1) {
+			// operator 2 enabled
+			// scale volume factor
+			volumeLeftOp1 = (volumeLeftOp1 * volume.left) / 127;
+			volumeRightOp1 = (volumeRightOp1 * volume.right) / 127;
+			// 2nd operator always scaled
+		}
+
+		uint8 volumeLeftOp2 = (volumeOp2 * volume.left) / 127;
+		uint8 volumeRightOp2 = (volumeOp2 * volume.right) / 127;
+
+		volumeLeftOp1 =
+			(~volumeLeftOp1) & 0x3F; // negate it, so we get the proper value for the register
+		volumeRightOp1 = (~volumeRightOp1) & 0x3F;
+		volumeLeftOp2 = (~volumeLeftOp2) & 0x3F; // ditto
+		volumeRightOp2 = (~volumeRightOp2) & 0x3F;
+		uint8 reg40op1left =
+			(reg40op1 & 0xC0) | volumeLeftOp1; // keep "scaling level" and merge in our volume
+		uint8 reg40op1right = (reg40op1 & 0xC0) | volumeRightOp1;
+		uint8 reg40op2left = (reg40op2 & 0xC0) | volumeLeftOp2;
+		uint8 reg40op2right = (reg40op2 & 0xC0) | volumeRightOp2;
+
+		setRegisterStereo(0x40 + op1Reg, reg40op1left, reg40op1right);
+		setRegisterStereo(0x40 + op2Reg, reg40op2left, reg40op2right);
+	}
+}
+
+void MidiDriver_Miles_AdLib::updateVoicePitch(byte virtualFmVoice, bool keyOn,
+											  const InstrumentEntry *instrumentPtr) {
+	const byte midiChannel = _virtualFmVoices[virtualFmVoice].actualMidiChannel;
+	const byte physicalFmVoice = _virtualFmVoices[virtualFmVoice].physicalFmVoice;
+	const uint16 channelReg = milesAdLibChannelRegister[physicalFmVoice];
+	// Frequency / Key-On
+	// Octave / F-Number / Key-On
+	if (!keyOn) {
+		// turn off note
+		byte regB0 =
+			_physicalFmVoices[physicalFmVoice].currentB0hReg & 0x1F; // remove bit 5 "key on"
+		setRegister(0xB0 + channelReg, regB0);
+
+	} else {
+		// turn on note, calculate frequency, octave...
+		int16 pitchBender = _midiChannels[midiChannel].currentPitchBender;
+		byte pitchRange = _midiChannels[midiChannel].currentPitchRange;
+		int16 currentNote = _virtualFmVoices[virtualFmVoice].currentNote;
+		int16 physicalNote = 0;
+		int16 halfTone = 0;
+		uint16 frequency = 0;
+		uint16 frequencyIdx = 0;
+		byte octave = 0;
+
+		pitchBender -= 0x2000;
+		pitchBender = pitchBender >> 5;			// divide by 32
+		pitchBender = pitchBender * pitchRange; // pitchrange 12: now +0x0C00 to -0xC00
+		// difference between Miles Audio 2 + 3
+		// Miles Audio 2 used a pitch range of 12, which was basically hardcoded
+		// Miles Audio 3 used an array, which got set by control change events
+
+		currentNote += _virtualFmVoices->currentTransposition;
+
+		// Normalize note
+		currentNote -= 24;
+		do {
+			currentNote += 12;
+		} while (currentNote < 0);
+		currentNote += 12;
+
+		do {
+			currentNote -= 12;
+		} while (currentNote > 95);
+
+		// combine note + pitchbender, also adjust by 8 for rounding
+		currentNote = (currentNote << 8) + pitchBender + 8;
+
+		currentNote = currentNote >> 4; // get actual note
+
+		// Normalize
+		currentNote -= (12 * 16);
+		do {
+			currentNote += (12 * 16);
+		} while (currentNote < 0);
+
+		currentNote += (12 * 16);
+		do {
+			currentNote -= (12 * 16);
+		} while (currentNote > ((96 * 16) - 1));
+
+		physicalNote = currentNote >> 4;
+
+		halfTone = physicalNote % 12; // remainder of physicalNote / 12
+
+		frequencyIdx = (halfTone << 4) + (currentNote & 0x0F);
+		assert(frequencyIdx < sizeof(milesAdLibFrequencyLookUpTable));
+		frequency = milesAdLibFrequencyLookUpTable[frequencyIdx];
+
+		octave = (physicalNote / 12) - 1;
+
+		if (frequency & 0x8000)
+			octave++;
+
+		if (octave & 0x80) {
+			octave++;
+			frequency = frequency >> 1;
+		}
+
+		byte regA0 = frequency & 0xFF;
+		byte regB0 = ((frequency >> 8) & 0x03) | (octave << 2) | 0x20;
+
+		setRegister(0xA0 + channelReg, regA0);
+		setRegister(0xB0 + channelReg, regB0);
+
+		_physicalFmVoices[physicalFmVoice].currentB0hReg = regB0;
+	}
+}
+
 void MidiDriver_Miles_AdLib::updatePhysicalFmVoice(byte virtualFmVoice, bool keyOn, uint16 registerUpdateFlags) {
 	byte midiChannel = _virtualFmVoices[virtualFmVoice].actualMidiChannel;
 
@@ -800,52 +1012,9 @@ void MidiDriver_Miles_AdLib::updatePhysicalFmVoice(byte virtualFmVoice, bool key
 	uint16 op2Reg = milesAdLibOperator2Register[physicalFmVoice];
 	uint16 channelReg = milesAdLibChannelRegister[physicalFmVoice];
 
-	uint16 compositeVolume = 0;
-	uint8 leftVolume = 0;
-	uint8 rightVolume = 0;
-
-	if (registerUpdateFlags & kMilesAdLibUpdateFlags_Reg_40) {
-		// Calculate new volume
-		byte midiVolume = _midiChannels[midiChannel].currentVolume;
-		byte midiVolumeExpression = _midiChannels[midiChannel].currentVolumeExpression;
-		compositeVolume = midiVolume * midiVolumeExpression * 2;
-
-		compositeVolume = compositeVolume >> 8; // get upmost 8 bits
-		if (compositeVolume)
-			compositeVolume++; // round up in case result wasn't 0
-
-		compositeVolume = compositeVolume * _virtualFmVoices[virtualFmVoice].currentVelocity * 2;
-		compositeVolume = compositeVolume >> 8; // get upmost 8 bits
-		if (compositeVolume)
-			compositeVolume++; // round up in case result wasn't 0
-
-		// Scale by source volume.
-		compositeVolume = compositeVolume * _sources[0].volume / _sources[0].neutralVolume;
-		if (_userVolumeScaling) {
-			if (_userMute) {
-				compositeVolume = 0;
-			} else {
-				// Scale by user volume.
-				uint16 userVolume = (_sources[0].type == SOURCE_TYPE_SFX ? _userSfxVolume : _userMusicVolume); // Treat SOURCE_TYPE_UNDEFINED as music
-				compositeVolume = (compositeVolume * userVolume) >> 8;
-			}
-		}
-		// Source volume scaling might clip volume, so reduce to maximum.
-		compositeVolume = MIN(compositeVolume, (uint16)0x7F);
-
-		if (_oplType == OPL::Config::kDualOpl2) {
-			// For dual OPL2, Miles pans the notes by playing the same note on
-			// the left and right OPL2 chips at different volume levels.
-			// Calculate the volume for each chip based on the panning value.
-			leftVolume = (milesAdLibPanningVolumeLookUpTable[_midiChannels[midiChannel].currentPanning] * compositeVolume) >> 7;
-			if (leftVolume)
-				leftVolume++; // round up in case result wasn't 0
-			uint8 invertedPanning = 0 - (_midiChannels[midiChannel].currentPanning - 127);
-			rightVolume = (milesAdLibPanningVolumeLookUpTable[invertedPanning] * compositeVolume) >> 7;
-			if (rightVolume)
-				rightVolume++; // round up in case result wasn't 0
-		}
-	}
+	VoiceVolume volume;
+	if (registerUpdateFlags & kMilesAdLibUpdateFlags_Reg_40)
+		volume = voiceVolume(virtualFmVoice);
 
 	if (registerUpdateFlags & kMilesAdLibUpdateFlags_Reg_20) {
 		// Amplitude Modulation / Vibrato / Envelope Generator Type / Keyboard Scaling Rate / Modulator Frequency Multiple
@@ -861,61 +1030,8 @@ void MidiDriver_Miles_AdLib::updatePhysicalFmVoice(byte virtualFmVoice, bool key
 		setRegister(0x20 + op2Reg, reg20op2);
 	}
 
-	if (registerUpdateFlags & kMilesAdLibUpdateFlags_Reg_40) {
-		// Volume (Level Key Scaling / Total Level)
-		byte reg40op1 = instrumentPtr->reg40op1;
-		byte reg40op2 = instrumentPtr->reg40op2;
-
-		uint16 volumeOp1 = (~reg40op1) & 0x3F;
-		uint16 volumeOp2 = (~reg40op2) & 0x3F;
-
-		if (_oplType != OPL::Config::kDualOpl2) {
-			if (instrumentPtr->regC0 & 1) {
-				// operator 2 enabled
-				// scale volume factor
-				volumeOp1 = (volumeOp1 * compositeVolume) / 127;
-				// 2nd operator always scaled
-			}
-
-			volumeOp2 = (volumeOp2 * compositeVolume) / 127;
-
-			volumeOp1 = (~volumeOp1) & 0x3F; // negate it, so we get the proper value for the register
-			volumeOp2 = (~volumeOp2) & 0x3F; // ditto
-			reg40op1  = (reg40op1 & 0xC0) | volumeOp1; // keep "scaling level" and merge in our volume
-			reg40op2  = (reg40op2 & 0xC0) | volumeOp2;
-
-			setRegister(0x40 + op1Reg, reg40op1);
-			setRegister(0x40 + op2Reg, reg40op2);
-		} else {
-			// For dual OPL2, separate register values are calculated for the
-			// left and right OPL2 chip.
-			uint8 volumeLeftOp1 = volumeOp1;
-			uint8 volumeRightOp1 = volumeOp1;
-
-			if (instrumentPtr->regC0 & 1) {
-				// operator 2 enabled
-				// scale volume factor
-				volumeLeftOp1 = (volumeLeftOp1 * leftVolume) / 127;
-				volumeRightOp1 = (volumeRightOp1 * rightVolume) / 127;
-				// 2nd operator always scaled
-			}
-
-			uint8 volumeLeftOp2 = (volumeOp2 * leftVolume) / 127;
-			uint8 volumeRightOp2 = (volumeOp2 * rightVolume) / 127;
-
-			volumeLeftOp1 = (~volumeLeftOp1) & 0x3F; // negate it, so we get the proper value for the register
-			volumeRightOp1 = (~volumeRightOp1) & 0x3F;
-			volumeLeftOp2 = (~volumeLeftOp2) & 0x3F; // ditto
-			volumeRightOp2 = (~volumeRightOp2) & 0x3F;
-			uint8 reg40op1left = (reg40op1 & 0xC0) | volumeLeftOp1; // keep "scaling level" and merge in our volume
-			uint8 reg40op1right = (reg40op1 & 0xC0) | volumeRightOp1;
-			uint8 reg40op2left = (reg40op2 & 0xC0) | volumeLeftOp2;
-			uint8 reg40op2right = (reg40op2 & 0xC0) | volumeRightOp2;
-
-			setRegisterStereo(0x40 + op1Reg, reg40op1left, reg40op1right);
-			setRegisterStereo(0x40 + op2Reg, reg40op2left, reg40op2right);
-		}
-	}
+	if (registerUpdateFlags & kMilesAdLibUpdateFlags_Reg_40)
+		updateVoiceLevel(virtualFmVoice, instrumentPtr, volume);
 
 	if (registerUpdateFlags & kMilesAdLibUpdateFlags_Reg_60) {
 		// Attack Rate / Decay Rate
@@ -960,88 +1076,8 @@ void MidiDriver_Miles_AdLib::updatePhysicalFmVoice(byte virtualFmVoice, bool key
 		setRegister(0xC0 + channelReg, regC0);
 	}
 
-	if (registerUpdateFlags & kMilesAdLibUpdateFlags_Reg_A0) {
-		// Frequency / Key-On
-		// Octave / F-Number / Key-On
-		if (!keyOn) {
-			// turn off note
-			byte regB0 = _physicalFmVoices[physicalFmVoice].currentB0hReg & 0x1F; // remove bit 5 "key on"
-			setRegister(0xB0 + channelReg, regB0);
-
-		} else {
-			// turn on note, calculate frequency, octave...
-			int16 pitchBender = _midiChannels[midiChannel].currentPitchBender;
-			byte  pitchRange = _midiChannels[midiChannel].currentPitchRange;
-			int16 currentNote = _virtualFmVoices[virtualFmVoice].currentNote;
-			int16 physicalNote = 0;
-			int16 halfTone = 0;
-			uint16 frequency = 0;
-			uint16 frequencyIdx = 0;
-			byte   octave = 0;
-
-			pitchBender -= 0x2000;
-			pitchBender = pitchBender >> 5; // divide by 32
-			pitchBender = pitchBender * pitchRange; // pitchrange 12: now +0x0C00 to -0xC00
-			// difference between Miles Audio 2 + 3
-			// Miles Audio 2 used a pitch range of 12, which was basically hardcoded
-			// Miles Audio 3 used an array, which got set by control change events
-
-			currentNote += _virtualFmVoices->currentTransposition;
-
-			// Normalize note
-			currentNote -= 24;
-			do {
-				currentNote += 12;
-			} while (currentNote < 0);
-			currentNote += 12;
-
-			do {
-				currentNote -= 12;
-			} while (currentNote > 95);
-
-			// combine note + pitchbender, also adjust by 8 for rounding
-			currentNote = (currentNote << 8) + pitchBender + 8;
-
-			currentNote = currentNote >> 4; // get actual note
-
-			// Normalize
-			currentNote -= (12 * 16);
-			do {
-				currentNote += (12 * 16);
-			} while (currentNote < 0);
-
-			currentNote += (12 * 16);
-			do {
-				currentNote -= (12 * 16);
-			} while (currentNote > ((96 * 16) - 1));
-
-			physicalNote = currentNote >> 4;
-
-			halfTone = physicalNote % 12; // remainder of physicalNote / 12
-
-			frequencyIdx = (halfTone << 4) + (currentNote & 0x0F);
-			assert(frequencyIdx < sizeof(milesAdLibFrequencyLookUpTable));
-			frequency = milesAdLibFrequencyLookUpTable[frequencyIdx];
-
-			octave = (physicalNote / 12) - 1;
-
-			if (frequency & 0x8000)
-				octave++;
-
-			if (octave & 0x80) {
-				octave++;
-				frequency = frequency >> 1;
-			}
-
-			byte regA0 = frequency & 0xFF;
-			byte regB0 = ((frequency >> 8) & 0x03) | (octave << 2) | 0x20;
-
-			setRegister(0xA0 + channelReg, regA0);
-			setRegister(0xB0 + channelReg, regB0);
-
-			_physicalFmVoices[physicalFmVoice].currentB0hReg = regB0;
-		}
-	}
+	if (registerUpdateFlags & kMilesAdLibUpdateFlags_Reg_A0)
+		updateVoicePitch(virtualFmVoice, keyOn, instrumentPtr);
 
 	//warning("end of update voice");
 }

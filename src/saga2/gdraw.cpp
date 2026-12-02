@@ -803,53 +803,54 @@ void gPort::scrollPixels(
 	sect = intersect(_clip, r);
 	if (dx == 0 && dy == 0) return;
 
-	if (!sect.empty()) {                        // if result is non-empty
-		uint16      w = sect.width,
-		            h = sect.height,
-		            mod = _rowMod;
-		Point16     src(sect.x + _origin.x, sect.y + _origin.y),
-		            dst(sect.x + _origin.x, sect.y + _origin.y);
+	if (sect.empty())
+		return;
+	uint16 w = sect.width, h = sect.height, mod = _rowMod;
+	Point16 src(sect.x + _origin.x, sect.y + _origin.y),
+		dst(sect.x + _origin.x, sect.y + _origin.y);
 
-		if (dx > 0) {
-			dst.x += dx;
-			w -= dx;
-		} else {
-			src.x -= dx;
-			w += dx;
+	if (dx > 0) {
+		dst.x += dx;
+		w -= dx;
+	} else {
+		src.x -= dx;
+		w += dx;
+	}
+
+	if (dy > 0) {
+		dst.y += dy;
+		h -= dy;
+	} else {
+		src.y -= dy;
+		h += dy;
+	}
+
+	if (w <= 0 || h <= 0)
+		return;
+
+	if (src.y > dst.y || (src.y == dst.y && src.x > dst.x)) {
+		src_ptr = _baseRow + src.y * mod + src.x;
+		dst_ptr = _baseRow + dst.y * mod + dst.x;
+
+		mod -= w;
+
+		while (h--) {
+			for (int w1 = w; w1 > 0; w1--)
+				*dst_ptr++ = *src_ptr++;
+			src_ptr += mod;
+			dst_ptr += mod;
 		}
+	} else {
+		src_ptr = _baseRow + (src.y + h - 1) * mod + src.x + w;
+		dst_ptr = _baseRow + (dst.y + h - 1) * mod + dst.x + w;
 
-		if (dy > 0) {
-			dst.y += dy;
-			h -= dy;
-		} else {
-			src.y -= dy;
-			h += dy;
-		}
+		mod -= w;
 
-		if (w <= 0 || h <= 0) return;
-
-		if (src.y > dst.y || (src.y == dst.y && src.x > dst.x)) {
-			src_ptr = _baseRow + src.y * mod + src.x;
-			dst_ptr = _baseRow + dst.y * mod + dst.x;
-
-			mod -= w;
-
-			while (h--) {
-				for (int w1 = w; w1 > 0; w1--) *dst_ptr++ = *src_ptr++;
-				src_ptr += mod;
-				dst_ptr += mod;
-			}
-		} else {
-			src_ptr = _baseRow + (src.y + h - 1) * mod + src.x + w;
-			dst_ptr = _baseRow + (dst.y + h - 1) * mod + dst.x + w;
-
-			mod -= w;
-
-			while (h--) {
-				for (int w1 = w; w1 > 0; w1--) *--dst_ptr = *--src_ptr;
-				src_ptr -= mod;
-				dst_ptr -= mod;
-			}
+		while (h--) {
+			for (int w1 = w; w1 > 0; w1--)
+				*--dst_ptr = *--src_ptr;
+			src_ptr -= mod;
+			dst_ptr -= mod;
 		}
 	}
 }

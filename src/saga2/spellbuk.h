@@ -31,6 +31,7 @@ namespace Saga2 {
 struct ResourceSpellEffect;
 struct ResourceSpellItem;
 
+class ObjectIterator;
 class SpellTarget;
 class ProtoEffect;
 
@@ -181,6 +182,7 @@ public:
 	}
 
 	void buildTargetList(GameObject *, SpellTarget &);
+	void appendTargets(ObjectIterator &iterator);
 	void addTarget(SpellTarget *trg);
 	void removeTargetList();
 

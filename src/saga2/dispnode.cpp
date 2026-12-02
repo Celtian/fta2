@@ -183,6 +183,33 @@ void DisplayNodeList::draw() {
 //	This routine searches through the map and finds the 64
 //	objects or actors which are closest to the center view point.
 
+static void releaseDistantAppearance(GameObject *obj, int16 loadDist) {
+
+	TilePoint objLoc = obj->getLocation();
+	int16 dist;
+
+	//  Compute distance from object to screen center.
+	dist = ABS(viewCenter.u - objLoc.u) + ABS(viewCenter.v - objLoc.v);
+
+	//  Determine if the object is beyond the screen threshold
+	if (dist < loadDist && obj->IDParent() == currentWorld->thisID())
+		return;
+
+	//  Mark this object as being off-screen
+	obj->setOnScreen(false);
+
+	//  If it's an actor
+	if (!isActor(obj))
+		return;
+	Actor *a = (Actor *)obj;
+
+	//  Release the actor appearance if loaded
+	if (a->_appearance != nullptr) {
+		ReleaseActorAppearance(a->_appearance);
+		a->_appearance = nullptr;
+	}
+}
+
 void DisplayNodeList::buildObjects(bool fromScratch) {
 	GameObject      *sortList[kMaxWideDisplayed + 1];
 	int16           distList[kMaxWideDisplayed + 1];
@@ -199,34 +226,8 @@ void DisplayNodeList::buildObjects(bool fromScratch) {
 	//  and put to bed all actors which are too far away from the
 	//  view region.
 
-	for (i = 0; i < _count; i++) {
-		DisplayNode *dn = &_displayList[i];
-		GameObject  *obj = dn->_object;
-		TilePoint   objLoc = obj->getLocation();
-		int16       dist;
-
-		//  Compute distance from object to screen center.
-		dist =      ABS(viewCenter.u - objLoc.u)
-		            +   ABS(viewCenter.v - objLoc.v);
-
-		//  Determine if the object is beyond the screen threshold
-		if ((dist >= loadDist
-		        ||  obj->IDParent() != currentWorld->thisID())) {
-			//  Mark this object as being off-screen
-			obj->setOnScreen(false);
-
-			//  If it's an actor
-			if (isActor(obj)) {
-				Actor       *a = (Actor *)obj;
-
-				//  Release the actor appearance if loaded
-				if (a->_appearance != nullptr) {
-					ReleaseActorAppearance(a->_appearance);
-					a->_appearance = nullptr;
-				}
-			}
-		}
-	}
+	for (i = 0; i < _count; i++)
+		releaseDistantAppearance(_displayList[i]._object, loadDist);
 
 	if (currentWorld == nullptr) return;
 
@@ -249,35 +250,36 @@ void DisplayNodeList::buildObjects(bool fromScratch) {
 
 		//  Also, don't add object to display list if it's
 		//  invisible.
-		if (!(obj->isInvisible())) {
-			//  Special processing for actors to "wake up"
-			if (isActor(id)) {
-				Actor   *a = (Actor *)obj;
+		if (obj->isInvisible())
+			continue;
+		//  Special processing for actors to "wake up"
+		if (isActor(id)) {
+			Actor *a = (Actor *)obj;
 
-				//  If actor is newly entered to the arena
-				//  (appearance == NULL), then load the
-				//  actor's appearance.
-				if (a->_appearance == nullptr) {
-					a->_appearance =
-					    LoadActorAppearance(a->_appearanceID, kSprStandBank);
-				}
+			//  If actor is newly entered to the arena
+			//  (appearance == NULL), then load the
+			//  actor's appearance.
+			if (a->_appearance == nullptr) {
+				a->_appearance = LoadActorAppearance(a->_appearanceID, kSprStandBank);
 			}
+		}
 
-			//  An insertion sort which has been clamped
-			//  to a limited number of items.
-			for (i = sortCount; i > 0;) {
-				if (dist >= distList[i - 1]) break;
-				i--;
-				distList[i + 1] = distList[i];
-				sortList[i + 1] = sortList[i];
-			}
+		//  An insertion sort which has been clamped
+		//  to a limited number of items.
+		for (i = sortCount; i > 0;) {
+			if (dist >= distList[i - 1])
+				break;
+			i--;
+			distList[i + 1] = distList[i];
+			sortList[i + 1] = sortList[i];
+		}
 
-			if (i < maxDisplayed) {
-				distList[i] = dist;
-				sortList[i] = obj;
+		if (i < maxDisplayed) {
+			distList[i] = dist;
+			sortList[i] = obj;
 
-				if (sortCount < maxDisplayed) sortCount++;
-			}
+			if (sortCount < maxDisplayed)
+				sortCount++;
 		}
 	}
 
@@ -508,6 +510,27 @@ static bool spriteOutsideViewport(const Point16 &position, int width, int baseli
 		   position.y > kTileRectY + Native::displayLayout().mapHeight + height;
 }
 
+static bool aboveRippedRoof(const TilePoint &objCoords) {
+	TilePoint tCoords, mCoords;
+	MetaTile *mt;
+	RipTable *rt;
+	tCoords.u = (objCoords.u >> kTileUVShift) & kPlatMask;
+	tCoords.v = (objCoords.v >> kTileUVShift) & kPlatMask;
+	mCoords.u = objCoords.u >> (kTileUVShift + kPlatShift);
+	mCoords.v = objCoords.v >> (kTileUVShift + kPlatShift);
+	mCoords.z = 0;
+
+	//  Do not display objects that are on a ripped roof
+	if ((mt = mapList[g_vm->_currentMapNum].lookupMeta(mCoords)) != nullptr) {
+		if ((rt = mt->ripTable(g_vm->_currentMapNum)) != nullptr) {
+			if (objCoords.z >= rt->zTable[tCoords.u][tCoords.v]) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
 void DisplayNode::drawObject() {
 	const int maxSpriteWidth = (g_vm->getGameId() == GID_FTA2) ? 32 : 320;
 	const int maxSpriteHeight = (g_vm->getGameId() == GID_FTA2) ? 120 : 320;
@@ -537,25 +560,11 @@ void DisplayNode::drawObject() {
 	MetaTile    *mt;
 	RipTable    *rt;
 
-	tCoords.u = (objCoords.u >> kTileUVShift) & kPlatMask;
-	tCoords.v = (objCoords.v >> kTileUVShift) & kPlatMask;
-	mCoords.u = objCoords.u >> (kTileUVShift + kPlatShift);
-	mCoords.v = objCoords.v >> (kTileUVShift + kPlatShift);
-	mCoords.z = 0;
-
-	//  Do not display objects that are on a ripped roof
-	if ((mt = mapList[g_vm->_currentMapNum].lookupMeta(mCoords)) != nullptr) {
-		if ((rt = mt->ripTable(g_vm->_currentMapNum)) != nullptr) {
-			if (objCoords.z >= rt->zTable[tCoords.u][tCoords.v]) {
-				//  Disable hit-test on the object's box
-				_hitBox.width = -1;
-				_hitBox.height = -1;
-
-				obj->setOnScreen(false);
-				obj->setObscured(false);
-				return;
-			}
-		}
+	if (aboveRippedRoof(objCoords)) {
+		_hitBox.width = _hitBox.height = -1;
+		obj->setOnScreen(false);
+		obj->setObscured(false);
+		return;
 	}
 
 	TileToScreenCoords(objCoords, _screenCoords);

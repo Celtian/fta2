@@ -44,6 +44,16 @@ program counter, timer or RNG sequence. Matte rows, text-outline bits, shadows,
 italics, dialogue bitmaps and native cursor composition retain their original
 pixel and integer-width rules.
 
+Metatile drawing and masking share edge resolution. Terrain line sweeps keep
+fixed-width traversal state separate from opacity and diagnostic steps; path
+initialization separates obstacle volumes and starting cells. Script arithmetic
+uses explicit typed handlers, and common script bridges own sensing results,
+bounded formatting, payments and speech creation. Spell targets share ordered
+iterator/effect traversal. Motion actions share interaction completion, closest-TAI
+geometry and walk animation steps; walk serialization remains in archive order.
+Sidebar and live Options probes separate individual cases from their enumeration
+through private fixture state without reducing scenario coverage.
+
 The MIDI parser shares tracker advancement between timed playback and seeking,
 while note expiration and emergency note-off emission retain their original order.
 Nuked OPL3 uses explicit operator-register dispatch and four-operator routing

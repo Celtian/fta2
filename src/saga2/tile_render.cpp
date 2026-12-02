@@ -48,6 +48,48 @@
 
 namespace Saga2 {
 #define TATLOG 0
+static MetaTilePtr rowMetaTile(WorldMapData *curMap, TilePoint &coords) {
+	const int16 mapSizeMask = curMap->mapSize - 1;
+	const int16 mapEdgeType = curMap->map->edgeType;
+	uint16 *mapData = curMap->map->mapData;
+	MetaTilePtr *metaArray = curMap->metaList->_tiles;
+	TilePoint clipCoords;
+	int16 mtile = 0;
+
+	clipCoords.u = (uint16)coords.u % curMap->mapSize;
+	clipCoords.v = (uint16)coords.v % curMap->mapSize;
+	clipCoords.z = 0;
+
+	if (coords != clipCoords) {
+		switch (mapEdgeType) {
+		case kEdgeTypeBlack: // continue;
+		case kEdgeTypeFill0:
+			mtile = 0;
+			break;
+
+		case kEdgeTypeFill1:
+			mtile = 1;
+			break;
+
+		case kEdgeTypeRepeat:
+			coords.u = CLIP(coords.u, (int16)0, mapSizeMask);
+			coords.v = CLIP(coords.v, (int16)0, mapSizeMask);
+			mtile = mapData[clipCoords.u * curMap->mapSize + clipCoords.v] & ~kMetaTileVisited;
+			break;
+
+		case kEdgeTypeWrap:
+			mtile = mapData[clipCoords.u * curMap->mapSize + clipCoords.v] & ~kMetaTileVisited;
+			break;
+		}
+	} else
+		mtile = mapData[clipCoords.u * curMap->mapSize + clipCoords.v] & ~kMetaTileVisited;
+
+	if (mtile >= curMap->metaCount)
+		mtile = curMap->metaCount - 1;
+
+	return metaArray[mtile];
+}
+
 inline void drawMetaRow(gPixelMap &drawMap, TilePoint coords, Point16 pos) {
 	WorldMapData *curMap = &mapList[g_vm->_currentMapNum];
 
@@ -64,42 +106,7 @@ inline void drawMetaRow(gPixelMap &drawMap, TilePoint coords, Point16 pos) {
 
 	for (; pos.x < drawMap._size.x + kMetaDX; coords.u++, coords.v--, uOrg += kPlatformWidth,
 	                                          vOrg -= kPlatformWidth, pos.x += kMetaTileWidth) {
-		TilePoint clipCoords;
-		int16 mtile = 0;
-		MetaTilePtr metaPtr;
-
-		clipCoords.u = (uint16)coords.u % curMap->mapSize;
-		clipCoords.v = (uint16)coords.v % curMap->mapSize;
-		clipCoords.z = 0;
-
-		if (coords != clipCoords) {
-			switch (mapEdgeType) {
-			case kEdgeTypeBlack: // continue;
-			case kEdgeTypeFill0:
-				mtile = 0;
-				break;
-
-			case kEdgeTypeFill1:
-				mtile = 1;
-				break;
-
-			case kEdgeTypeRepeat:
-				coords.u = CLIP(coords.u, (int16)0, mapSizeMask);
-				coords.v = CLIP(coords.v, (int16)0, mapSizeMask);
-				mtile = mapData[clipCoords.u * curMap->mapSize + clipCoords.v] & ~kMetaTileVisited;
-				break;
-
-			case kEdgeTypeWrap:
-				mtile = mapData[clipCoords.u * curMap->mapSize + clipCoords.v] & ~kMetaTileVisited;
-				break;
-			}
-		} else
-			mtile = mapData[clipCoords.u * curMap->mapSize + clipCoords.v] & ~kMetaTileVisited;
-
-		if (mtile >= curMap->metaCount)
-			mtile = curMap->metaCount - 1;
-
-		metaPtr = metaArray[mtile];
+		MetaTilePtr metaPtr = rowMetaTile(curMap, coords);
 		put = drawList;
 
 		if (metaPtr == nullptr)
@@ -146,6 +153,24 @@ inline void drawMetaRow(gPixelMap &drawMap, TilePoint coords, Point16 pos) {
 //  Build the object ripping tables for a specified metatile with a
 //  specified roof ripping ID
 
+static void fillRipPlatform(RipTable *ripTable, Platform *p, int16 &tilesToGo) {
+	uint16 platHeight = p->height << 3;
+	int16 u, v;
+
+	for (u = 0; u < kPlatformWidth; u++) {
+		for (v = 0; v < kPlatformWidth; v++) {
+			if (ripTable->zTable[u][v] != maxint16)
+				continue;
+			TileRef &tr = p->getTileRef(u, v);
+			if (tr.tile == 0)
+				continue;
+			// Use the first tile above the matching roof platform.
+			ripTable->zTable[u][v] = platHeight + (tr.tileHeight << 3);
+			tilesToGo--;
+		}
+	}
+}
+
 void buildRipTable(uint16 ripID, RipTable *ripTable, MetaTile *mt) {
 	const int32 initVal = ((int32)maxint16 << 16) | maxint16;
 	int32 *initPtr = (int32 *)ripTable->zTable;
@@ -179,21 +204,7 @@ void buildRipTable(uint16 ripID, RipTable *ripTable, MetaTile *mt) {
 			if ((p = mt->fetchPlatform(g_vm->_currentMapNum, i)) == nullptr)
 				continue;
 
-			uint16 platHeight = p->height << 3;
-			int16 u, v;
-
-			for (u = 0; u < kPlatformWidth; u++) {
-				for (v = 0; v < kPlatformWidth; v++) {
-					if (ripTable->zTable[u][v] != maxint16)
-						continue;
-					TileRef &tr = p->getTileRef(u, v);
-					if (tr.tile == 0)
-						continue;
-					// Use the first tile above the matching roof platform.
-					ripTable->zTable[u][v] = platHeight + (tr.tileHeight << 3);
-					tilesToGo--;
-				}
-			}
+			fillRipPlatform(ripTable, p, tilesToGo);
 		}
 
 		break;
@@ -203,6 +214,26 @@ void buildRipTable(uint16 ripID, RipTable *ripTable, MetaTile *mt) {
 //-----------------------------------------------------------------------
 //  Build the object ripping tables for the metatiles in the vicinity of
 //	the center view object
+
+static void reserveRipTables(MetaTile **mtTable, int16 mtTableSize, uint8 *tableAvail) {
+	MetaTile *mt;
+	int16 tableIndex;
+	for (int i = 0; i < mtTableSize; i++) {
+		mt = mtTable[i];
+
+		RipTable *mtRipTable = mt->ripTable(g_vm->_currentMapNum);
+
+		//  If meta tile already has a valid object ripping table, simply
+		//  recycle it
+		if (mtRipTable && mtRipTable->ripID == rippedRoofID) {
+			//  Null out pointer
+			mtTable[i] = nullptr;
+			//  Mark the table as unavailable
+			tableIndex = mtRipTable->_index;
+			tableAvail[tableIndex >> 3] &= ~(1 << (tableIndex & 0x7));
+		}
+	}
+}
 
 void buildRipTables() {
 	const int16 _regionRadius = kTileUVSize * kPlatformWidth * 2;
@@ -236,28 +267,12 @@ void buildRipTables() {
 		mt = mIter.next();
 	}
 
-	int16 tableIndex;
-
 	//  bit array of available rip tables
 	uint8 tableAvail[(RipTable::kRipTableSize + 7) >> 3];
 
 	memset(tableAvail, 0xFF, sizeof(tableAvail));
 
-	for (int i = 0; i < mtTableSize; i++) {
-		mt = mtTable[i];
-
-		RipTable *mtRipTable = mt->ripTable(g_vm->_currentMapNum);
-
-		//  If meta tile already has a valid object ripping table, simply
-		//  recycle it
-		if (mtRipTable && mtRipTable->ripID == rippedRoofID) {
-			//  Null out pointer
-			mtTable[i] = nullptr;
-			//  Mark the table as unavailable
-			tableIndex = mtRipTable->_index;
-			tableAvail[tableIndex >> 3] &= ~(1 << (tableIndex & 0x7));
-		}
-	}
+	reserveRipTables(mtTable, mtTableSize, tableAvail);
 
 	//  Remove empty entries from meta tile pointer array
 	int16 oldMtTableSize = mtTableSize;
@@ -607,42 +622,7 @@ void maskMetaRow(gPixelMap &sMap, TilePoint coords, TilePoint relLoc, Point16 po
 	for (; pos.x < sMap._size.x + kMetaDX; coords.u++, coords.v--, relLoc.u += kPlatUVSize,
 	                                       relLoc.v -= kPlatUVSize, uOrg += kPlatformWidth,
 	                                       vOrg -= kPlatformWidth, pos.x += kMetaTileWidth) {
-		TilePoint clipCoords;
-		int16 mtile = 0;
-		MetaTilePtr metaPtr;
-
-		clipCoords.u = (uint16)coords.u % curMap->mapSize;
-		clipCoords.v = (uint16)coords.v % curMap->mapSize;
-		clipCoords.z = 0;
-
-		if (coords != clipCoords) {
-			switch (mapEdgeType) {
-			case kEdgeTypeBlack: // continue;
-			case kEdgeTypeFill0:
-				mtile = 0;
-				break;
-
-			case kEdgeTypeFill1:
-				mtile = 1;
-				break;
-
-			case kEdgeTypeRepeat:
-				coords.u = clamp(0, coords.u, mapSizeMask);
-				coords.v = clamp(0, coords.v, mapSizeMask);
-				mtile = mapData[clipCoords.u * curMap->mapSize + clipCoords.v] & ~kMetaTileVisited;
-				break;
-
-			case kEdgeTypeWrap:
-				mtile = mapData[clipCoords.u * curMap->mapSize + clipCoords.v] & ~kMetaTileVisited;
-				break;
-			}
-		} else
-			mtile = mapData[clipCoords.u * curMap->mapSize + clipCoords.v] & ~kMetaTileVisited;
-
-		if (mtile >= curMap->metaCount)
-			mtile = curMap->metaCount - 1;
-
-		metaPtr = metaArray[mtile];
+		MetaTilePtr metaPtr = rowMetaTile(curMap, coords);
 		put = drawList;
 
 		if (metaPtr == nullptr)

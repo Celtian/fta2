@@ -434,18 +434,38 @@ static void notifyPlayerDamage(Actor *a, int16 damageScore) {
 	}
 }
 
-bool ActorProto::acceptDamageAction(ObjectID dObj, ObjectID enactor, int8 absDamage,
-                                    effectDamageTypes dType, int8 dice, uint8 sides, int8) {
-	assert(isActor(dObj));
-	assert(isObject(enactor) || isActor(enactor));
+static int16 applyDamageArmor(Actor *a, int16 damageScore, effectDamageTypes dType) {
+	//  Apply applicable armor adjustments
+	if (dType == kDamageImpact || dType == kDamageSlash || dType == kDamageProjectile) {
+		ArmorAttributes armorAttribs;
 
-	int8 pdm = 0; //=perDieMod+(resistant ? -2 : 0);
-	int16 damageScore = 0;
-	Actor *a = (Actor *)GameObject::objectAddress(dObj);
+		a->totalArmorAttributes(armorAttribs);
+		damageScore /= armorAttribs.damageDivider;
+		damageScore = MAX(damageScore - armorAttribs.damageAbsorbtion, 0);
+	}
+
+	return damageScore;
+}
+
+static Actor *damageEnactor(ObjectID enactor) {
 	Actor *enactorPtr;
-	int16 &vitality = a->_effectiveStats.vitality;
-	bool resistant = a->resists((effectResistTypes)dType);
+	if (isActor(enactor))
+		enactorPtr = (Actor *)GameObject::objectAddress(enactor);
+	else {
+		ObjectID possessorID;
 
+		possessorID = GameObject::objectAddress(enactor)->possessor();
+		enactorPtr =
+			possessorID != Nothing ? (Actor *)GameObject::objectAddress(possessorID) : nullptr;
+	}
+
+	return enactorPtr;
+}
+
+static int16 rollActorDamage(Actor *a, int8 absDamage, effectDamageTypes dType, int8 dice,
+							 uint8 sides) {
+	int16 damageScore = 0;
+	int8 pdm = 0;
 	if (!a->isImmuneTo((effectImmuneTypes)dType)) {
 		damageScore = absDamage;
 
@@ -454,6 +474,22 @@ bool ActorProto::acceptDamageAction(ObjectID dObj, ObjectID enactor, int8 absDam
 				damageScore +=
 				    (g_vm->_rnd->getRandomNumber(sides - 1) + pdm + 1) * (dice > 0 ? 1 : -1);
 	}
+
+	return damageScore;
+}
+
+bool ActorProto::acceptDamageAction(ObjectID dObj, ObjectID enactor, int8 absDamage,
+									effectDamageTypes dType, int8 dice, uint8 sides, int8) {
+	assert(isActor(dObj));
+	assert(isObject(enactor) || isActor(enactor));
+
+	int16 damageScore = 0;
+	Actor *a = (Actor *)GameObject::objectAddress(dObj);
+	Actor *enactorPtr;
+	int16 &vitality = a->_effectiveStats.vitality;
+	bool resistant = a->resists((effectResistTypes)dType);
+
+	damageScore = rollActorDamage(a, absDamage, dType, dice, sides);
 
 	if (damageScore > 0 && resistant)
 		damageScore /= 2;
@@ -464,55 +500,40 @@ bool ActorProto::acceptDamageAction(ObjectID dObj, ObjectID enactor, int8 absDam
 	if (damageScore < 0)
 		return acceptHealing(dObj, enactor, -damageScore);
 
-	//  Apply applicable armor adjustments
-	if (dType == kDamageImpact || dType == kDamageSlash || dType == kDamageProjectile) {
-		ArmorAttributes armorAttribs;
-
-		a->totalArmorAttributes(armorAttribs);
-		damageScore /= armorAttribs.damageDivider;
-		damageScore = MAX(damageScore - armorAttribs.damageAbsorbtion, 0);
-	}
+	damageScore = applyDamageArmor(a, damageScore, dType);
 
 	if (damageScore == 0)
 		return false;
 
-	if (isActor(enactor))
-		enactorPtr = (Actor *)GameObject::objectAddress(enactor);
-	else {
-		ObjectID possessorID;
+	enactorPtr = damageEnactor(enactor);
 
-		possessorID = GameObject::objectAddress(enactor)->possessor();
-		enactorPtr =
-		    possessorID != Nothing ? (Actor *)GameObject::objectAddress(possessorID) : nullptr;
+	if (vitality <= 0)
+		return true;
+	Location al = Location(a->getLocation(), a->IDParent());
+	if (gruntStyle > 0 &&
+		((flags & ResourceObjectPrototype::kObjPropNoSurface) ||
+		 (damageScore > 2 && (int16)g_vm->_rnd->getRandomNumber(vitality - 1) < (damageScore * 2))))
+		makeGruntSound(gruntStyle, al);
+
+	if (enactorPtr != nullptr) {
+		enactorPtr->handleSuccessfulStrike(a, damageScore < vitality ? damageScore : vitality);
 	}
 
-	if (vitality > 0) {
-		Location al = Location(a->getLocation(), a->IDParent());
-		if (gruntStyle > 0 && ((flags & ResourceObjectPrototype::kObjPropNoSurface) ||
-		                       (damageScore > 2 && (int16)g_vm->_rnd->getRandomNumber(
-		                                               vitality - 1) < (damageScore * 2))))
-			makeGruntSound(gruntStyle, al);
+	//  If we've just lost all vitality, we're dead, else make a
+	//  morale check
+	if (damageScore >= vitality) {
+		MotionTask::die(*a);
+		AddFactionTally(a->_faction, kFactionNumKills, 1);
+		if (enactorPtr != nullptr)
+			enactorPtr->handleSuccessfulKill(a);
+	} else
+		a->handleDamageTaken(damageScore);
 
-		if (enactorPtr != nullptr) {
-			enactorPtr->handleSuccessfulStrike(a, damageScore < vitality ? damageScore : vitality);
-		}
+	vitality -= damageScore;
 
-		//  If we've just lost all vitality, we're dead, else make a
-		//  morale check
-		if (damageScore >= vitality) {
-			MotionTask::die(*a);
-			AddFactionTally(a->_faction, kFactionNumKills, 1);
-			if (enactorPtr != nullptr)
-				enactorPtr->handleSuccessfulKill(a);
-		} else
-			a->handleDamageTaken(damageScore);
+	notifyPlayerDamage(a, damageScore);
 
-		vitality -= damageScore;
-
-		notifyPlayerDamage(a, damageScore);
-
-		WriteStatusF(5, "Damage: %d", damageScore);
-	}
+	WriteStatusF(5, "Damage: %d", damageScore);
 
 	return true;
 }
@@ -549,6 +570,19 @@ bool ActorProto::acceptHealingAction(ObjectID dObj, ObjectID, int8 healing) {
 //-----------------------------------------------------------------------
 //  Accept strike from an object (allows this actor to cause damage to
 //	the striking object).
+
+static void reactToSuccessfulStrike(Actor *a, Actor *enactorPtr) {
+	if (!a->isDead()) {
+		int16 pmass = a->proto()->mass;
+
+		if (pmass <= 100 || (int16)g_vm->_rnd->getRandomNumber(155) >= pmass - 100) {
+			if (g_vm->_rnd->getRandomNumber(7) == 0)
+				MotionTask::fallDown(*a, *enactorPtr);
+			else
+				MotionTask::acceptHit(*a, *enactorPtr);
+		}
+	}
+}
 
 bool ActorProto::acceptStrikeAction(ObjectID dObj, ObjectID enactor, ObjectID strikingObj,
                                     uint8 skillIndex) {
@@ -616,24 +650,15 @@ bool ActorProto::acceptStrikeAction(ObjectID dObj, ObjectID enactor, ObjectID st
 			}
 		}
 
-		if (!blocked) {
-			//  The strike got through
-			weapon->damage(enactor, dObj);
+		if (blocked)
+			return true;
+		//  The strike got through
+		weapon->damage(enactor, dObj);
 
-			//  Notify the attacker of a successful strike
-			enactorPtr->handleSuccessfulStrike(weapon);
+		//  Notify the attacker of a successful strike
+		enactorPtr->handleSuccessfulStrike(weapon);
 
-			if (!a->isDead()) {
-				int16 pmass = a->proto()->mass;
-
-				if (pmass <= 100 || (int16)g_vm->_rnd->getRandomNumber(155) >= pmass - 100) {
-					if (g_vm->_rnd->getRandomNumber(7) == 0)
-						MotionTask::fallDown(*a, *enactorPtr);
-					else
-						MotionTask::acceptHit(*a, *enactorPtr);
-				}
-			}
-		}
+		reactToSuccessfulStrike(a, enactorPtr);
 
 		return true;
 	} else {
@@ -657,31 +682,19 @@ bool ActorProto::acceptStrikeAction(ObjectID dObj, ObjectID enactor, ObjectID st
 enum EquipmentUse { notInUse, heldInLeftHand, heldInRightHand, worn };
 
 static EquipmentUse equipmentUse(Actor *a, ObjectID item, const Location &oldLoc, int &wornWhere) {
-	EquipmentUse inUseType;
-	//  Determine if this object is simply being moved within this actor
-	if (oldLoc._context == a->thisID()) {
-		//  Determine if and where the object is in use by this actor
-		if (a->_leftHandObject == item)
-			inUseType = heldInLeftHand;
-		else if (a->_rightHandObject == item)
-			inUseType = heldInRightHand;
-		else {
-			int i;
-
-			inUseType = notInUse;
-
-			for (i = 0; i < ARMOR_COUNT; i++) {
-				if (a->_armorObjects[i] == item) {
-					inUseType = worn;
-					wornWhere = i;
-					break;
-				}
-			}
+	if (oldLoc._context != a->thisID())
+		return notInUse;
+	if (a->_leftHandObject == item)
+		return heldInLeftHand;
+	if (a->_rightHandObject == item)
+		return heldInRightHand;
+	for (int i = 0; i < ARMOR_COUNT; i++) {
+		if (a->_armorObjects[i] == item) {
+			wornWhere = i;
+			return worn;
 		}
-	} else
-		inUseType = notInUse;
-
-	return inUseType;
+	}
+	return notInUse;
 }
 
 bool ActorProto::acceptInsertionAtAction(ObjectID dObj, ObjectID, ObjectID item,
@@ -727,23 +740,21 @@ bool ActorProto::acceptInsertionAtAction(ObjectID dObj, ObjectID, ObjectID item,
 	}
 
 	//  Re-equip the item if necessary
-	if (inUseType != notInUse) {
-		switch (inUseType) {
-		case heldInLeftHand:
-			a->holdInLeftHand(item);
-			break;
+	switch (inUseType) {
+	case heldInLeftHand:
+		a->holdInLeftHand(item);
+		break;
 
-		case heldInRightHand:
-			a->holdInRightHand(item);
-			break;
+	case heldInRightHand:
+		a->holdInRightHand(item);
+		break;
 
-		case worn:
-			a->wear(item, wornWhere);
-			break;
+	case worn:
+		a->wear(item, wornWhere);
+		break;
 
-		default:
-			break;
-		}
+	default:
+		break;
 	}
 
 	return result;
@@ -783,6 +794,29 @@ uint8 ActorProto::getDamageSound(const ObjectSoundFXs &soundFXs) {
 //-----------------------------------------------------------------------
 //	Do the background processing, if needed, for this object.
 
+static bool updateInactiveActor(Actor *a) {
+	if (a->isActivated())
+		return true;
+
+	//  If this is a temporary actor waiting for expiration,
+	//  then decrement the expiration counter and possibly
+	//  delete the actor
+	if ((a->_flags & Actor::kAFTemporary) || a->isDead()) {
+		if (a->_deactivationCounter <= 0) {
+			a->deleteObjectRecursive();
+			return false;
+		} else
+			a->_deactivationCounter--;
+	} else {
+		//  If the actor has failed morale there is a random
+		//  chance of him regaining his courage
+		if ((a->_flags & Actor::kAFAfraid) && g_vm->_rnd->getRandomNumber(127) == 0)
+			a->_flags &= ~Actor::kAFAfraid;
+	}
+
+	return true;
+}
+
 void ActorProto::doBackgroundUpdate(GameObject *obj) {
 	// get the ID for this object
 	ObjectID actorID = obj->thisID();
@@ -793,23 +827,8 @@ void ActorProto::doBackgroundUpdate(GameObject *obj) {
 		GameObject *actorObj = GameObject::objectAddress(actorID);
 		Actor *a = (Actor *)actorObj;
 
-		if (!a->isActivated()) {
-			//  If this is a temporary actor waiting for expiration,
-			//  then decrement the expiration counter and possibly
-			//  delete the actor
-			if ((a->_flags & Actor::kAFTemporary) || a->isDead()) {
-				if (a->_deactivationCounter <= 0) {
-					a->deleteObjectRecursive();
-					return;
-				} else
-					a->_deactivationCounter--;
-			} else {
-				//  If the actor has failed morale there is a random
-				//  chance of him regaining his courage
-				if ((a->_flags & Actor::kAFAfraid) && g_vm->_rnd->getRandomNumber(127) == 0)
-					a->_flags &= ~Actor::kAFAfraid;
-			}
-		}
+		if (!updateInactiveActor(a))
+			return;
 
 		// execute that actor's vitality update function
 		((Actor *)actorObj)->vitalityUpdate();

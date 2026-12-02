@@ -571,22 +571,10 @@ void speechVoices(const Path& output) {
     g_vm->syncSoundSettings();
 }
 
-unsigned liveOptions(const Path& output) {
+static void liveOptionsCase(const Path& output, bool wide, bool sidebar, Language source,
+                            bool pregame, bool individual, unsigned& cases) {
     using namespace Saga2;
-    const auto calendar = *g_vm->_calendar;
-    const bool originalPanel = g_vm->_indivControlsFlag;
-    const bool subtitles = g_vm->_speechText;
-    // Isolate display changes from the existing timed ambient-sound RNG draws.
-    const auto theme = g_vm->_grandMasterFTA->_currentTheme;
-    g_vm->_grandMasterFTA->_currentTheme = 0;
-    g_vm->_calendar->_hour = g_vm->_calendar->_frameInHour = 0;
-    unsigned cases = 0;
-    for (bool wide : {false, true})
-        for (bool sidebar : {false, true})
-            for (auto source :
-                 {Language::English, Language::Czech, Language::Spanish, Language::French})
-                for (bool pregame : {false, true})
-                    for (bool individual : {false, true}) {
+
                         if (GameMode::_newmodeFlag)
                             GameMode::update();
                         setLanguage(source);
@@ -740,6 +728,25 @@ unsigned liveOptions(const Path& output) {
                                     g_vm->_showGameTime == clock,
                                 "closing Options reverted a setting");
                         ++cases;
+}
+
+unsigned liveOptions(const Path& output) {
+    using namespace Saga2;
+    const auto calendar = *g_vm->_calendar;
+    const bool originalPanel = g_vm->_indivControlsFlag;
+    const bool subtitles = g_vm->_speechText;
+    // Isolate display changes from the existing timed ambient-sound RNG draws.
+    const auto theme = g_vm->_grandMasterFTA->_currentTheme;
+    g_vm->_grandMasterFTA->_currentTheme = 0;
+    g_vm->_calendar->_hour = g_vm->_calendar->_frameInHour = 0;
+    unsigned cases = 0;
+    for (bool wide : {false, true})
+        for (bool sidebar : {false, true})
+            for (auto source :
+                 {Language::English, Language::Czech, Language::Spanish, Language::French})
+                for (bool pregame : {false, true})
+                    for (bool individual : {false, true}) {
+                        liveOptionsCase(output, wide, sidebar, source, pregame, individual, cases);
                     }
     *g_vm->_calendar = calendar;
     g_vm->_grandMasterFTA->_currentTheme = theme;

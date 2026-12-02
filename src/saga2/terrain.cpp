@@ -54,23 +54,21 @@ void drown(GameObject *obj) {
 
 }
 
+static bool resistsTerrainDamage(GameObject *obj, effectResistTypes type) {
+	return isActor(obj) && ((Actor *)obj)->resists(type);
+}
+
 void lavaDamage(GameObject *obj) {
-	if (isActor(obj)) {
-		Actor *a = (Actor *) obj;
-		if (a->resists(kResistHeat))
-			return;
-	}
+	if (resistsTerrainDamage(obj, kResistHeat))
+		return;
 	if (g_vm->_rnd->getRandomNumber(kHeatDamageOddsYes + kHeatDamageOddsNo - 1) > kHeatDamageOddsNo - 1) {
 		obj->acceptDamage(obj->thisID(), kHeatDamagePerFrame, kDamageHeat, kHeatDamageDicePerFrame, 6);
 	}
 }
 
 void coldDamage(GameObject *obj) {
-	if (isActor(obj)) {
-		Actor *a = (Actor *) obj;
-		if (a->resists(kResistCold))
-			return;
-	}
+	if (resistsTerrainDamage(obj, kResistCold))
+		return;
 	if (g_vm->_rnd->getRandomNumber(kColdDamageOddsYes + kColdDamageOddsNo - 1) > kColdDamageOddsNo - 1) {
 		obj->acceptDamage(obj->thisID(), kColdDamagePerFrame, kDamageCold, kColdDamageDicePerFrame, 6);
 	}
@@ -140,66 +138,58 @@ uint32 tileTerrain(
 		if ((p = metaPtr->fetchPlatform(mapNum, i)) == nullptr)
 			continue;
 
-		if (p->flags & kPlVisible) {
-			int16           height;
-			TileInfo        *ti;
-			int16           trFlags;
+		if (!(p->flags & kPlVisible))
+			continue;
+		int16 height;
+		TileInfo *ti;
+		int16 trFlags;
 
-			ti =    p->fetchTile(
-			            mapNum,
-			            coords,
-			            origin,
-			            height,
-			            trFlags);
+		ti = p->fetchTile(mapNum, coords, origin, height, trFlags);
 
-			if (ti) {
-				int16   tileMinZ = height,
-				        tileMaxZ = height;
-				int32   combinedMask = ti->combinedTerrainMask();
+		if (!ti)
+			continue;
+		int16 tileMinZ = height, tileMaxZ = height;
+		int32 combinedMask = ti->combinedTerrainMask();
 
-				if (combinedMask & kTerrainRaised)
-					tileMaxZ += ti->attrs.terrainHeight;
-				if (combinedMask & kTerrainWater)
-					tileMinZ -= ti->attrs.terrainHeight;
+		if (combinedMask & kTerrainRaised)
+			tileMaxZ += ti->attrs.terrainHeight;
+		if (combinedMask & kTerrainWater)
+			tileMinZ -= ti->attrs.terrainHeight;
 
-				if (tileMinZ <  maxZ
-				        &&  tileMaxZ >= minZ) {
-					uint32   terrainResult = 0,
-					         tileFgdTerrain = (1 << ti->attrs.fgdTerrain),
-					         tileBgdTerrain = (1 << ti->attrs.bgdTerrain);
+		if (!(tileMinZ < maxZ && tileMaxZ >= minZ))
+			continue;
 
-					//  If only checking the top of raised terrain treat it
-					//  as if it were normal terrain.
-					if (minZ >= tileMaxZ) {
-						if (tileFgdTerrain & kTerrainSupportingRaised)
-							tileFgdTerrain = kTerrainNormal;
-						if (tileBgdTerrain & kTerrainSupportingRaised)
-							tileBgdTerrain = kTerrainNormal;
-					}
+		uint32 terrainResult = 0, tileFgdTerrain = (1 << ti->attrs.fgdTerrain),
+			   tileBgdTerrain = (1 << ti->attrs.bgdTerrain);
 
-					//  If this tile is sensitive to being walked on,
-					//  set the "sensitive" flag.
-					if (trFlags & kTrTileSensitive)
-						terrainResult |= kTerrainActive;
-
-					if (mask & ti->attrs.terrainMask)
-						terrainResult |= tileFgdTerrain;
-
-					if (mask & ~ti->attrs.terrainMask)
-						terrainResult |= tileBgdTerrain;
-
-					//  This prevents actors from walking through
-					//  catwalks and other surfaces which have no bottom.
-
-					if ((terrainResult & kTerrainSolidSurface)
-					        &&  height > minZ + kMaxStepHeight) {
-						terrainResult |= kTerrainStone;
-					}
-
-					terrain |= terrainResult;
-				}
-			}
+		//  If only checking the top of raised terrain treat it
+		//  as if it were normal terrain.
+		if (minZ >= tileMaxZ) {
+			if (tileFgdTerrain & kTerrainSupportingRaised)
+				tileFgdTerrain = kTerrainNormal;
+			if (tileBgdTerrain & kTerrainSupportingRaised)
+				tileBgdTerrain = kTerrainNormal;
 		}
+
+		//  If this tile is sensitive to being walked on,
+		//  set the "sensitive" flag.
+		if (trFlags & kTrTileSensitive)
+			terrainResult |= kTerrainActive;
+
+		if (mask & ti->attrs.terrainMask)
+			terrainResult |= tileFgdTerrain;
+
+		if (mask & ~ti->attrs.terrainMask)
+			terrainResult |= tileBgdTerrain;
+
+		//  This prevents actors from walking through
+		//  catwalks and other surfaces which have no bottom.
+
+		if ((terrainResult & kTerrainSolidSurface) && height > minZ + kMaxStepHeight) {
+			terrainResult |= kTerrainStone;
+		}
+
+		terrain |= terrainResult;
 	}
 	return terrain;
 }
@@ -337,36 +327,148 @@ uint32 volumeTerrain(
 uint16  uMask[4] = { 0x000F, 0x00F0, 0x0F00, 0xF000 },
                      vMask[4] = { 0x1111, 0x2222, 0x4444, 0x8888 };
 
-uint32 lineTerrain(
-    int16           mapNum,
-    const TilePoint &from,
-    const TilePoint &to,
-    uint32          opaqueTerrain) {
-	uint32      terrain = 0;
+struct TerrainLineState {
+	uint32 terrain = 0;
+	TilePoint curSubTile, destSubTile, tilePt;
+	int8 uStep, vStep;
+	uint16 uDiff, vDiff, errorTerm = 0, subTileMask_ = 0;
+	int16 tileStartZ, minZ, maxZ;
+	int32 curZ, zStep;
+	TilePoint prevPoint, tempPoint;
+};
 
-	TilePoint   curSubTile,
-	            destSubTile,
-	            tilePt;
+static bool crossTerrainTile(TerrainLineState &state, int16 mapNum, uint32 opaqueTerrain) {
+	state.curSubTile.z = state.curZ >> 16;
+	state.terrain |=
+		tileTerrain(mapNum, state.tilePt, state.subTileMask_, state.minZ, state.maxZ + 1);
+	return (state.terrain & opaqueTerrain) != 0;
+}
 
-	int8        uStep,
-	            vStep;
+static void debugTerrainPoint(TerrainLineState &state, bool warn) {
+	if (!debugChannelSet(-1, kDebugTiles))
+		return;
+	state.tempPoint.u = state.curSubTile.u << kTileSubShift;
+	state.tempPoint.v = state.curSubTile.v << kTileSubShift;
+	state.tempPoint.z = state.curSubTile.z;
+	TPLine(state.prevPoint, state.tempPoint);
+	state.prevPoint = state.tempPoint;
+	if (warn)
+		warning("***************************");
+}
 
-	uint16      uDiff,
-	            vDiff;
+static uint32 traceTerrainU(TerrainLineState &state, int16 mapNum, uint32 opaqueTerrain) {
 
-	uint16      errorTerm = 0;
+	//  U difference is greater
 
-	uint16      subTileMask_ = 0;
+	state.zStep /= state.uDiff;
 
-	int16       tileStartZ,
-	            minZ,
-	            maxZ;
+	for (; state.curSubTile.u != state.destSubTile.u; state.curSubTile.u += state.uStep) {
+		state.curZ += state.zStep;
 
-	int32       curZ,
-	            zStep;
+		if ((state.curSubTile.u >> kTileSubShift) != state.tilePt.u) {
+			if (crossTerrainTile(state, mapNum, opaqueTerrain))
+				return state.terrain;
 
-	TilePoint   prevPoint = from;
-	TilePoint   tempPoint;
+			state.tilePt.u = state.curSubTile.u >> kTileSubShift;
+			state.tileStartZ = state.curSubTile.z;
+			state.subTileMask_ = 0;
+		}
+
+		state.subTileMask_ |=
+			(uMask[state.curSubTile.u & kSubTileMask] & vMask[state.curSubTile.v & kSubTileMask]);
+
+		debugTerrainPoint(state, false);
+
+		state.errorTerm += state.vDiff;
+		if (state.errorTerm >= state.uDiff) {
+			state.errorTerm -= state.uDiff;
+			state.curSubTile.v += state.vStep;
+
+			if ((state.curSubTile.v >> kTileSubShift) != state.tilePt.z) {
+				if (crossTerrainTile(state, mapNum, opaqueTerrain))
+					return state.terrain;
+
+				state.tilePt.v = state.curSubTile.v >> kTileSubShift;
+				state.tileStartZ = state.curSubTile.z;
+				state.subTileMask_ = 0;
+			}
+
+			state.subTileMask_ |= (uMask[state.curSubTile.u & kSubTileMask] &
+								   vMask[state.curSubTile.v & kSubTileMask]);
+
+			debugTerrainPoint(state, true);
+		}
+	}
+	return state.terrain;
+}
+
+static uint32 traceTerrainV(TerrainLineState &state, int16 mapNum, uint32 opaqueTerrain) {
+
+	//  V difference is greater
+
+	state.zStep /= state.vDiff;
+
+	for (; state.curSubTile.v != state.destSubTile.v; state.curSubTile.v += state.vStep) {
+		state.curZ += state.zStep;
+
+		if ((state.curSubTile.v >> kTileSubShift) != state.tilePt.v) {
+			if (crossTerrainTile(state, mapNum, opaqueTerrain))
+				return state.terrain;
+
+			state.tilePt.v = state.curSubTile.v >> kTileSubShift;
+			state.tileStartZ = state.curSubTile.z;
+			state.subTileMask_ = 0;
+		}
+
+		state.subTileMask_ |=
+			(uMask[state.curSubTile.u & kSubTileMask] & vMask[state.curSubTile.v & kSubTileMask]);
+
+		debugTerrainPoint(state, false);
+
+		state.errorTerm += state.uDiff;
+		if (state.errorTerm >= state.vDiff) {
+			state.errorTerm -= state.vDiff;
+			state.curSubTile.u += state.uStep;
+
+			if ((state.curSubTile.u >> kTileSubShift) != state.tilePt.u) {
+				if (crossTerrainTile(state, mapNum, opaqueTerrain))
+					return state.terrain;
+
+				state.tilePt.u = state.curSubTile.u >> kTileSubShift;
+				state.tileStartZ = state.curSubTile.z;
+				state.subTileMask_ = 0;
+			}
+
+			state.subTileMask_ |= (uMask[state.curSubTile.u & kSubTileMask] &
+								   vMask[state.curSubTile.v & kSubTileMask]);
+
+			debugTerrainPoint(state, false);
+		}
+	}
+
+	return state.terrain;
+}
+
+uint32 lineTerrain(int16 mapNum, const TilePoint &from, const TilePoint &to, uint32 opaqueTerrain) {
+	TerrainLineState state;
+	state.prevPoint = from;
+	auto &terrain = state.terrain;
+	auto &curSubTile = state.curSubTile;
+	auto &destSubTile = state.destSubTile;
+	auto &tilePt = state.tilePt;
+	auto &uStep = state.uStep;
+	auto &vStep = state.vStep;
+	auto &uDiff = state.uDiff;
+	auto &vDiff = state.vDiff;
+	auto &errorTerm = state.errorTerm;
+	auto &subTileMask_ = state.subTileMask_;
+	auto &tileStartZ = state.tileStartZ;
+	auto &minZ = state.minZ;
+	auto &maxZ = state.maxZ;
+	auto &curZ = state.curZ;
+	auto &zStep = state.zStep;
+	auto &prevPoint = state.prevPoint;
+	auto &tempPoint = state.tempPoint;
 
 	//  Calculate starting subtile coordinates
 	curSubTile.u = from.u >> kSubTileShift;
@@ -410,148 +512,12 @@ uint32 lineTerrain(
 		maxZ = tileStartZ;
 	}
 
-	if (uDiff > vDiff) {
-		//  U difference is greater
-
-		zStep /= uDiff;
-
-		for (;
-		        curSubTile.u != destSubTile.u;
-		        curSubTile.u += uStep) {
-			curZ += zStep;
-
-			if ((curSubTile.u >> kTileSubShift) != tilePt.u) {
-				curSubTile.z = curZ >> 16;
-
-				terrain |=  tileTerrain(
-				                mapNum,
-				                tilePt,
-				                subTileMask_,
-				                minZ,
-				                maxZ + 1);
-				if (terrain & opaqueTerrain) return terrain;
-
-				tilePt.u = curSubTile.u >> kTileSubShift;
-				tileStartZ = curSubTile.z;
-				subTileMask_ = 0;
-			}
-
-			subTileMask_ |= (uMask[curSubTile.u & kSubTileMask] &
-			                vMask[curSubTile.v & kSubTileMask]);
-
-			if (debugChannelSet(-1, kDebugTiles)) {
-				tempPoint.u = curSubTile.u << kTileSubShift;
-				tempPoint.v = curSubTile.v << kTileSubShift;
-				tempPoint.z = curSubTile.z;
-				TPLine(prevPoint, tempPoint);
-				prevPoint = tempPoint;
-			}
-
-			errorTerm += vDiff;
-			if (errorTerm >= uDiff) {
-				errorTerm -= uDiff;
-				curSubTile.v += vStep;
-
-				if ((curSubTile.v >> kTileSubShift) != tilePt.z) {
-					curSubTile.z = curZ >> 16;
-
-					terrain |=  tileTerrain(
-					                mapNum,
-					                tilePt,
-					                subTileMask_,
-					                minZ,
-					                maxZ + 1);
-					if (terrain & opaqueTerrain) return terrain;
-
-					tilePt.v = curSubTile.v >> kTileSubShift;
-					tileStartZ = curSubTile.z;
-					subTileMask_ = 0;
-				}
-
-				subTileMask_ |= (uMask[curSubTile.u & kSubTileMask] &
-				                vMask[curSubTile.v & kSubTileMask]);
-
-				if (debugChannelSet(-1, kDebugTiles)) {
-					tempPoint.u = curSubTile.u << kTileSubShift;
-					tempPoint.v = curSubTile.v << kTileSubShift;
-					tempPoint.z = curSubTile.z;
-					TPLine(prevPoint, tempPoint);
-					prevPoint = tempPoint;
-				warning("***************************");
-				}
-			}
-		}
-	} else {
-		//  V difference is greater
-
-		zStep /= vDiff;
-
-		for (;
-		        curSubTile.v != destSubTile.v;
-		        curSubTile.v += vStep) {
-			curZ += zStep;
-
-			if ((curSubTile.v >> kTileSubShift) != tilePt.v) {
-				curSubTile.z = curZ >> 16;
-
-				terrain |=  tileTerrain(
-				                mapNum,
-				                tilePt,
-				                subTileMask_,
-				                minZ,
-				                maxZ + 1);
-				if (terrain & opaqueTerrain) return terrain;
-
-				tilePt.v = curSubTile.v >> kTileSubShift;
-				tileStartZ = curSubTile.z;
-				subTileMask_ = 0;
-			}
-
-			subTileMask_ |= (uMask[curSubTile.u & kSubTileMask] &
-			                vMask[curSubTile.v & kSubTileMask]);
-
-			if (debugChannelSet(-1, kDebugTiles)) {
-				tempPoint.u = curSubTile.u << kTileSubShift;
-				tempPoint.v = curSubTile.v << kTileSubShift;
-				tempPoint.z = curSubTile.z;
-				TPLine(prevPoint, tempPoint);
-				prevPoint = tempPoint;
-			}
-
-			errorTerm += uDiff;
-			if (errorTerm >= vDiff) {
-				errorTerm -= vDiff;
-				curSubTile.u += uStep;
-
-				if ((curSubTile.u >> kTileSubShift) != tilePt.u) {
-					curSubTile.z = curZ >> 16;
-
-					terrain |=  tileTerrain(
-					                mapNum,
-					                tilePt,
-					                subTileMask_,
-					                minZ,
-					                maxZ + 1);
-					if (terrain & opaqueTerrain) return terrain;
-
-					tilePt.u = curSubTile.u >> kTileSubShift;
-					tileStartZ = curSubTile.z;
-					subTileMask_ = 0;
-				}
-
-				subTileMask_ |= (uMask[curSubTile.u & kSubTileMask] &
-				                vMask[curSubTile.v & kSubTileMask]);
-
-				if (debugChannelSet(-1, kDebugTiles)) {
-					tempPoint.u = curSubTile.u << kTileSubShift;
-					tempPoint.v = curSubTile.v << kTileSubShift;
-					tempPoint.z = curSubTile.z;
-					TPLine(prevPoint, tempPoint);
-					prevPoint = tempPoint;
-				}
-			}
-		}
-	}
+	if (uDiff > vDiff)
+		terrain = traceTerrainU(state, mapNum, opaqueTerrain);
+	else
+		terrain = traceTerrainV(state, mapNum, opaqueTerrain);
+	if (terrain & opaqueTerrain)
+		return terrain;
 
 	curSubTile.z = curZ >> 16;
 
@@ -564,7 +530,6 @@ uint32 lineTerrain(
 
 	return terrain;
 }
-
 
 /* ===================================================================== *
    Function to return slope information
@@ -610,73 +575,85 @@ int16 tileSlopeHeight(
 	prevMapNum = mapNum;
 	prevCoords.set(metaCoords.u, metaCoords.v, metaCoords.z);
 
-	if (metaPtr != nullptr) {
-		highestTile.surfaceTile = lowestTile.surfaceTile = nullptr;
-		highestSupportHeight = -100;
-		lowestSupportHeight = 0x7FFF;
-
-		//  Search each platform until we find a tile which is under
-		//  the character.
-
-		for (i = 0; i < kMaxPlatforms; i++) {
-			Platform    *p;
-
-			if ((p = metaPtr->fetchPlatform(mapNum, i)) == nullptr)
-				continue;
-
-			if (!(p->flags & kPlVisible))
-				continue;
-
-			TileInfo *ti;
-			StandingTileInfo sti;
-
-			//  Get the tile, and its base height
-			ti = p->fetchTAGInstance(mapNum, coords, origin, sti);
-
-			if (!ti)
-				continue;
-
-			int16 tileBase = sti.surfaceHeight;
-			int32 subTileTerrain = ti->attrs.testTerrain(calcSubTileMask(subTile.u, subTile.v));
-			if (subTileTerrain & kTerrainInsubstantial)
-				continue;
-			else if (subTileTerrain & kTerrainSupportingRaised)
-				// calculate height of raised surface
-				supportHeight = sti.surfaceHeight + ti->attrs.terrainHeight;
-			else if (subTileTerrain & kTerrainWater) {
-				// calculate depth of water
-				supportHeight = sti.surfaceHeight - ti->attrs.terrainHeight;
-				tileBase = supportHeight;
-			} else
-				// calculate height of unraised surface
-				supportHeight = sti.surfaceHeight +
-								ptHeight(TilePoint(pt.u & kTileUVMask, pt.v & kTileUVMask, 0),
-										 ti->attrs.cornerHeight);
-
-			//  See if the tile is a potential supporting surface
-			if (tileBase < pt.z + objectHeight && supportHeight >= highestSupportHeight &&
-				(ti->combinedTerrainMask() & (kTerrainSurface | kTerrainRaised))) {
-				highestTile = sti;
-				highestSupportHeight = supportHeight;
-				highestSupportPlatform = i;
-			} else if (highestTile.surfaceTile == nullptr && supportHeight <= lowestSupportHeight &&
-					   (ti->combinedTerrainMask() & (kTerrainSurface | kTerrainRaised))) {
-				lowestTile = sti;
-				lowestSupportHeight = supportHeight;
-				lowestSupportPlatform = i;
-			}
+	if (metaPtr == nullptr) {
+		if (stiResult) {
+			stiResult->surfaceTile = nullptr;
+			stiResult->surfaceTAG = nullptr;
+			stiResult->surfaceHeight = 0;
 		}
+		if (platformResult)
+			*platformResult = 0;
+		return 0;
+	}
+	highestTile.surfaceTile = lowestTile.surfaceTile = nullptr;
+	highestSupportHeight = -100;
+	lowestSupportHeight = 0x7FFF;
 
-		if (highestTile.surfaceTile) {
-			if (stiResult) *stiResult = highestTile;
-			if (platformResult) *platformResult = highestSupportPlatform;
-			return highestSupportHeight;
+	//  Search each platform until we find a tile which is under
+	//  the character.
+
+	for (i = 0; i < kMaxPlatforms; i++) {
+		Platform *p;
+
+		if ((p = metaPtr->fetchPlatform(mapNum, i)) == nullptr)
+			continue;
+
+		if (!(p->flags & kPlVisible))
+			continue;
+
+		TileInfo *ti;
+		StandingTileInfo sti;
+
+		//  Get the tile, and its base height
+		ti = p->fetchTAGInstance(mapNum, coords, origin, sti);
+
+		if (!ti)
+			continue;
+
+		int16 tileBase = sti.surfaceHeight;
+		int32 subTileTerrain = ti->attrs.testTerrain(calcSubTileMask(subTile.u, subTile.v));
+		if (subTileTerrain & kTerrainInsubstantial)
+			continue;
+		else if (subTileTerrain & kTerrainSupportingRaised)
+			// calculate height of raised surface
+			supportHeight = sti.surfaceHeight + ti->attrs.terrainHeight;
+		else if (subTileTerrain & kTerrainWater) {
+			// calculate depth of water
+			supportHeight = sti.surfaceHeight - ti->attrs.terrainHeight;
+			tileBase = supportHeight;
+		} else
+			// calculate height of unraised surface
+			supportHeight =
+				sti.surfaceHeight + ptHeight(TilePoint(pt.u & kTileUVMask, pt.v & kTileUVMask, 0),
+											 ti->attrs.cornerHeight);
+
+		//  See if the tile is a potential supporting surface
+		if (tileBase < pt.z + objectHeight && supportHeight >= highestSupportHeight &&
+			(ti->combinedTerrainMask() & (kTerrainSurface | kTerrainRaised))) {
+			highestTile = sti;
+			highestSupportHeight = supportHeight;
+			highestSupportPlatform = i;
+		} else if (highestTile.surfaceTile == nullptr && supportHeight <= lowestSupportHeight &&
+				   (ti->combinedTerrainMask() & (kTerrainSurface | kTerrainRaised))) {
+			lowestTile = sti;
+			lowestSupportHeight = supportHeight;
+			lowestSupportPlatform = i;
 		}
-		if (lowestTile.surfaceTile) {
-			if (stiResult) *stiResult = lowestTile;
-			if (platformResult) *platformResult = lowestSupportPlatform;
-			return lowestSupportHeight;
-		}
+	}
+
+	if (highestTile.surfaceTile) {
+		if (stiResult)
+			*stiResult = highestTile;
+		if (platformResult)
+			*platformResult = highestSupportPlatform;
+		return highestSupportHeight;
+	}
+	if (lowestTile.surfaceTile) {
+		if (stiResult)
+			*stiResult = lowestTile;
+		if (platformResult)
+			*platformResult = lowestSupportPlatform;
+		return lowestSupportHeight;
 	}
 
 	if (stiResult) {

@@ -100,55 +100,16 @@ struct SidebarProbe {
         return object;
     }
 
-    void sidebarLayout() {
+    int goldTooltipChecks = 0, goldInactiveChecks = 0, goldPassiveClicks = 0, footerChecks = 0;
+    int mentalClicks = 0, groupMentalClicks = 0, mentalRedrawChecks = 0;
+    int mentalPressedChecks = 0, goldChecks = 0;
+    int mentalDefaultPositions = 0, mentalPreservedPositions = 0, mentalSavedPositions = 0;
+    int hoverCloses = 0, itemHoverCloses = 0;
+    int gridCells = 0, gridEdges = 0, gridTooltips = 0, hpRedraws = 0, gridButtonRedraws = 0;
+    std::vector<byte> coinPixels;
+    void verifySavedMentalPositions(int x) {
         using namespace Saga2;
         auto vm = g_vm;
-        const auto seed = vm->_rnd->getSeed();
-        const auto actor = getCenterActorID();
-        const auto position = centerActorCoords();
-        const auto originalMode = activeDisplayMode;
-        requireWide(vm->saveGameState(6, "Sidebar layout checkpoint", false) == kNoError,
-                    "cannot checkpoint sidebar fixture");
-
-        int goldTooltipChecks = 0, goldInactiveChecks = 0, goldPassiveClicks = 0, footerChecks = 0;
-
-        std::array<uint64, 3> originalGold;
-        for (int i = 0; i < 3; ++i)
-            originalGold[i] = getCarriedGold(vm->_playerList[i]->getActor());
-        int bagProto = -1;
-        for (size_t i = 0; i < vm->_objectProtos.size(); ++i)
-            if (dynamic_cast<PhysicalContainerProto*>(vm->_objectProtos[i])) {
-                bagProto = i;
-                break;
-            }
-        requireWide(bagProto >= 0, "no bag prototype for gold fixture");
-
-        auto bag = createSidebarObject(bagProto, ActorBaseID, 0);
-        auto nested = createSidebarObject(bagProto, bag->thisID(), 0);
-        auto direct = createSidebarObject(354, ActorBaseID, 12345);
-        auto coins = createSidebarObject(354, nested->thisID(), 23456);
-        createSidebarObject(352, nested->thisID(),
-                            1); // Jewellery is not spendable Gold Coin currency.
-        requireWide(!bag->isOpen() && !nested->isOpen() &&
-                        getCarriedGold(vm->_playerList[0]->getActor()) == originalGold[0] + 35801,
-                    "nested closed bags or coin stacks were counted incorrectly");
-        int mentalClicks = 0, groupMentalClicks = 0, mentalRedrawChecks = 0;
-        int mentalPressedChecks = 0, goldChecks = 0;
-        int mentalDefaultPositions = 0, mentalPreservedPositions = 0, mentalSavedPositions = 0;
-        int hoverCloses = 0, itemHoverCloses = 0;
-        int gridCells = 0, gridEdges = 0, gridTooltips = 0, hpRedraws = 0, gridButtonRedraws = 0;
-        std::vector<byte> coinPixels;
-        for (bool wide : {false, true}) {
-            ConfMan.setBool("widescreen", wide);
-            requestDisplayModeChange();
-            applyPendingDisplayMode();
-            const int x = displayLayout().sidebarOffset;
-            setCenterBrother(0);
-            setControlPanelsToIndividualMode(0);
-            updateContainerWindows();
-            updateIndicators();
-            // Load both historical defaults and a custom position through the original node
-            // serializer, then hide/save/reopen each at its accepted position.
             const std::array<Rect16, 3> savedPositions{
                 Rect16(478, 114, 158, 215), Rect16(692, 114, 158, 215), Rect16(60, 80, 158, 215)};
             for (int part = 0; part < 3; ++part) {
@@ -169,185 +130,202 @@ struct SidebarProbe {
                     node.hide();
                 }
             }
-            reDrawScreen();
-            const auto originalPanel = region(460 + x, 20, 180, 420);
+    }
+
+    std::array<uint64, 3> originalGold{};
+    int bagProto = -1;
+    Saga2::GameObject *bag = nullptr, *nested = nullptr, *direct = nullptr, *coins = nullptr;
+    void checkSidebarDisplay(bool wide) {
+        using namespace Saga2;
+        auto vm = g_vm;
+
+        ConfMan.setBool("widescreen", wide);
+        requestDisplayModeChange();
+        applyPendingDisplayMode();
+        const int x = displayLayout().sidebarOffset;
+        setCenterBrother(0);
+        setControlPanelsToIndividualMode(0);
+        updateContainerWindows();
+        updateIndicators();
+        // Load both historical defaults and a custom position through the original node
+        // serializer, then hide/save/reopen each at its accepted position.
+        verifySavedMentalPositions(x);
+        reDrawScreen();
+        const auto originalPanel = region(460 + x, 20, 180, 420);
+        g_platform->capture(
+            output / String::format("sidebar-original-%s.ppm", wide ? "wide" : "classic").c_str());
+        setControlPanelsToTrioMode();
+        updateIndicators();
+        reDrawScreen();
+        const auto originalGroup = region(460 + x, 20, 180, 420);
+        setControlPanelsToIndividualMode(0);
+        for (bool pregame : {false, true}) {
+            sidebarMenu(pregame);
+            requireWide(
+                menConBtn->getExtent().x == 559 + x && indivCenterBtn->getExtent().y == 54 &&
+                    indivCviewTop->getExtent().x == 476 + x && indivCviewTop->getExtent().y == 113,
+                "new sidebar geometry is incorrect");
+            sidebarMenu(pregame);
+            requireWide(indivControls->hitTest(Point16(486 + x, 265)) == menConBtn,
+                        "disabled gold control obscures the original mental control");
+            ++goldInactiveChecks;
+            if (originalPanel != region(460 + x, 20, 180, 420))
+                g_platform->capture(output / "sidebar-disabled-failed.ppm");
+            requireWide(originalPanel == region(460 + x, 20, 180, 420),
+                        "disabling the layout did not restore original pixels");
+            key(SDLK_TAB);
+            drainSidebarEvents();
+            requireWide(!vm->_indivControlsFlag && originalGroup == region(460 + x, 20, 180, 420),
+                        "disabling the layout did not restore group pixels");
+            for (auto button : trioMentalBtns) {
+                const auto r = button->getExtent();
+                requireWide(!button->getEnabled() && !button->hitTest(Point16(r.x, r.y)) &&
+                                !button->hitTest(Point16(r.x + 27, r.y + 26)),
+                            "disabled group mental control still receives clicks");
+            }
+            key(SDLK_TAB);
+            drainSidebarEvents();
+        }
+        sidebarMenu(false);
+        for (int brother = 0; brother < 3; ++brother) {
+            setCenterBrother(brother);
+            setControlPanelsToIndividualMode(brother);
+            verifyGold(goldTooltipChecks, footerChecks);
+            ++goldChecks;
             g_platform->capture(
                 output /
-                String::format("sidebar-original-%s.ppm", wide ? "wide" : "classic").c_str());
-            setControlPanelsToTrioMode();
-            updateIndicators();
-            reDrawScreen();
-            const auto originalGroup = region(460 + x, 20, 180, 420);
-            setControlPanelsToIndividualMode(0);
-            for (bool pregame : {false, true}) {
-                sidebarMenu(pregame);
-                requireWide(menConBtn->getExtent().x == 559 + x &&
-                                indivCenterBtn->getExtent().y == 54 &&
-                                indivCviewTop->getExtent().x == 476 + x &&
-                                indivCviewTop->getExtent().y == 113,
-                            "new sidebar geometry is incorrect");
-                sidebarMenu(pregame);
-                requireWide(indivControls->hitTest(Point16(486 + x, 265)) == menConBtn,
-                            "disabled gold control obscures the original mental control");
-                ++goldInactiveChecks;
-                if (originalPanel != region(460 + x, 20, 180, 420))
-                    g_platform->capture(output / "sidebar-disabled-failed.ppm");
-                requireWide(originalPanel == region(460 + x, 20, 180, 420),
-                            "disabling the layout did not restore original pixels");
-                key(SDLK_TAB);
-                drainSidebarEvents();
-                requireWide(!vm->_indivControlsFlag &&
-                                originalGroup == region(460 + x, 20, 180, 420),
-                            "disabling the layout did not restore group pixels");
-                for (auto button : trioMentalBtns) {
-                    const auto r = button->getExtent();
-                    requireWide(!button->getEnabled() && !button->hitTest(Point16(r.x, r.y)) &&
-                                    !button->hitTest(Point16(r.x + 27, r.y + 26)),
-                                "disabled group mental control still receives clicks");
+                String::format("sidebar-%s-%d.ppm", wide ? "wide" : "classic", brother).c_str());
+            hoverGold();
+            verifyGoldText(String::format("%s %llu", GOLD_HINT,
+                                          static_cast<unsigned long long>(
+                                              getCarriedGold(vm->_playerList[brother]->getActor())))
+                               .c_str(),
+                           goldTooltipChecks);
+            captureWithCursor(output / String::format("gold-tooltip-%s-%d.ppm",
+                                                      wide ? "wide" : "classic", brother)
+                                           .c_str());
+            vm->_toolBase->leavePanel();
+            verifyGoldText(nullptr, goldTooltipChecks);
+            const auto icon = region(495 + x, 274, 25, 12);
+            if (coinPixels.empty())
+                coinPixels = icon;
+            requireWide(icon == coinPixels, "coin artwork changed between brothers or ratios");
+            for (bool group : {false, true}) {
+                if (group)
+                    setControlPanelsToTrioMode();
+                else
+                    setControlPanelsToIndividualMode(brother);
+                auto button = group ? trioMentalBtns[brother] : menConBtn;
+                if (group) {
+                    requireWide(!indivControls->getEnabled(),
+                                "gold panel remains enabled in group view");
+                    ++goldInactiveChecks;
                 }
-                key(SDLK_TAB);
-                drainSidebarEvents();
-            }
-            sidebarMenu(false);
-            for (int brother = 0; brother < 3; ++brother) {
-                setCenterBrother(brother);
-                setControlPanelsToIndividualMode(brother);
-                verifyGold(goldTooltipChecks, footerChecks);
-                ++goldChecks;
-                g_platform->capture(
-                    output / String::format("sidebar-%s-%d.ppm", wide ? "wide" : "classic", brother)
-                                 .c_str());
-                hoverGold();
-                verifyGoldText(String::format("%s %llu", GOLD_HINT,
-                                              static_cast<unsigned long long>(getCarriedGold(
-                                                  vm->_playerList[brother]->getActor())))
-                                   .c_str(),
-                               goldTooltipChecks);
-                captureWithCursor(output / String::format("gold-tooltip-%s-%d.ppm",
-                                                          wide ? "wide" : "classic", brother)
-                                               .c_str());
-                vm->_toolBase->leavePanel();
-                verifyGoldText(nullptr, goldTooltipChecks);
-                const auto icon = region(495 + x, 274, 25, 12);
-                if (coinPixels.empty())
-                    coinPixels = icon;
-                requireWide(icon == coinPixels, "coin artwork changed between brothers or ratios");
-                for (bool group : {false, true}) {
-                    if (group)
-                        setControlPanelsToTrioMode();
-                    else
-                        setControlPanelsToIndividualMode(brother);
-                    auto button = group ? trioMentalBtns[brother] : menConBtn;
-                    if (group) {
-                        requireWide(!indivControls->getEnabled(),
-                                    "gold panel remains enabled in group view");
-                        ++goldInactiveChecks;
-                    }
-                    const auto r = button->getExtent();
-                    requireWide(r.x == 559 + x && r.y == 22 + (group ? 150 * brother : 0) &&
-                                    r.width == 28 && r.height == 27,
-                                "mental button geometry is incorrect");
-                    auto panel = group ? trioControls : indivControls;
-                    const int top = 22 + (group ? 150 * brother : 0);
-                    auto hp = panel->hitTest(Point16(592 + x, top));
-                    auto center = group ? centerBtns[brother] : indivCenterBtn;
-                    auto band = group ? bandingBtns[brother] : indivBandingBtn;
-                    auto aggression = group ? aggressBtns[brother] : indivAggressBtn;
-                    auto armor = panel->hitTest(Point16(592 + x, top + 64));
-                    ArmorAttributes armorAttributes;
-                    vm->_playerList[brother]->getActor()->totalArmorAttributes(armorAttributes);
-                    const std::array<gPanel*, 6> cells{button, hp, center, band, aggression, armor};
-                    auto stats = vm->_playerList[brother]->getEffStats();
-                    const int base = vm->_playerList[brother]->getBaseStats().vitality;
-                    const auto healthText =
-                        String::format("%s %d/%d", HEALTH_HINT, stats->vitality, base);
-                    const auto armorText =
-                        String::format(DESC_ARMOR, armorAttributes.damageAbsorbtion,
-                                       armorAttributes.damageDivider, armorAttributes.defenseBonus);
-                    const std::array<const char*, 6> labels{
-                        IDEAS_INVENT,
-                        healthText.c_str(),
-                        getCenterActorPlayerID() == brother ? ON_CENTER : OFF_CENTER,
-                        isBanded(brother) ? ON_BANDED : OFF_BANDED,
-                        isAggressive(brother) ? ON_AGRESS : OFF_AGRESS,
-                        armorAttributes.damageAbsorbtion == 0 && armorAttributes.defenseBonus == 0
-                            ? NO_ARMOR
-                            : armorText.c_str()};
-                    for (int cell = 0; cell < 6; ++cell) {
-                        auto control = cells[cell];
-                        requireWide(control != nullptr, "missing grid control");
-                        const auto bounds = control->getExtent();
-                        requireWide(bounds.x == 559 + x + 33 * (cell % 2) &&
-                                        bounds.y == top + 32 * (cell / 2) && bounds.width == 28 &&
-                                        bounds.height == 27,
-                                    "sidebar cell does not follow the 2 by 3 grid");
-                        ++gridCells;
-                        for (const auto point :
-                             {Point16(bounds.x, bounds.y), Point16(bounds.x + 27, bounds.y),
-                              Point16(bounds.x, bounds.y + 26),
-                              Point16(bounds.x + 27, bounds.y + 26)}) {
-                            requireWide(panel->hitTest(point) == control,
-                                        "grid corner belongs to another control");
-                            requireWide(!control->hitTest(Point16(bounds.x + 28, point.y)) &&
-                                            !control->hitTest(Point16(point.x, bounds.y + 27)),
-                                        "grid hit region extends into its gap");
-                            ++gridEdges;
-                            const auto main = mainWindow->getExtent();
-                            mouse(main.x + 100, main.y + 100, SDL_EVENT_MOUSE_MOTION);
-                            drainSidebarEvents();
-                            mouse(main.x + point.x, main.y + point.y, SDL_EVENT_MOUSE_MOTION);
-                            drainSidebarEvents();
-                            Point16 actualOffset, expectedOffset;
-                            auto cursor = vm->_pointer->getImage(actualOffset);
-                            const auto size = cursor->_size;
-                            const std::vector<byte> pixels(cursor->_data,
-                                                           cursor->_data + size.x * size.y);
-                            // The mental control retains three tooltip regions within its cell.
-                            const char* mentalLabels[] = {IDEAS_INVENT, SPELL_INVENT, SKILL_INVENT};
-                            vm->_mouseInfo->setText(
-                                cell == 0 ? mentalLabels[(point.x - bounds.x) * 3 / 28]
-                                          : labels[cell]);
-                            cursor = vm->_pointer->getImage(expectedOffset);
-                            requireWide(size == cursor->_size && actualOffset == expectedOffset &&
-                                            pixels ==
-                                                std::vector<byte>(cursor->_data,
-                                                                  cursor->_data + size.x * size.y),
-                                        "grid corner tooltip belongs to another control");
-                            ++gridTooltips;
-                        }
-                    }
-                    auto verifyGrid = [&] {
-                        const auto immediate = region(559 + x, top, 61, 91);
-                        reDrawScreen();
-                        requireWide(immediate == region(559 + x, top, 61, 91),
-                                    "compact grid retained stale button or HP pixels");
-                    };
-                    const auto vitality = stats->vitality;
-                    for (int value : {0, 1, base / 4, base / 2, base}) {
-                        stats->vitality = value;
-                        updateIndicators();
-                        verifyGrid();
-                        ++hpRedraws;
-                    }
-                    stats->vitality = vitality;
-                    updateIndicators();
-                    for (auto control : {center, band, aggression}) {
-                        const auto bounds = control->getExtent();
+                const auto r = button->getExtent();
+                requireWide(r.x == 559 + x && r.y == 22 + (group ? 150 * brother : 0) &&
+                                r.width == 28 && r.height == 27,
+                            "mental button geometry is incorrect");
+                auto panel = group ? trioControls : indivControls;
+                const int top = 22 + (group ? 150 * brother : 0);
+                auto hp = panel->hitTest(Point16(592 + x, top));
+                auto center = group ? centerBtns[brother] : indivCenterBtn;
+                auto band = group ? bandingBtns[brother] : indivBandingBtn;
+                auto aggression = group ? aggressBtns[brother] : indivAggressBtn;
+                auto armor = panel->hitTest(Point16(592 + x, top + 64));
+                ArmorAttributes armorAttributes;
+                vm->_playerList[brother]->getActor()->totalArmorAttributes(armorAttributes);
+                const std::array<gPanel*, 6> cells{button, hp, center, band, aggression, armor};
+                auto stats = vm->_playerList[brother]->getEffStats();
+                const int base = vm->_playerList[brother]->getBaseStats().vitality;
+                const auto healthText =
+                    String::format("%s %d/%d", HEALTH_HINT, stats->vitality, base);
+                const auto armorText =
+                    String::format(DESC_ARMOR, armorAttributes.damageAbsorbtion,
+                                   armorAttributes.damageDivider, armorAttributes.defenseBonus);
+                const std::array<const char*, 6> labels{
+                    IDEAS_INVENT,
+                    healthText.c_str(),
+                    getCenterActorPlayerID() == brother ? ON_CENTER : OFF_CENTER,
+                    isBanded(brother) ? ON_BANDED : OFF_BANDED,
+                    isAggressive(brother) ? ON_AGRESS : OFF_AGRESS,
+                    armorAttributes.damageAbsorbtion == 0 && armorAttributes.defenseBonus == 0
+                        ? NO_ARMOR
+                        : armorText.c_str()};
+                for (int cell = 0; cell < 6; ++cell) {
+                    auto control = cells[cell];
+                    requireWide(control != nullptr, "missing grid control");
+                    const auto bounds = control->getExtent();
+                    requireWide(bounds.x == 559 + x + 33 * (cell % 2) &&
+                                    bounds.y == top + 32 * (cell / 2) && bounds.width == 28 &&
+                                    bounds.height == 27,
+                                "sidebar cell does not follow the 2 by 3 grid");
+                    ++gridCells;
+                    for (const auto point :
+                         {Point16(bounds.x, bounds.y), Point16(bounds.x + 27, bounds.y),
+                          Point16(bounds.x, bounds.y + 26),
+                          Point16(bounds.x + 27, bounds.y + 26)}) {
+                        requireWide(panel->hitTest(point) == control,
+                                    "grid corner belongs to another control");
+                        requireWide(!control->hitTest(Point16(bounds.x + 28, point.y)) &&
+                                        !control->hitTest(Point16(point.x, bounds.y + 27)),
+                                    "grid hit region extends into its gap");
+                        ++gridEdges;
                         const auto main = mainWindow->getExtent();
-                        for (const auto point :
-                             {Point16(bounds.x, bounds.y), Point16(bounds.x + 27, bounds.y + 26)}) {
-                            mouse(main.x + point.x, main.y + point.y, SDL_EVENT_MOUSE_MOTION);
-                            drainSidebarEvents();
-                            mouse(main.x + point.x, main.y + point.y, SDL_EVENT_MOUSE_BUTTON_DOWN);
-                            drainSidebarEvents();
-                            verifyGrid();
-                            mouse(main.x + point.x, main.y + point.y, SDL_EVENT_MOUSE_BUTTON_UP);
-                            drainSidebarEvents();
-                            verifyGrid();
-                            gridButtonRedraws += 2;
-                        }
+                        mouse(main.x + 100, main.y + 100, SDL_EVENT_MOUSE_MOTION);
+                        drainSidebarEvents();
+                        mouse(main.x + point.x, main.y + point.y, SDL_EVENT_MOUSE_MOTION);
+                        drainSidebarEvents();
+                        Point16 actualOffset, expectedOffset;
+                        auto cursor = vm->_pointer->getImage(actualOffset);
+                        const auto size = cursor->_size;
+                        const std::vector<byte> pixels(cursor->_data,
+                                                       cursor->_data + size.x * size.y);
+                        // The mental control retains three tooltip regions within its cell.
+                        const char* mentalLabels[] = {IDEAS_INVENT, SPELL_INVENT, SKILL_INVENT};
+                        vm->_mouseInfo->setText(
+                            cell == 0 ? mentalLabels[(point.x - bounds.x) * 3 / 28] : labels[cell]);
+                        cursor = vm->_pointer->getImage(expectedOffset);
+                        requireWide(size == cursor->_size && actualOffset == expectedOffset &&
+                                        pixels ==
+                                            std::vector<byte>(cursor->_data,
+                                                              cursor->_data + size.x * size.y),
+                                    "grid corner tooltip belongs to another control");
+                        ++gridTooltips;
                     }
-                    auto open = [&](int part, int px, int py) {
+                }
+                auto verifyGrid = [&] {
+                    const auto immediate = region(559 + x, top, 61, 91);
+                    reDrawScreen();
+                    requireWide(immediate == region(559 + x, top, 61, 91),
+                                "compact grid retained stale button or HP pixels");
+                };
+                const auto vitality = stats->vitality;
+                for (int value : {0, 1, base / 4, base / 2, base}) {
+                    stats->vitality = value;
+                    updateIndicators();
+                    verifyGrid();
+                    ++hpRedraws;
+                }
+                stats->vitality = vitality;
+                updateIndicators();
+                for (auto control : {center, band, aggression}) {
+                    const auto bounds = control->getExtent();
+                    const auto main = mainWindow->getExtent();
+                    for (const auto point :
+                         {Point16(bounds.x, bounds.y), Point16(bounds.x + 27, bounds.y + 26)}) {
+                        mouse(main.x + point.x, main.y + point.y, SDL_EVENT_MOUSE_MOTION);
+                        drainSidebarEvents();
+                        mouse(main.x + point.x, main.y + point.y, SDL_EVENT_MOUSE_BUTTON_DOWN);
+                        drainSidebarEvents();
+                        verifyGrid();
+                        mouse(main.x + point.x, main.y + point.y, SDL_EVENT_MOUSE_BUTTON_UP);
+                        drainSidebarEvents();
+                        verifyGrid();
+                        gridButtonRedraws += 2;
+                    }
+                }
+                auto open =
+                    [&](int part, int px, int py) {
                         auto existing =
                             vm->_cnm->find(ActorBaseID + brother, ContainerNode::kMentalType);
                         const auto expected =
@@ -425,8 +403,9 @@ struct SidebarProbe {
                         ++mentalRedrawChecks;
                         return node;
                     };
-                    int closeIndex = 0;
-                    auto close = [&] {
+                int closeIndex = 0;
+                auto close =
+                    [&] {
                         auto node =
                             vm->_cnm->find(ActorBaseID + brother, ContainerNode::kMentalType);
                         auto window = node->getWindow();
@@ -488,121 +467,150 @@ struct SidebarProbe {
                             captureWithCursor(
                                 output / (String("tooltip-after-close-") + name + ".ppm").c_str());
                     };
-                    for (int part = 0; part < 3; ++part) {
-                        // Both corners of every horizontal category, including subdivision
-                        // boundaries.
-                        open(part, (part * r.width + 2) / 3, 0);
-                        close();
-                        open(part, ((part + 1) * r.width + 2) / 3 - 1, r.height - 1);
-                        close();
-                    }
-                    auto node = open(0, 0, r.height / 2);
-                    auto window = node->getWindow();
-                    // The original default window overlaps lower sidebar rows. Move it aside
-                    // using the same partial redraw as dragging, before clicking behind it.
-                    auto oldExtent = window->getExtent();
-                    auto newExtent = oldExtent;
-                    newExtent.x = 60;
-                    window->setExtent(newExtent);
-                    updateWindowSection(oldExtent);
-                    updateWindowSection(newExtent);
-                    // Switching category for the selected brother must reuse the existing window.
-                    click(mainWindow, r.x + r.width - 1, r.y + r.height / 2);
-                    drainSidebarEvents();
-                    updateContainerWindows();
-                    node = vm->_cnm->find(ActorBaseID + brother, ContainerNode::kMentalType);
-                    requireWide(node && node->getWindow() == window && node->_mindType == 2 &&
-                                    window->getExtent() == newExtent,
-                                "switching mental category did not reuse its window");
-                    ++mentalPreservedPositions;
-                    ++mentalClicks;
-                    groupMentalClicks += group;
-                    const auto immediate = region(559 + x, r.y - 2, 64, 93);
-                    if (group)
-                        g_platform->capture(output / String::format("sidebar-group-%s-%d.ppm",
-                                                                    wide ? "wide" : "classic",
-                                                                    brother)
-                                                         .c_str());
-                    reDrawScreen();
-                    requireWide(immediate == region(559 + x, r.y - 2, 64, 93),
-                                "reused mental control retained stale pixels");
-                    ++mentalRedrawChecks;
-                    if (group)
-                        open(1, (r.width + 2) / 3, r.height / 2);
+                for (int part = 0; part < 3; ++part) {
+                    // Both corners of every horizontal category, including subdivision
+                    // boundaries.
+                    open(part, (part * r.width + 2) / 3, 0);
+                    close();
+                    open(part, ((part + 1) * r.width + 2) / 3 - 1, r.height - 1);
                     close();
                 }
+                auto node = open(0, 0, r.height / 2);
+                auto window = node->getWindow();
+                // The original default window overlaps lower sidebar rows. Move it aside
+                // using the same partial redraw as dragging, before clicking behind it.
+                auto oldExtent = window->getExtent();
+                auto newExtent = oldExtent;
+                newExtent.x = 60;
+                window->setExtent(newExtent);
+                updateWindowSection(oldExtent);
+                updateWindowSection(newExtent);
+                // Switching category for the selected brother must reuse the existing window.
+                click(mainWindow, r.x + r.width - 1, r.y + r.height / 2);
+                drainSidebarEvents();
+                updateContainerWindows();
+                node = vm->_cnm->find(ActorBaseID + brother, ContainerNode::kMentalType);
+                requireWide(node && node->getWindow() == window && node->_mindType == 2 &&
+                                window->getExtent() == newExtent,
+                            "switching mental category did not reuse its window");
+                ++mentalPreservedPositions;
+                ++mentalClicks;
+                groupMentalClicks += group;
+                const auto immediate = region(559 + x, r.y - 2, 64, 93);
+                if (group)
+                    g_platform->capture(output / String::format("sidebar-group-%s-%d.ppm",
+                                                                wide ? "wide" : "classic", brother)
+                                                     .c_str());
+                reDrawScreen();
+                requireWide(immediate == region(559 + x, r.y - 2, 64, 93),
+                            "reused mental control retained stale pixels");
+                ++mentalRedrawChecks;
+                if (group)
+                    open(1, (r.width + 2) / 3, r.height / 2);
+                close();
             }
-            setCenterBrother(0);
-            setControlPanelsToIndividualMode(0);
-            const auto oldGold = region(486 + x, 265, 133, 43);
-            hoverGold();
-            const auto goldControl = indivControls->hitTest(Point16(507 + x, 286));
-            const auto beforeClickSeed = vm->_rnd->getSeed();
-            click(mainWindow, 507 + x, 286);
-            drainSidebarEvents();
-            requireWide(vm->_toolBase->isMousePanel(goldControl) && getCenterActorPlayerID() == 0 &&
-                            isIndivMode() && vm->_rnd->getSeed() == beforeClickSeed &&
-                            oldGold == region(486 + x, 265, 133, 43),
-                        "clicking the gold tooltip changed gameplay or its image");
-            ++goldPassiveClicks;
-            direct->setExtra(54321);
-            verifyGold(goldTooltipChecks, footerChecks);
-            ++goldChecks;
-            requireWide(oldGold != region(486 + x, 265, 133, 43) &&
-                            getCarriedGold(vm->_playerList[0]->getActor()) ==
-                                originalGold[0] + 77777,
-                        "gold display did not update after a stack change");
-            coins->move(Location(0, 0, 1, ActorBaseID + 1));
-            requireWide(getCarriedGold(vm->_playerList[0]->getActor()) == originalGold[0] + 54321 &&
-                            getCarriedGold(vm->_playerList[1]->getActor()) ==
-                                originalGold[1] + 23456,
-                        "transferred gold was counted for the wrong brother");
-            hoverGold();
-            // Mutating a carried stack while hovered must update the amount without mouse motion.
-            coins->move(Location(0, 0, 1, ActorBaseID));
-            updateIndicators();
-            coins->move(Location(0, 0, 1, ActorBaseID + 1));
-            verifyGold(goldTooltipChecks, footerChecks);
-            ++goldChecks;
-            // Loading must recreate all ready views at the active sidebar coordinates.
-            requireWide(vm->saveGameState(7, "Sidebar layout fixture", false) == kNoError &&
-                            vm->loadGameState(7) == kNoError,
-                        "new layout save/load failed");
-            for (int i = 0; i < 3; ++i)
-                requireWide(TrioCviews[i]->getExtent().x == 476 + x, "loaded trio slots misplaced");
-            requireWide(indivCviewTop->getExtent().x == 476 + x &&
-                            indivCviewTop->getExtent().y == 113 &&
-                            indivCviewBot->getExtent().x == 476 + x,
-                        "loaded individual slots misplaced");
-            verifyGold(goldTooltipChecks, footerChecks);
-            ++goldChecks;
-            // A zero balance retains the same currency artwork and updates the number.
-            std::vector<GameObject*> emptyCoins;
-            RecursiveContainerIterator contents(vm->_playerList[2]->getActor());
-            GameObject* item = nullptr;
-            for (ObjectID id = contents.first(&item); id != Nothing; id = contents.next(&item))
-                if (isObject(id) && item->proto() == vm->_objectProtos[354])
-                    emptyCoins.push_back(item);
-            for (auto item : emptyCoins)
-                item->move(Location(0, 0, 1, ActorBaseID + 1));
-            setCenterBrother(2);
-            setControlPanelsToIndividualMode(2);
-            verifyGold(goldTooltipChecks, footerChecks);
-            requireWide(getCarriedGold(vm->_playerList[2]->getActor()) == 0 &&
-                            region(495 + x, 274, 25, 12) == coinPixels,
-                        "zero gold balance removed or changed the coin artwork");
-            g_platform->capture(
-                output / String::format("sidebar-zero-%s.ppm", wide ? "wide" : "classic").c_str());
-            ++goldChecks;
-            // Reloading destroys fixture object addresses; reacquire them for the next ratio.
-            requireWide(vm->loadGameState(6) == kNoError, "cannot reset sidebar fixture");
-            bag = createSidebarObject(bagProto, ActorBaseID, 0);
-            nested = createSidebarObject(bagProto, bag->thisID(), 0);
-            direct = createSidebarObject(354, ActorBaseID, 12345);
-            coins = createSidebarObject(354, nested->thisID(), 23456);
-            createSidebarObject(352, nested->thisID(), 1);
-            sidebarMenu(false);
         }
+        setCenterBrother(0);
+        setControlPanelsToIndividualMode(0);
+        const auto oldGold = region(486 + x, 265, 133, 43);
+        hoverGold();
+        const auto goldControl = indivControls->hitTest(Point16(507 + x, 286));
+        const auto beforeClickSeed = vm->_rnd->getSeed();
+        click(mainWindow, 507 + x, 286);
+        drainSidebarEvents();
+        requireWide(vm->_toolBase->isMousePanel(goldControl) && getCenterActorPlayerID() == 0 &&
+                        isIndivMode() && vm->_rnd->getSeed() == beforeClickSeed &&
+                        oldGold == region(486 + x, 265, 133, 43),
+                    "clicking the gold tooltip changed gameplay or its image");
+        ++goldPassiveClicks;
+        direct->setExtra(54321);
+        verifyGold(goldTooltipChecks, footerChecks);
+        ++goldChecks;
+        requireWide(oldGold != region(486 + x, 265, 133, 43) &&
+                        getCarriedGold(vm->_playerList[0]->getActor()) == originalGold[0] + 77777,
+                    "gold display did not update after a stack change");
+        coins->move(Location(0, 0, 1, ActorBaseID + 1));
+        requireWide(getCarriedGold(vm->_playerList[0]->getActor()) == originalGold[0] + 54321 &&
+                        getCarriedGold(vm->_playerList[1]->getActor()) == originalGold[1] + 23456,
+                    "transferred gold was counted for the wrong brother");
+        hoverGold();
+        // Mutating a carried stack while hovered must update the amount without mouse motion.
+        coins->move(Location(0, 0, 1, ActorBaseID));
+        updateIndicators();
+        coins->move(Location(0, 0, 1, ActorBaseID + 1));
+        verifyGold(goldTooltipChecks, footerChecks);
+        ++goldChecks;
+        // Loading must recreate all ready views at the active sidebar coordinates.
+        requireWide(vm->saveGameState(7, "Sidebar layout fixture", false) == kNoError &&
+                        vm->loadGameState(7) == kNoError,
+                    "new layout save/load failed");
+        for (int i = 0; i < 3; ++i)
+            requireWide(TrioCviews[i]->getExtent().x == 476 + x, "loaded trio slots misplaced");
+        requireWide(indivCviewTop->getExtent().x == 476 + x &&
+                        indivCviewTop->getExtent().y == 113 &&
+                        indivCviewBot->getExtent().x == 476 + x,
+                    "loaded individual slots misplaced");
+        verifyGold(goldTooltipChecks, footerChecks);
+        ++goldChecks;
+        // A zero balance retains the same currency artwork and updates the number.
+        std::vector<GameObject*> emptyCoins;
+        RecursiveContainerIterator contents(vm->_playerList[2]->getActor());
+        GameObject* item = nullptr;
+        for (ObjectID id = contents.first(&item); id != Nothing; id = contents.next(&item))
+            if (isObject(id) && item->proto() == vm->_objectProtos[354])
+                emptyCoins.push_back(item);
+        for (auto item : emptyCoins)
+            item->move(Location(0, 0, 1, ActorBaseID + 1));
+        setCenterBrother(2);
+        setControlPanelsToIndividualMode(2);
+        verifyGold(goldTooltipChecks, footerChecks);
+        requireWide(getCarriedGold(vm->_playerList[2]->getActor()) == 0 &&
+                        region(495 + x, 274, 25, 12) == coinPixels,
+                    "zero gold balance removed or changed the coin artwork");
+        g_platform->capture(
+            output / String::format("sidebar-zero-%s.ppm", wide ? "wide" : "classic").c_str());
+        ++goldChecks;
+        // Reloading destroys fixture object addresses; reacquire them for the next ratio.
+        requireWide(vm->loadGameState(6) == kNoError, "cannot reset sidebar fixture");
+        bag = createSidebarObject(bagProto, ActorBaseID, 0);
+        nested = createSidebarObject(bagProto, bag->thisID(), 0);
+        direct = createSidebarObject(354, ActorBaseID, 12345);
+        coins = createSidebarObject(354, nested->thisID(), 23456);
+        createSidebarObject(352, nested->thisID(), 1);
+        sidebarMenu(false);
+    }
+
+    void sidebarLayout() {
+        using namespace Saga2;
+        auto vm = g_vm;
+        const auto seed = vm->_rnd->getSeed();
+        const auto actor = getCenterActorID();
+        const auto position = centerActorCoords();
+        const auto originalMode = activeDisplayMode;
+        requireWide(vm->saveGameState(6, "Sidebar layout checkpoint", false) == kNoError,
+                    "cannot checkpoint sidebar fixture");
+
+        for (int i = 0; i < 3; ++i)
+            originalGold[i] = getCarriedGold(vm->_playerList[i]->getActor());
+        bagProto = -1;
+        for (size_t i = 0; i < vm->_objectProtos.size(); ++i)
+            if (dynamic_cast<PhysicalContainerProto*>(vm->_objectProtos[i])) {
+                bagProto = i;
+                break;
+            }
+        requireWide(bagProto >= 0, "no bag prototype for gold fixture");
+
+        bag = createSidebarObject(bagProto, ActorBaseID, 0);
+        nested = createSidebarObject(bagProto, bag->thisID(), 0);
+        direct = createSidebarObject(354, ActorBaseID, 12345);
+        coins = createSidebarObject(354, nested->thisID(), 23456);
+        createSidebarObject(352, nested->thisID(),
+                            1); // Jewellery is not spendable Gold Coin currency.
+        requireWide(!bag->isOpen() && !nested->isOpen() &&
+                        getCarriedGold(vm->_playerList[0]->getActor()) == originalGold[0] + 35801,
+                    "nested closed bags or coin stacks were counted incorrectly");
+        for (bool wide : {false, true})
+            checkSidebarDisplay(wide);
         ConfMan.setBool("widescreen", originalMode == DisplayMode::Widescreen);
         requestDisplayModeChange();
         applyPendingDisplayMode();

@@ -154,6 +154,7 @@ protected:
 	void handleTimerTick(int32 tick);
 
 	void editRectFill(gPort &fillPort, gPen *pen);
+	int16 drawSelection(gPort &port, int16 start, int16 end);
 	void drawContents();
 
 public:

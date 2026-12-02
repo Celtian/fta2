@@ -72,6 +72,12 @@ inline char *STRING(int strNum) {
 //	SPrintf-like formatting of strings, except that it works on
 //	SAGA arglists.
 
+static bool appendFormattedText(char *&buffer, const char *end, const char *text) {
+	while (*text && buffer < end)
+		*buffer++ = *text++;
+	return *text != '\0';
+}
+
 int stringf(char *buffer, long maxlen, int formatStr, int16 *args,
             Native::Language language = Native::Language::English) {
 	const char *fmt = thisThread->displayString(formatStr, language);
@@ -89,33 +95,25 @@ int stringf(char *buffer, long maxlen, int formatStr, int16 *args,
 				snprintf(dbuf, 15, "%d", *args++);
 
 				//  Copy string to buffer (if it fits)
-				for (dptr = dbuf; *dptr && buffer < bufEnd;) {
-					*buffer++ = *dptr++;
-				}
-				truncated |= *dptr != '\0';
+				truncated |= appendFormattedText(buffer, bufEnd, dbuf);
 			} else if (fmt[1] == 'x') { //  If it's %x
 				//  Convert numeric argument to string
 				snprintf(dbuf, 15, "%x", *args++);
 
 				//  Copy string to buffer (if it fits)
-				for (dptr = dbuf; *dptr && buffer < bufEnd;) {
-					*buffer++ = *dptr++;
-				}
-				truncated |= *dptr != '\0';
+				truncated |= appendFormattedText(buffer, bufEnd, dbuf);
 			} else if (fmt[1] == 's') { //  If it's %s
 				//  Obtain SAGA string, copy to buffer (if it fits)
-				for (dptr = thisThread->displayString(*args++, language); *dptr && buffer < bufEnd;) {
-					*buffer++ = *dptr++;
-				}
-				truncated |= *dptr != '\0';
+				truncated |= appendFormattedText(buffer, bufEnd,
+												 thisThread->displayString(*args++, language));
 			} else if (fmt[1] == 'n') { //  If it's %n (object name)
 				GameObject  *obj = GameObject::objectAddress(*args++);
 
 				//  Obtain SAGA string, copy to buffer (if it fits)
-				for (dptr = Native::translateKey(Native::String::format("name:%u", obj->objectNameIndex()), obj->originalName(), language); *dptr && buffer < bufEnd;) {
-					*buffer++ = *dptr++;
-				}
-				truncated |= *dptr != '\0';
+				truncated |= appendFormattedText(
+					buffer, bufEnd,
+					Native::translateKey(Native::String::format("name:%u", obj->objectNameIndex()),
+										 obj->originalName(), language));
 			} else {
 				//  Write the character after the '%' to the buffer
 				*buffer++ = fmt[1];
@@ -482,6 +480,26 @@ int16 scriptGameObjectDropOnTAI(int16 *args) {
 //	Causes actor (or object) to speak...
 //		void "c" say( int flags, int sampleID, string, ... );
 
+static Speech *findActorSpeech(GameObject *obj, uint16 flags) {
+	Speech *sp;
+	sp = speechList.findSpeech(obj->thisID());
+	if (sp == nullptr) {
+		uint16 spFlags = 0;
+
+		if (flags & kSpeakNoAnimate)
+			spFlags |= Speech::kSpNoAnimate;
+		if (flags & kSpeakLock)
+			spFlags |= Speech::kSpLock;
+
+		sp = speechList.newTask(obj->thisID(), spFlags);
+
+		if (sp == nullptr)
+			return nullptr;
+	}
+
+	return sp;
+}
+
 int16 scriptActorSay(int16 *args) {
 	OBJLOG(Say);
 	//  Actor speech enums -- move these to include file
@@ -507,17 +525,9 @@ int16 scriptActorSay(int16 *args) {
 	//  Determine if a speech record is being built for this actor.
 	//  If so, then retrieve it. If not, then build a new one and
 	//  retrieve it.
-	sp = speechList.findSpeech(obj->thisID());
-	if (sp == nullptr) {
-		uint16  spFlags = 0;
-
-		if (flags & kSpeakNoAnimate) spFlags |= Speech::kSpNoAnimate;
-		if (flags & kSpeakLock)      spFlags |= Speech::kSpLock;
-
-		sp = speechList.newTask(obj->thisID(), spFlags);
-
-		if (sp == nullptr) return 0;
-	}
+	sp = findActorSpeech(obj, flags);
+	if (sp == nullptr)
+		return 0;
 
 	//  Loop through each of the arguments.
 	//  REM: Might want to do some range checking on the arguments.
@@ -530,16 +540,16 @@ int16 scriptActorSay(int16 *args) {
 	}
 
 	//  If we're ready to activate the speech
-	if (!(flags & kSpeakContinued)) {
-		//  If we're going to wait for it synchronously
-		if (flags & kSpeakWait) {
-			thisThread->waitForEvent(Thread::kWaitOther, nullptr);
-			sp->setWakeUp(getThreadID(thisThread));
-		}
-
-		//  Move speech to active queue
-		sp->activate();
+	if (flags & kSpeakContinued)
+		return 0;
+	//  If we're going to wait for it synchronously
+	if (flags & kSpeakWait) {
+		thisThread->waitForEvent(Thread::kWaitOther, nullptr);
+		sp->setWakeUp(getThreadID(thisThread));
 	}
+
+	//  Move speech to active queue
+	sp->activate();
 
 	return 0;
 }
@@ -830,21 +840,21 @@ int16 scriptGameObjectRemoveAllSensors(int16 *args) {
 //	Determine if this object can sense the proximity of a protagonist
 //		int "c" canSenseProtaganist( int range );
 
+static int16 recordSensedObject(GameObject *obj, const SenseInfo &info, bool sensed) {
+	if (!sensed)
+		return false;
+	scriptCallFrame &scf = thisThread->_threadArgs;
+	scf.enactor = obj->thisID();
+	scf.directObject = info.sensedObject->thisID();
+	return true;
+}
+
 int16 scriptGameObjectCanSenseProtaganist(int16 *args) {
 	OBJLOG(CanSenseProtaganist);
 	GameObject      *obj = ((ObjectData *)thisThread->_thisObject)->obj;
 	SenseInfo       info;
 
-	if (obj->canSenseProtaganist(info, args[0])) {
-		scriptCallFrame     &scf = thisThread->_threadArgs;
-
-		scf.enactor = obj->thisID();
-		scf.directObject = info.sensedObject->thisID();
-
-		return true;
-	}
-
-	return false;
+	return recordSensedObject(obj, info, obj->canSenseProtaganist(info, args[0]));
 }
 
 //-----------------------------------------------------------------------
@@ -859,19 +869,9 @@ int16 scriptGameObjectCanSenseSpecificActor(int16 *args) {
 	GameObject      *obj = ((ObjectData *)thisThread->_thisObject)->obj;
 	SenseInfo       info;
 
-	if (obj->canSenseSpecificActor(
-	            info,
-	            args[0],
-	            (Actor *)GameObject::objectAddress(args[1]))) {
-		scriptCallFrame     &scf = thisThread->_threadArgs;
-
-		scf.enactor = obj->thisID();
-		scf.directObject = info.sensedObject->thisID();
-
-		return true;
-	}
-
-	return false;
+	return recordSensedObject(
+		obj, info,
+		obj->canSenseSpecificActor(info, args[0], (Actor *)GameObject::objectAddress(args[1])));
 }
 
 //-----------------------------------------------------------------------
@@ -886,16 +886,7 @@ int16 scriptGameObjectCanSenseSpecificObject(int16 *args) {
 	GameObject      *obj = ((ObjectData *)thisThread->_thisObject)->obj;
 	SenseInfo       info;
 
-	if (obj->canSenseSpecificObject(info, args[0], args[1])) {
-		scriptCallFrame     &scf = thisThread->_threadArgs;
-
-		scf.enactor = obj->thisID();
-		scf.directObject = info.sensedObject->thisID();
-
-		return true;
-	}
-
-	return false;
+	return recordSensedObject(obj, info, obj->canSenseSpecificObject(info, args[0], args[1]));
 }
 
 //-----------------------------------------------------------------------
@@ -908,16 +899,7 @@ int16 scriptGameObjectCanSenseActorProperty(int16 *args) {
 	GameObject      *obj = ((ObjectData *)thisThread->_thisObject)->obj;
 	SenseInfo       info;
 
-	if (obj->canSenseActorProperty(info, args[0], args[1])) {
-		scriptCallFrame     &scf = thisThread->_threadArgs;
-
-		scf.enactor = obj->thisID();
-		scf.directObject = info.sensedObject->thisID();
-
-		return true;
-	}
-
-	return false;
+	return recordSensedObject(obj, info, obj->canSenseActorProperty(info, args[0], args[1]));
 }
 
 //-----------------------------------------------------------------------
@@ -930,16 +912,7 @@ int16 scriptGameObjectCanSenseObjectProperty(int16 *args) {
 	GameObject      *obj = ((ObjectData *)thisThread->_thisObject)->obj;
 	SenseInfo       info;
 
-	if (obj->canSenseObjectProperty(info, args[0], args[1])) {
-		scriptCallFrame     &scf = thisThread->_threadArgs;
-
-		scf.enactor = obj->thisID();
-		scf.directObject = info.sensedObject->thisID();
-
-		return true;
-	}
-
-	return false;
+	return recordSensedObject(obj, info, obj->canSenseObjectProperty(info, args[0], args[1]));
 }
 
 //-----------------------------------------------------------------------
@@ -2068,6 +2041,36 @@ int16 scriptActorDeleteMissionKnowledge(int16 *args) {
 //	Deduct gold or other payment type from actor
 //		void "c" deductPayment( int paymentTypeProto, int paymentAmount );
 
+static void deletePaymentObject(GameObject *object) {
+	if (!object)
+		return;
+	ObjectID parent = object->IDParent();
+	object->deleteObject();
+	g_vm->_cnm->setUpdate(parent);
+}
+
+static int32 findPayment(RecursiveContainerIterator &iter, ProtoObj *currencyProto,
+						 int32 paymentAmount, bool mergeable) {
+	int32 paymentFound = 0;
+	GameObject *obj;
+	ObjectID id;
+	//  See if he has enough currency
+	for (id = iter.first(&obj); id != Nothing; id = iter.next(&obj)) {
+		//  For each object of appropriate currency type
+		if (!isObject(id) || obj->proto() != currencyProto)
+			continue;
+		if (mergeable)
+			paymentFound += obj->getExtra();
+		else
+			paymentFound++;
+
+		if (paymentFound >= paymentAmount)
+			break;
+	}
+
+	return paymentFound;
+}
+
 int16 scriptActorDeductPayment(int16 *args) {
 	OBJLOG(DeductPayment);
 	Actor           *a = (Actor *)((ObjectData *)thisThread->_thisObject)->obj;
@@ -2082,16 +2085,7 @@ int16 scriptActorDeductPayment(int16 *args) {
 
 	RecursiveContainerIterator  iter(a);
 
-	//  See if he has enough currency
-	for (id = iter.first(&obj); id != Nothing; id = iter.next(&obj)) {
-		//  For each object of appropriate currency type
-		if (isObject(id) && obj->proto() == currencyProto) {
-			if (mergeable) paymentFound += obj->getExtra();
-			else paymentFound++;
-
-			if (paymentFound >= paymentAmount) break;
-		}
-	}
+	paymentFound = findPayment(iter, currencyProto, paymentAmount, mergeable);
 
 	//  If he doesn't have enough, return false.
 	if (paymentFound < paymentAmount) return false;
@@ -2099,44 +2093,32 @@ int16 scriptActorDeductPayment(int16 *args) {
 	//  Now, deduct the actual currency
 	for (id = iter.first(&obj); id != Nothing; id = iter.next(&obj)) {
 		//  If the object is valid currency
-		if (isObject(id) && obj->proto() == currencyProto) {
-			//  Mergeable object use the mass count
-			if (mergeable) {
-				int     massCount = obj->getExtra();
+		if (!isObject(id) || obj->proto() != currencyProto)
+			continue;
+		//  Mergeable object use the mass count
+		if (mergeable) {
+			int massCount = obj->getExtra();
 
-				if (massCount > paymentAmount) {
-					obj->setExtra(massCount - paymentAmount);
-					g_vm->_cnm->setUpdate(obj->IDParent());
-					break;
-				} else {
-					if (delObj) {
-						ObjectID    dParent = delObj->IDParent();
-						delObj->deleteObject();
-						g_vm->_cnm->setUpdate(dParent);
-					}
-					paymentAmount -= massCount;
-					delObj = obj;
-					if (paymentAmount == 0)
-						break;
-				}
-			} else {
-				//  Non-mergeable objects count as 1
-				paymentAmount--;
-				if (delObj) {
-					ObjectID    dParent = delObj->IDParent();
-					delObj->deleteObject();
-					g_vm->_cnm->setUpdate(dParent);
-				}
-				delObj = obj;
+			if (massCount > paymentAmount) {
+				obj->setExtra(massCount - paymentAmount);
+				g_vm->_cnm->setUpdate(obj->IDParent());
+				break;
 			}
+			deletePaymentObject(delObj);
+			paymentAmount -= massCount;
+			delObj = obj;
+			if (paymentAmount == 0)
+				break;
+
+		} else {
+			//  Non-mergeable objects count as 1
+			paymentAmount--;
+			deletePaymentObject(delObj);
+			delObj = obj;
 		}
 	}
 
-	if (delObj) {
-		ObjectID    dParent = delObj->IDParent();
-		delObj->deleteObject();
-		g_vm->_cnm->setUpdate(dParent);
-	}
+	deletePaymentObject(delObj);
 
 	//  Payment succeeded!
 	return true;

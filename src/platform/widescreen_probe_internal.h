@@ -85,6 +85,7 @@ struct WidescreenProbe {
     void buttonStates();
     void sidebarMenu(bool pregame);
     void sidebarLayout();
+    void inspectModal(Saga2::gWindow *dialog);
     void modalTick();
     void menu(Action next, bool pregame = false);
     void inspect(const std::function<void()>& open);

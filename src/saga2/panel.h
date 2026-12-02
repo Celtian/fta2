@@ -509,6 +509,7 @@ public:
 	}
 
 private:
+	void pressMousePanel();
 	bool activateAccelerator(gWindow *window, uint16 key);
 	bool updateMousePanel();
 	void handleWheel(const Native::Event &event, ContainerView *wheelView);
