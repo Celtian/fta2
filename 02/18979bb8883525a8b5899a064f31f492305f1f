@@ -1,0 +1,19 @@
+.github/workflows/desktop.yml
+  s_dfa0cbf0c8dc8d::t_6efff5ed9ef67c 31
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0218979bb8883525a8b5899a064f31f492305f1f",
+  "prompts": {},
+  "sessions": {
+    "s_dfa0cbf0c8dc8d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a235d2-608d-7692-a834-5e3e638be195",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Celtian <dominik.hladik@seznam.cz>"
+    }
+  }
+}
