@@ -1,0 +1,36 @@
+docs/validation.md
+  s_6fe693b207f525::t_da4bc3353a0572 38-40
+  s_6fe693b207f525::t_938fa1a1be52e9 7-37,41-44
+src/saga2/sprite.cpp
+  s_6fe693b207f525::t_14d21d22413431 217-219
+tools/reference.py
+  s_6fe693b207f525::t_2b184a120fb7f0 36-37
+reference/patches/deterministic-sprite.patch
+  s_6fe693b207f525::t_776c8c54fe9be7 1-14
+tests/runtime_test.cpp
+  s_6fe693b207f525::t_14d21d22413431 15
+reference/README.md
+  s_6fe693b207f525::t_af67fece963c95 16-20
+third_party/README.md
+  s_6fe693b207f525::t_af67fece963c95 14-20
+research/kwarrel-validation.json
+  s_6fe693b207f525::t_43af63642595a8 270-271,276-277
+  s_6fe693b207f525::t_214e27a55de078 172-269,279-327
+  s_6fe693b207f525::t_0b1fe5fc7e362d 1-171,272-275,278,328
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "43344bbe04be2e468d295f49e72cbc7a72a9aca0",
+  "prompts": {},
+  "sessions": {
+    "s_6fe693b207f525": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a242f1-1a66-7a23-ae68-c01fc5665b71",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Celtian <dominik.hladik@seznam.cz>"
+    }
+  }
+}
