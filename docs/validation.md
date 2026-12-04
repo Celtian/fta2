@@ -4,6 +4,44 @@ The result is a standalone C++20 engine using SDL 3.4.18. It was built and run o
 
 The reference is a separate SAGA2 build at revision `1a3e816afd5ddc41cc2a5c51a5da292e6d61758c`, modified only by the supplied reference patches. Successful startup with DOS resources was verified before separating the engine. The missing `FTA2WIN.EXE` dependency was resolved by extracting the actual DOS resources.
 
+## Kwarrel position investigation (2026-12-04)
+
+Evidence is recorded in [`research/kwarrel-validation.json`](../research/kwarrel-validation.json).
+The user reports a different encounter position after arriving later in a new
+game, while an immediate visit finds Kwarrel at the expected spot. His complete
+startup actor record matches the original DOS `999.SAV`, including position
+`(12456, 12216, 8)` and schedule 1648. Positions and parent worlds match for all
+511 resource-defined actors; eight generated actors have different positions.
+Once activated near the party, the original schedule assigns Kwarrel a tethered
+wander region. Remaining at his initial street position is not an invariant.
+
+A cache-only inspection helper moves the party near Kwarrel, records 51 position
+checkpoints through frame 1000, and saves at frames 20, 200 and 1000. All Kwarrel
+positions match equivalent temporary instrumentation in the pinned reference.
+However, RNG differs from the frame-120 sample, and later actor, motion, task,
+speech and script chunks are not identical. The older preserved native engine
+produces the same Kwarrel position/RNG trace as the current engine. The cause of
+the longer reference divergence is unresolved; this scenario does not establish
+full village simulation parity or reproduce the user's DOS encounter.
+
+The investigation also found an independent upstream defect: a fully clipped
+composite sprite left its terrain-obscured output unassigned, then the object
+renderer read that uninitialized boolean. Both native and reference renderers now
+initialize the output before clipping. A synthetic four-edge regression fails
+against the uncorrected library and passes after the correction. This removes
+the flag-only actor-save difference at frame 20, but does not resolve the later
+RNG/task divergence and is not established as the cause of the reported movement.
+
+Linux Release builds and public CTest pass 12/12. Both classic and both widescreen
+integration processes pass. Both classic processes match the rebuilt reference's
+two images, four checkpoints and all 30 original chunks in each of two saves,
+allowing only the existing About icon. ASan public tests pass 12/12 and both
+classic processes pass with matching standard reference comparisons, with leak
+detection disabled. ASan widescreen was not rerun. LeakSanitizer cannot run under this sandbox's ptrace
+environment. All 54 original files remain unchanged. Windows/macOS execution,
+a matching DOS replay and a full playthrough were not performed. No actor
+placement, schedule or original data was changed. Development-alpha status remains.
+
 ## Code Health minimum 7.0 (2026-12-02)
 
 Completed checks are recorded in

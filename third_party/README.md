@@ -11,6 +11,13 @@ The product is GPL-3.0-or-later. Original game data is neither relicensed nor in
 
 ## Changes to imported code
 
+The 2026-12-04 NPC investigation initializes the terrain-obscured output in
+`src/saga2/sprite.cpp` before the clipped-sprite early return. The pinned upstream
+implementation left the caller's boolean uninitialized on that path. The separate
+reference receives the same explicit correction through
+`reference/patches/deterministic-sprite.patch`. Imported notices and revision pins
+remain unchanged.
+
 The 2026-12-02 minimum-7.0 pass adds `src/saga2/terrain_volume.{h,cpp}`, derived
 from the direct terrain query in upstream `terrain.cpp` and the cached query now
 in `path_terrain.cpp`. Both derived files retain the imported GPL notice. Their

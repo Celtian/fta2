@@ -1,0 +1,14 @@
+diff --git a/engines/saga2/sprite.cpp b/engines/saga2/sprite.cpp
+index 006d0055..dcd09b62 100644
+--- a/engines/saga2/sprite.cpp
++++ b/engines/saga2/sprite.cpp
+@@ -129,6 +129,9 @@ void DrawCompositeMaskedSprite(
+     const TilePoint &loc,                   // location on map
+     int16           effects,                // effects flags
+     bool            *obscured) {            // set if object obscured by terrain
++	// Clipped sprites must return a defined terrain-obscured result.
++	if (obscured != nullptr)
++		*obscured = false;
+ 	SpriteComponent *sc;                    // sprite component
+ 	int16           xMax = 0,               // extent of composite
+ 	                xMin = 0,

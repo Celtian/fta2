@@ -13,4 +13,9 @@ Building the reference requires Git, Python 3, a POSIX shell, make and a C++ com
 
 `dos-data.patch` adds this installation's data profile, the validated F2R1 pack and support for the missing voice archive. `capture-probe.patch` gives the null backend a framebuffer and timer, controlled time, image capture and the same input sequence. `deterministic-motion.patch` initializes unused archived motion-task fields; without it, the original SAGA2 wrote uninitialized bytes to saves.
 
+`deterministic-sprite.patch` initializes the terrain-obscured output before sprite
+clipping. Upstream could return without setting it, then read an uninitialized
+boolean into an actor's saved flags. The native renderer has the same correction;
+this patch does not change actor positions or schedules.
+
 The reference and native engine both use seed 42. The test moves Julian, selects Phillip and saves the world. It compares two complete screens, four state checkpoints (actor, coordinates and RNG), and all 30 original chunks in each new save. ScummVM metadata (`SCVM`) and native metadata (`NRNG`) are excluded from the original-chunk comparison. Test images and original game data are excluded from the source package.

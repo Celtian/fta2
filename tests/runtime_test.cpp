@@ -12,6 +12,7 @@
 #include "saga2/inventory_ui.h"
 #include "saga2/motion.h"
 #include "saga2/saveload.h"
+#include "saga2/sprite.h"
 #include "saga2/tcoords.h"
 namespace Saga2 {
 extern gDisplayPort* globalPort;
@@ -388,6 +389,24 @@ static void checkWindowInputAndScaling(Platform& platform) {
           "Invalid resize discarded the working framebuffer");
 }
 static void checkEngineGraphics(Platform& platform) {
+    {
+        const byte spriteBytes[] = {1, 0, 1, 0, 0, 0, 0, 0, 0};
+        MemoryReadStream input(spriteBytes, sizeof(spriteBytes));
+        Saga2::Sprite sprite(&input);
+        Saga2::SpriteComponent part{};
+        part.sp = &sprite;
+        Saga2::gPort port;
+        port.setClip(Saga2::Rect16(0, 0, 640, 480));
+        for (const Saga2::Point16 destination :
+             {Saga2::Point16{-1, 0}, Saga2::Point16{640, 0}, Saga2::Point16{0, -1},
+              Saga2::Point16{0, 480}}) {
+            bool obscured = true;
+            Saga2::DrawCompositeMaskedSprite(
+                port, &part, 1, destination, Saga2::TilePoint{0, 0, 0},
+                Saga2::kSprFXTerrainMask | Saga2::kSprFXGhostIfObscured, &obscured);
+            check(!obscured, "Clipped sprite retained an undefined terrain-obscured result");
+        }
+    }
     Saga2::Saga2Engine engine;
     check(Saga2::MotionTaskTestAccess::repeatedRemoval(engine),
           "Repeated retirement changed its owner, RNG or deferred deletion queue");

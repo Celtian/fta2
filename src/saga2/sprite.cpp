@@ -214,6 +214,9 @@ void DrawCompositeMaskedSprite(gPort &port,				 // destination gPort
 							   const TilePoint &loc,	 // location on map
 							   int16 effects,			 // effects flags
 							   bool *obscured) {		 // set if object obscured by terrain
+	// Clipped sprites never reach terrain masking, but callers still read this result.
+	if (obscured != nullptr)
+		*obscured = false;
 	int16 xMax = 0,										 // extent of composite
 		xMin = 0, yMax = 0, yMin = 0;
 	Rect16 clip;	   // clip rect of port

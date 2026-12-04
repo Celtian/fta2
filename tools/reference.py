@@ -33,7 +33,8 @@ def main():
         head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=source, text=True).strip()
         if head != REVISION:
             raise RuntimeError("Reference checkout is at an unexpected revision")
-        for name in ["dos-data.patch", "capture-probe.patch", "deterministic-motion.patch"]:
+        for name in ["dos-data.patch", "capture-probe.patch", "deterministic-motion.patch",
+                     "deterministic-sprite.patch"]:
             patch = ROOT / "reference/patches" / name
             applied = subprocess.run(["git", "apply", "--reverse", "--check", str(patch)], cwd=source, capture_output=True)
             if applied.returncode:
