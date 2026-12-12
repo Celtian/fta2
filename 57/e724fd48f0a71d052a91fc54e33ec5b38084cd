@@ -1,0 +1,94 @@
+tests/integration_widescreen_test.py
+  s_f3204f3227e3ae::t_ab19618a5f3bb4 1-48
+src/saga2/container_input.cpp
+  s_f3204f3227e3ae::t_57062a2c44b94f 394-397,406,408
+research/code-health-7.1-validation.json
+  s_f3204f3227e3ae::t_19b4abfabfe37f 1-213,216-237,296-2065
+  s_f3204f3227e3ae::t_d8c41047ce0858 214-215,264-294
+  s_f3204f3227e3ae::t_7839c70534da3c 238-263,295
+src/saga2/gdraw.cpp
+  s_f3204f3227e3ae::t_57062a2c44b94f 759-783,826,833
+  s_f3204f3227e3ae::t_2cabc4eb232a94 758
+tools/localization.py
+  s_6fe693b207f525::t_85b0fb30b7ac9f 158-160
+  s_f3204f3227e3ae::t_896e51a8e3a148 153-157,161,165
+docs/architecture.md
+  s_f3204f3227e3ae::t_bb87caff9f1142 88-92
+CMakeLists.txt
+  s_f3204f3227e3ae::t_c54141d4d5bea5 115
+src/saga2/effects.cpp
+  s_f3204f3227e3ae::t_57062a2c44b94f 77-81,89,97,172,180
+tools/integration_widescreen.py
+  s_f3204f3227e3ae::t_ab19618a5f3bb4 68-71,73,83,94,105
+  s_6fe693b207f525::t_5723178ecdc445 72,74-75
+src/saga2/terrain.cpp
+  s_f3204f3227e3ae::t_57062a2c44b94f 361,363
+  s_6fe693b207f525::t_7b6ef688658230 362,364-368
+tests/runtime_test.cpp
+  s_6fe693b207f525::t_9da446d28da67f 72
+  s_6fe693b207f525::t_c572aa023dedc7 73
+  s_6fe693b207f525::t_35ece022a106c3 409
+  s_f3204f3227e3ae::t_0ed3d1bf305a94 40-71,77,392-407,410-411
+src/saga2/objects.cpp
+  s_f3204f3227e3ae::t_57062a2c44b94f 398-400,402-403,405-408,413
+  s_f3204f3227e3ae::t_9eff779a264d2b 396-397
+third_party/README.md
+  s_f3204f3227e3ae::t_ce0d620d1393ce 200-207
+src/saga2/display_objects.cpp
+  s_f3204f3227e3ae::t_57062a2c44b94f 59-66,71-72
+  s_6fe693b207f525::t_9da446d28da67f 67-68
+src/saga2/dispnode.cpp
+  s_f3204f3227e3ae::t_57062a2c44b94f 213-217,267
+  s_f3204f3227e3ae::t_528d2894b4322b 352-355,357-374,376
+src/saga2/tilemode.cpp
+  s_f3204f3227e3ae::t_57062a2c44b94f 477-481,506
+  s_6fe693b207f525::t_c572aa023dedc7 482-483
+src/platform/probe.cpp
+  s_6fe693b207f525::t_35ece022a106c3 325,434
+  s_f3204f3227e3ae::t_660c769bd5d1d0 319-320,326-331,432-433,436
+docs/validation.md
+  s_f3204f3227e3ae::t_17c5d76fc5ee0b 7-37,42-46
+  s_f3204f3227e3ae::t_d8c41047ce0858 38-41
+src/saga2/blitters.cpp
+  s_f3204f3227e3ae::t_57062a2c44b94f 220-230
+  s_6fe693b207f525::t_f388e494716392 218-219
+src/saga2/sagafunc.cpp
+  s_f3204f3227e3ae::t_57062a2c44b94f 1146-1149,1157,1159-1162
+  s_6fe693b207f525::t_2918ef919e505e 1158,1163
+src/audio/nuked.cpp
+  s_f3204f3227e3ae::t_49e6e2e8d08093 1025-1037,1053
+src/platform/localization_documents_probe.cpp
+  s_f3204f3227e3ae::t_01e2a0eaeb34e9 91,105-122,171,173,207,216
+src/platform/probe_carried_storage.cpp
+  s_f3204f3227e3ae::t_d1bba333251745 65-70,83
+src/platform/widescreen_options_probe.cpp
+  s_f3204f3227e3ae::t_c207472fb728e4 271-284,302
+src/saga2/gtext.cpp
+  s_f3204f3227e3ae::t_a3d24fb02a7510 247-250,275,281,720,724-730
+tools/release.py
+  s_f3204f3227e3ae::t_b71478b798753f 254-257,261
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "57e724fd48f0a71d052a91fc54e33ec5b38084cd",
+  "prompts": {},
+  "sessions": {
+    "s_6fe693b207f525": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a242f1-1a66-7a23-ae68-c01fc5665b71",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Celtian <dominik.hladik@seznam.cz>"
+    },
+    "s_f3204f3227e3ae": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26b2a-683b-7072-b774-5b5d35e2a6c3",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Celtian <dominik.hladik@seznam.cz>"
+    }
+  }
+}
