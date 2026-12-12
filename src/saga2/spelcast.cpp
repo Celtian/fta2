@@ -345,6 +345,13 @@ void showTarg(const TilePoint &tp) {
 	TPCircle(tp, 8, DSPELL_TARGET_COLOR);
 }
 
+template <typename Iterator>
+static void showSpellTargets(Iterator &iterator) {
+	GameObject *target;
+	for (iterator.first(&target); target != nullptr; iterator.next(&target))
+		showTarg(target->getWorldLocation());
+}
+
 void SpellStuff::show(GameObject *caster, SpellTarget &trg) {
 	if (!_debug) return;
 
@@ -375,12 +382,7 @@ void SpellStuff::show(GameObject *caster, SpellTarget &trg) {
 		                               tVect - orth,
 		                               TilePoint(kSquareSpellSize, 0, 0),
 		                               TilePoint(0, kSquareSpellSize, 0));
-		GameObject *go;
-		it.first(&go);
-		while (go) {
-			showTarg(go->getWorldLocation());
-			it.next(&go);
-		}
+		showSpellTargets(it);
 		break;
 	}
 
@@ -395,12 +397,7 @@ void SpellStuff::show(GameObject *caster, SpellTarget &trg) {
 		tBase = caster->getWorldLocation();
 		TPRectangle(tBase - orth, tBase + orth, tBase + tVect + orth, tBase + tVect - orth, DSPELL_AREA_COLOR);
 		RectangularObjectIterator   it(currentWorld, tBase - orth, tVect, orth * 2);
-		GameObject *go;
-		it.first(&go);
-		while (go) {
-			showTarg(go->getWorldLocation());
-			it.next(&go);
-		}
+		showSpellTargets(it);
 		break;
 	}
 
@@ -415,12 +412,7 @@ void SpellStuff::show(GameObject *caster, SpellTarget &trg) {
 		tBase = caster->getWorldLocation();
 		TPRectangle(tBase - orth, tBase + orth, tBase + tVect + orth, tBase + tVect - orth, DSPELL_AREA_COLOR);
 		RectangularObjectIterator   it(currentWorld, tBase - orth, tVect, orth * 2);
-		GameObject *go;
-		it.first(&go);
-		while (go) {
-			showTarg(go->getWorldLocation());
-			it.next(&go);
-		}
+		showSpellTargets(it);
 		break;
 	}
 
@@ -428,12 +420,7 @@ void SpellStuff::show(GameObject *caster, SpellTarget &trg) {
 		radius = kBallSpellRadius;
 		TPCircle(trg.getPoint(), kBallSpellRadius, DSPELL_AREA_COLOR);
 		CircularObjectIterator  it(currentWorld, trg.getPoint(), radius);
-		GameObject *go;
-		it.first(&go);
-		while (go) {
-			showTarg(go->getWorldLocation());
-			it.next(&go);
-		}
+		showSpellTargets(it);
 		break;
 	}
 	case keAreaWall: {
@@ -441,24 +428,14 @@ void SpellStuff::show(GameObject *caster, SpellTarget &trg) {
 		TPCircle(trg.getPoint(), radius, DSPELL_AREA_COLOR);
 		TPCircle(trg.getPoint(), radius / 2, DSPELL_AREA_COLOR);
 		RingObjectIterator  it(currentWorld, trg.getPoint(), radius, kWallInnerRadius);
-		GameObject *go;
-		it.first(&go);
-		while (go) {
-			showTarg(go->getWorldLocation());
-			it.next(&go);
-		}
+		showSpellTargets(it);
 		break;
 	}
 	case keAreaStorm: {
 		radius = kStormSpellRadius;
 		TPCircle(trg.getPoint(), kStormSpellRadius, DSPELL_AREA_COLOR);
 		CircularObjectIterator  it(currentWorld, trg.getPoint(), radius);
-		GameObject *go;
-		it.first(&go);
-		while (go) {
-			showTarg(go->getWorldLocation());
-			it.next(&go);
-		}
+		showSpellTargets(it);
 		break;
 	}
 	case keAreaCone: {
@@ -472,12 +449,7 @@ void SpellStuff::show(GameObject *caster, SpellTarget &trg) {
 		tBase = caster->getWorldLocation();
 		TPTriangle(tBase, tBase + tVect - orth, tBase + tVect + orth, DSPELL_AREA_COLOR);
 		TriangularObjectIterator    it(currentWorld, tBase, tBase + tVect - orth, tBase + tVect + orth);
-		GameObject *go;
-		it.first(&go);
-		while (go) {
-			showTarg(go->getWorldLocation());
-			it.next(&go);
-		}
+		showSpellTargets(it);
 		break;
 	}
 	case keAreaWave: {
@@ -491,12 +463,7 @@ void SpellStuff::show(GameObject *caster, SpellTarget &trg) {
 		tBase = caster->getWorldLocation();
 		TPTriangle(tBase, tBase + tVect - orth, tBase + tVect + orth, DSPELL_AREA_COLOR);
 		TriangularObjectIterator    it(currentWorld, tBase, tBase + tVect - orth, tBase + tVect + orth);
-		GameObject *go;
-		it.first(&go);
-		while (go) {
-			showTarg(go->getWorldLocation());
-			it.next(&go);
-		}
+		showSpellTargets(it);
 		break;
 	}
 	}

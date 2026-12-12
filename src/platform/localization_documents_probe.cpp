@@ -128,10 +128,115 @@ static void captureCredits(Saga2::CDocument& document, const Path& output, unsig
     }
 }
 
+struct DocumentChecks {
+    unsigned pages = 0, redrawChecks = 0, wheelChecks = 0, multipageDocuments = 0;
+};
+
+struct DocumentCase {
+    bool wide, sidebar;
+    Language language;
+    DocumentChecks& checks;
+    unsigned& screenshots;
+    bool captured[3]{};
+    bool capturedPaging[3]{};
+};
+
+static void checkDocument(const Path& output, uint16 script, int appearance, DocumentCase& fixture) {
+    using namespace Saga2;
+    auto& [wide, sidebar, value, checks, screenshots, captured, capturedPaging] = fixture;
+    auto& [pages, redrawChecks, wheelChecks, multipageDocuments] = checks;
+    require(appearance >= 0 && appearance <= 2, "unknown document appearance");
+    const auto overflowsBeforeAssembly = textOverflowCount();
+    buildText(script);
+    if (textOverflowCount() != overflowsBeforeAssembly)
+        warning("Document assembly overflow: script=%u language=%s", script,
+                languageCode(value));
+    checkCreditsText(script, value);
+    auto& app = appearance == 0   ? bookAppearance
+                : appearance == 1 ? scrollAppearance
+                                  : parchAppearance;
+    CDocument document(app, bookText, &Script10Font, 0);
+    require(document.open(), "cannot open document");
+    const auto box = document.getExtent();
+    std::vector<std::vector<byte>> cleanPages;
+    auto wheel = [&](float delta) {
+        Event event{};
+        event.type = EVENT_MOUSEWHEEL;
+        event.mouse.x = box.x + 80;
+        event.mouse.y = box.y + 80;
+        event.wheelY = delta;
+        g_vm->_toolBase->handleMouse(event, 0);
+        ++wheelChecks;
+    };
+    captureCredits(document, output, script, wide, sidebar, value, app.numPages);
+    for (int page = 0; page < document.pageCount(); page += app.numPages) {
+        document.gotoPage(page);
+        const auto incremental = documentPixels(box);
+        static_cast<gWindow&>(document).draw();
+        cleanPages.push_back(documentPixels(box));
+        if (incremental != cleanPages.back()) {
+            g_platform->capture(output / "document-redraw-clean.ppm");
+            throw std::runtime_error(
+                String::format("Document redraw differs: script=%u appearance=%d "
+                               "wide=%d sidebar=%d language=%d page=%d",
+                               script, appearance, wide, sidebar, int(value), page)
+                    .c_str());
+        }
+        ++redrawChecks;
+        if (!sidebar && page == 0 && !captured[appearance]) {
+            screenshotHotkey();
+            ++screenshots;
+            g_platform->capture(output / String::format("document-%u-%d-%d-%d.ppm",
+                                                        script, appearance, wide,
+                                                        int(value))
+                                             .c_str());
+            captured[appearance] = true;
+        }
+        ++pages;
+    }
+    if (document.pageCount() > app.numPages) {
+        ++multipageDocuments;
+    }
+    // Compare reverse navigation with independently repainted pages. Vertical
+    // documents use the same wheel dispatcher as normal gameplay, including limits.
+    for (int spread = int(cleanPages.size()) - 1; spread >= 0; --spread) {
+        if (appearance) {
+            wheel(spread == int(cleanPages.size()) - 1 ? -1 : 1);
+        } else {
+            document.gotoPage(spread * app.numPages);
+        }
+        require(document.currentPage() == spread * app.numPages,
+                "document reverse navigation selected the wrong page");
+        require(documentPixels(box) == cleanPages[spread],
+                "document reverse navigation retained another page's pixels");
+        ++redrawChecks;
+    }
+    if (appearance) {
+        for (int page = 0; page <= document.pageCount(); ++page) {
+            wheel(page == 0 ? 1 : -1);
+            const int expected = std::min(page, int(document.pageCount()) - 1);
+            require(document.currentPage() == expected &&
+                        documentPixels(box) == cleanPages[expected],
+                    "document forward wheel retained another page's pixels");
+            ++redrawChecks;
+            if (!capturedPaging[appearance] && document.pageCount() > 1 && page < 2)
+                g_platform->capture(
+                    output / String::format("paging-%d-%d-%d-%d-%d.ppm", appearance,
+                                            wide, sidebar, int(value), page)
+                                 .c_str());
+        }
+        if (document.pageCount() > 1)
+            capturedPaging[appearance] = true;
+    }
+    document.close();
+    if (GameMode::_newmodeFlag)
+        GameMode::update();
+}
+
 unsigned documents(const Path& output, unsigned& screenshots) {
     using namespace Saga2;
     const auto scripts = collectDocumentScripts();
-    unsigned pages = 0, redrawChecks = 0, wheelChecks = 0, multipageDocuments = 0;
+    DocumentChecks checks;
     for (bool wide : {false, true})
         for (bool sidebar : {false, true}) {
             ConfMan.setBool("widescreen", wide);
@@ -141,103 +246,17 @@ unsigned documents(const Path& output, unsigned& screenshots) {
             for (auto value :
                  {Language::English, Language::Czech, Language::Spanish, Language::French}) {
                 setLanguage(value);
-                bool captured[3]{};
-                bool capturedPaging[3]{};
+                DocumentCase fixture{wide, sidebar, value, checks, screenshots};
                 for (auto [script, appearance] : scripts) {
-                    require(appearance >= 0 && appearance <= 2, "unknown document appearance");
-                    const auto overflowsBeforeAssembly = textOverflowCount();
-                    buildText(script);
-                    if (textOverflowCount() != overflowsBeforeAssembly)
-                        warning("Document assembly overflow: script=%u language=%s", script,
-                                languageCode(value));
-                    checkCreditsText(script, value);
-                    auto& app = appearance == 0   ? bookAppearance
-                                : appearance == 1 ? scrollAppearance
-                                                  : parchAppearance;
-                    CDocument document(app, bookText, &Script10Font, 0);
-                    require(document.open(), "cannot open document");
-                    const auto box = document.getExtent();
-                    std::vector<std::vector<byte>> cleanPages;
-                    auto wheel = [&](float delta) {
-                        Event event{};
-                        event.type = EVENT_MOUSEWHEEL;
-                        event.mouse.x = box.x + 80;
-                        event.mouse.y = box.y + 80;
-                        event.wheelY = delta;
-                        g_vm->_toolBase->handleMouse(event, 0);
-                        ++wheelChecks;
-                    };
-                    captureCredits(document, output, script, wide, sidebar, value, app.numPages);
-                    for (int page = 0; page < document.pageCount(); page += app.numPages) {
-                        document.gotoPage(page);
-                        const auto incremental = documentPixels(box);
-                        static_cast<gWindow&>(document).draw();
-                        cleanPages.push_back(documentPixels(box));
-                        if (incremental != cleanPages.back()) {
-                            g_platform->capture(output / "document-redraw-clean.ppm");
-                            throw std::runtime_error(
-                                String::format("Document redraw differs: script=%u appearance=%d "
-                                               "wide=%d sidebar=%d language=%d page=%d",
-                                               script, appearance, wide, sidebar, int(value), page)
-                                    .c_str());
-                        }
-                        ++redrawChecks;
-                        if (!sidebar && page == 0 && !captured[appearance]) {
-                            screenshotHotkey();
-                            ++screenshots;
-                            g_platform->capture(output / String::format("document-%u-%d-%d-%d.ppm",
-                                                                        script, appearance, wide,
-                                                                        int(value))
-                                                             .c_str());
-                            captured[appearance] = true;
-                        }
-                        ++pages;
-                    }
-                    if (document.pageCount() > app.numPages) {
-                        ++multipageDocuments;
-                    }
-                    // Compare reverse navigation with independently repainted pages. Vertical
-                    // documents use the same wheel dispatcher as normal gameplay, including limits.
-                    for (int spread = int(cleanPages.size()) - 1; spread >= 0; --spread) {
-                        if (appearance) {
-                            wheel(spread == int(cleanPages.size()) - 1 ? -1 : 1);
-                        } else {
-                            document.gotoPage(spread * app.numPages);
-                        }
-                        require(document.currentPage() == spread * app.numPages,
-                                "document reverse navigation selected the wrong page");
-                        require(documentPixels(box) == cleanPages[spread],
-                                "document reverse navigation retained another page's pixels");
-                        ++redrawChecks;
-                    }
-                    if (appearance) {
-                        for (int page = 0; page <= document.pageCount(); ++page) {
-                            wheel(page == 0 ? 1 : -1);
-                            const int expected = std::min(page, int(document.pageCount()) - 1);
-                            require(document.currentPage() == expected &&
-                                        documentPixels(box) == cleanPages[expected],
-                                    "document forward wheel retained another page's pixels");
-                            ++redrawChecks;
-                            if (!capturedPaging[appearance] && document.pageCount() > 1 && page < 2)
-                                g_platform->capture(
-                                    output / String::format("paging-%d-%d-%d-%d-%d.ppm", appearance,
-                                                            wide, sidebar, int(value), page)
-                                                 .c_str());
-                        }
-                        if (document.pageCount() > 1)
-                            capturedPaging[appearance] = true;
-                    }
-                    document.close();
-                    if (GameMode::_newmodeFlag)
-                        GameMode::update();
+                    checkDocument(output, script, appearance, fixture);
                 }
             }
         }
     std::ofstream(output / "documents.json")
-        << "{\"scripts\":" << scripts.size() << ",\"page_spreads\":" << pages
-        << ",\"redraw_comparisons\":" << redrawChecks << ",\"wheel_checks\":" << wheelChecks
-        << ",\"multipage_documents\":" << multipageDocuments << "}\n";
-    return pages;
+        << "{\"scripts\":" << scripts.size() << ",\"page_spreads\":" << checks.pages
+        << ",\"redraw_comparisons\":" << checks.redrawChecks << ",\"wheel_checks\":" << checks.wheelChecks
+        << ",\"multipage_documents\":" << checks.multipageDocuments << "}\n";
+    return checks.pages;
 }
 
 unsigned placards(const Path& output) {

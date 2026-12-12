@@ -328,47 +328,25 @@ bool Actor::canBlockWith(GameObject *defenseObj, Direction relativeDir) {
 //	This function is called to notify this actor of an impending attack
 
 void Actor::evaluateMeleeAttack(Actor *attacker) {
-	if (isInterruptable() && !isDead()) {
-		Direction relativeDir;
-		GameObject *defenseObj, *primary, *secondary;
-		bool canBlockWithPrimary;
+	if (!isInterruptable() || isDead())
+		return;
 
-		//  Compute the attacker's direction relative to this actor's
-		//  facing
-		relativeDir =
-		    ((attacker->_data.location - _data.location).quickDir() - _currentFacing) & 0x7;
-
-		//  Get pointers to this actors primary and secondary defensive
-		//  objects
-		defensiveObject(&primary, &secondary);
-
-		canBlockWithPrimary = primary != nullptr && canBlockWith(primary, relativeDir);
-
-		if (canBlockWithPrimary) {
-			bool canBlockWithSecondary;
-
-			canBlockWithSecondary = secondary != nullptr && canBlockWith(secondary, relativeDir);
-
-			if (canBlockWithSecondary) {
-				//  If we can block with either primary or secondary
-				//  there is a 25% chance of using the secondary
-				defenseObj = (g_vm->_rnd->getRandomNumber(3) != 0) ? primary : secondary;
-			} else {
-				//  The primary defensive object will be used
-				defenseObj = primary;
-			}
-		} else
-			defenseObj = nullptr;
-
-		if (defenseObj != nullptr) {
-			//  Start a defensive motion
-			defenseObj->proto()->initiateDefense(defenseObj->thisID(), thisID(),
-			                                     attacker->thisID());
-		} else {
-			if (isActionAvailable(kActionJumpUp))
-				MotionTask::dodge(*this, *attacker);
-		}
+	const Direction direction =
+	    ((attacker->_data.location - _data.location).quickDir() - _currentFacing) & 0x7;
+	GameObject *primary, *secondary;
+	defensiveObject(&primary, &secondary);
+	if (primary == nullptr || !canBlockWith(primary, direction)) {
+		if (isActionAvailable(kActionJumpUp))
+			MotionTask::dodge(*this, *attacker);
+		return;
 	}
+
+	GameObject *defense = primary;
+	// When either object can block, prefer the primary three times out of four.
+	if (secondary != nullptr && canBlockWith(secondary, direction) &&
+	    g_vm->_rnd->getRandomNumber(3) == 0)
+		defense = secondary;
+	defense->proto()->initiateDefense(defense->thisID(), thisID(), attacker->thisID());
 }
 
 //-----------------------------------------------------------------------

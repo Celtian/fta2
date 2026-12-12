@@ -114,54 +114,36 @@ void tangibleCursorText(GameObject &object, int16 count, const CursorText &text)
 		Native::countedName(object.objectNameIndex(), object.originalName(), quantity);
 	text.copy(counted.c_str());
 }
+static void skillCursorText(GameObject &object, SkillProto *prototype, const CursorText &text) {
+	const ObjectID brother = getCenterActor()->thisID();
+	if (brother < ActorBaseID + FTA_JULIAN || brother > ActorBaseID + FTA_KEVIN)
+		return;
+	const uint16 level = g_vm->_playerList[brother - ActorBaseID]->getSkillLevel(prototype);
+	text.format("%s-%d", object.objName(), uint16(level + 1));
+}
+
 void intangibleCursorText(GameObject &object, const CursorText &text) {
+	if (!(object.proto()->containmentSet() & (ProtoObj::kIsSkill | ProtoObj::kIsSpell)))
+		return;
 
-	int16 manaColor = -1;
-	int16 manaCost = 0;
-
-	// figure out if it's a skill or spell
-	if (object.proto()->containmentSet() & (ProtoObj::kIsSkill | ProtoObj::kIsSpell)) {
-		// get skill proto for this spell or skill
-		SkillProto *sProto = skillProtoFromID(object.thisID());
-
-		// determine if this is a skill icon
-		manaColor = spellBook[sProto->getSpellID()].getManaType();
-		manaCost = spellBook[sProto->getSpellID()].getManaAmt();
+	SkillProto *prototype = skillProtoFromID(object.thisID());
+	auto &spell = spellBook[prototype->getSpellID()];
+	const int16 color = spell.getManaType();
+	const int16 cost = spell.getManaAmt();
+	if (color == ksManaIDSkill) {
+		skillCursorText(object, prototype, text);
+		return;
 	}
+	if (color < ksManaIDRed || color > ksManaIDViolet || cost <= 0)
+		return;
 
-	if (manaColor == ksManaIDSkill) { //  It's a skill
-		// get the level of the skill for the brother in question
-		uint16 brotherID = getCenterActor()->thisID();
-		uint16 level;
-
-		// get skill prototype for this spell or skill
-		SkillProto *sProto = skillProtoFromID(object.thisID());
-
-		// check to make sure this is a brother
-		if (brotherID == ActorBaseID + FTA_JULIAN || brotherID == ActorBaseID + FTA_PHILIP ||
-			brotherID == ActorBaseID + FTA_KEVIN) {
-			// get base 0 level
-			level = g_vm->_playerList[brotherID - ActorBaseID]->getSkillLevel(sProto);
-
-			// normalize and output
-			text.format("%s-%d", object.objName(), ++level);
-		}
-	} else if (manaColor >= ksManaIDRed && manaColor <= ksManaIDViolet //  A spell
-			   && manaCost > 0) {
-		ObjectID aID = object.possessor(); //  Who owns the spell
-		PlayerActorID pID;
-
-		if (actorIDToPlayerID(aID, pID)) {
-			PlayerActor *player = getPlayerActorAddress(pID);
-			assert(player);
-
-			int16 manaAmount;
-
-			manaAmount = player->getEffStats()->mana(manaColor);
-
-			text.format("%s [x%d]", object.objName(), manaAmount / manaCost);
-		}
-	}
+	PlayerActorID playerID;
+	if (!actorIDToPlayerID(object.possessor(), playerID))
+		return;
+	PlayerActor *player = getPlayerActorAddress(playerID);
+	assert(player);
+	const int16 amount = player->getEffStats()->mana(color);
+	text.format("%s [x%d]", object.objName(), amount / cost);
 }
 } // namespace
 void GameObject::objCursorText(char nameBuf[], const int8 size, int16 count) {

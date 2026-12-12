@@ -515,15 +515,32 @@ static void reactToSuccessfulStrike(Actor *a, Actor *enactorPtr) {
 	}
 }
 
+static constexpr int kStrikeRoll = 100;
+static constexpr int kAverageStrikeChance = kStrikeRoll / 2;
+static constexpr int kStrikeSkillScale =
+    (kAverageStrikeChance + ActorAttributes::kSkillLevels - 1) / ActorAttributes::kSkillLevels;
+
+static bool blockStrike(Actor &defender, Actor &attacker, ObjectID weapon, uint8 skill) {
+	GameObject *blocker = defender.blockingObject(&attacker);
+	if (blocker == nullptr)
+		return false;
+
+	const uint8 chance = kAverageStrikeChance +
+	                     (int(skill) - int(blocker->proto()->getSkillValue(defender.thisID()))) *
+	                         kStrikeSkillScale;
+	if (g_vm->_rnd->getRandomNumber(kStrikeRoll - 1) < chance)
+		return false;
+
+	blocker->acceptStrike(attacker.thisID(), weapon, skill);
+	blocker->proto()->applySkillGrowth(defender.thisID(), 5);
+	return true;
+}
+
 bool ActorProto::acceptStrikeAction(ObjectID dObj, ObjectID enactor, ObjectID strikingObj,
                                     uint8 skillIndex) {
 	assert(isActor(dObj));
 	assert(isActor(enactor));
 
-	const int toHitBase = 100;
-	const int avgHitChance = toHitBase / 2;
-	const int skillScalingFactor =
-	    (avgHitChance + ActorAttributes::kSkillLevels - 1) / ActorAttributes::kSkillLevels;
 	const int dodgingBonus = 10;
 
 	Actor *a = (Actor *)GameObject::objectAddress(dObj);
@@ -546,8 +563,8 @@ bool ActorProto::acceptStrikeAction(ObjectID dObj, ObjectID enactor, ObjectID st
 	a->totalArmorAttributes(armorAttribs);
 
 	//  Determine "to hit" percentage
-	hitChance = avgHitChance + ((int)skillIndex - (int)effStats->getSkillLevel(kSkillIDAgility)) *
-	                               skillScalingFactor;
+	hitChance = kAverageStrikeChance + ((int)skillIndex - (int)effStats->getSkillLevel(kSkillIDAgility)) *
+	                               kStrikeSkillScale;
 
 	//  Factor in armor bonus
 	hitChance -= armorAttribs.defenseBonus;
@@ -558,53 +575,19 @@ bool ActorProto::acceptStrikeAction(ObjectID dObj, ObjectID enactor, ObjectID st
 
 	hitChance = MAX<uint8>(hitChance, 5);
 
-	//  Randomly determine hit success
-	if (g_vm->_rnd->getRandomNumber(toHitBase - 1) < hitChance) {
-		//  Hit has succeeded
-
-		GameObject *blockingObj = a->blockingObject(enactorPtr);
-		bool blocked = false;
-
-		//  Test for block success
-		if (blockingObj != nullptr) {
-			hitChance =
-			    avgHitChance + ((int)skillIndex - (int)blockingObj->proto()->getSkillValue(dObj)) *
-			                       skillScalingFactor;
-
-			if (g_vm->_rnd->getRandomNumber(toHitBase - 1) >= hitChance) {
-				//  The shield was hit
-				blockingObj->acceptStrike(enactor, strikingObj, skillIndex);
-				blocked = true;
-
-				//  Cause skill growth
-				blockingObj->proto()->applySkillGrowth(dObj, 5);
-			}
-		}
-
-		if (blocked)
-			return true;
-		//  The strike got through
-		weapon->damage(enactor, dObj);
-
-		//  Notify the attacker of a successful strike
-		enactorPtr->handleSuccessfulStrike(weapon);
-
-		reactToSuccessfulStrike(a, enactorPtr);
-
-		return true;
-	} else {
-		//  This actor has dodged the blow, apply agility growth
-
+	if (g_vm->_rnd->getRandomNumber(kStrikeRoll - 1) >= hitChance) {
 		PlayerActorID playerID;
-
-		if (actorIDToPlayerID(dObj, playerID)) {
-			PlayerActor *player = getPlayerActorAddress(playerID);
-
-			player->skillAdvance(kSkillIDAgility, 1);
-		}
+		if (actorIDToPlayerID(dObj, playerID))
+			getPlayerActorAddress(playerID)->skillAdvance(kSkillIDAgility, 1);
+		return false;
 	}
+	if (blockStrike(*a, *enactorPtr, strikingObj, skillIndex))
+		return true;
 
-	return false;
+	weapon->damage(enactor, dObj);
+	enactorPtr->handleSuccessfulStrike(weapon);
+	reactToSuccessfulStrike(a, enactorPtr);
+	return true;
 }
 
 //-----------------------------------------------------------------------

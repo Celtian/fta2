@@ -136,6 +136,16 @@ bool nonUsable(SkillProto *spell) {
 
 //-----------------------------------------------------------------------
 // test a target for viability in a given spell
+static bool canSeeSpellTarget(GameObject *enactor, GameObject *target) {
+	if (target->IDParent() != enactor->IDParent() || !lineOfSight(enactor, target, kTerrainTransparent))
+		return false;
+	if (!isActor(target))
+		return true;
+	auto *actor = static_cast<Actor *>(target);
+	auto *caster = static_cast<Actor *>(enactor);
+	return !actor->hasEffect(kActorInvisible) || caster->hasEffect(kActorSeeInvis);
+}
+
 bool validTarget(GameObject *enactor, GameObject *target, ActiveItem *tag, SkillProto *skill) {
 	assert(enactor != nullptr);
 	assert(skill != nullptr);
@@ -151,18 +161,8 @@ bool validTarget(GameObject *enactor, GameObject *target, ActiveItem *tag, Skill
 			return false;
 		}
 #endif
-		if (target->IDParent() != enactor->IDParent()) {
+		if (!canSeeSpellTarget(enactor, target))
 			return false;
-		}
-		if (!lineOfSight(enactor, target, kTerrainTransparent))
-			return false;
-
-		if (isActor(target)) {
-			Actor *a = (Actor *) target;
-			Actor *e = (Actor *) enactor;
-			if (a->hasEffect(kActorInvisible) && !e->hasEffect(kActorSeeInvis))
-				return false;
-		}
 		if (target->thisID() == enactor->thisID())
 			return sp.canTarget(kSpellTargCaster);
 		return sp.canTarget(kSpellTargObject);

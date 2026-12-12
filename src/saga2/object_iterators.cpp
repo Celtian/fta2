@@ -422,14 +422,11 @@ static void maskActiveRegionOverlap(const ActiveRegionBounds &currentRegion,
 
 			sectorBit = 1 << (u * currentRegionSize.v + v);
 
-			if (!(_sectorBitMask & sectorBit)) {
-				currentRegionSectors--;
-				assert(currentRegionSectors >= 0);
-
-				//  Set the bit in the bit mask indicating that this
-				//  sector overlaps with a previouse active region
-				_sectorBitMask |= sectorBit;
-			}
+			if (_sectorBitMask & sectorBit)
+				continue;
+			currentRegionSectors--;
+			assert(currentRegionSectors >= 0);
+			_sectorBitMask |= sectorBit;
 		}
 	}
 }
@@ -452,20 +449,13 @@ bool ActiveRegionObjectIterator::nextActiveRegion() {
 		currentRegionSize.v = currentRegion->_region.max.v - currentRegion->_region.min.v;
 		currentRegionSectors = currentRegionSize.u * currentRegionSize.v;
 
-		for (prevRegionIndex = 0; prevRegionIndex < _activeRegionIndex; prevRegionIndex++) {
-			ActiveRegion *prevRegion;
-
-			prevRegion = &g_vm->_activeRegionList[prevRegionIndex];
-
+		for (prevRegionIndex = 0;
+		     prevRegionIndex < _activeRegionIndex && currentRegionSectors != 0;
+		     prevRegionIndex++) {
+			auto &previous = g_vm->_activeRegionList[prevRegionIndex];
 			maskActiveRegionOverlap({currentRegion->_worldID, currentRegion->_region},
-									{prevRegion->_worldID, prevRegion->_region}, currentRegionSize,
-									{_sectorBitMask, currentRegionSectors});
-
-			//  If all of the current regions sectors are intersecting
-			//  with previous active regions there is no need to check
-			//  any further
-			if (currentRegionSectors == 0)
-				break;
+			                        {previous._worldID, previous._region}, currentRegionSize,
+			                        {_sectorBitMask, currentRegionSectors});
 		}
 
 	} while (currentRegionSectors == 0);

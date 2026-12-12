@@ -261,6 +261,7 @@ public:
 	static void dispatch();
 	void wakeIfReady();
 	bool executeMember(uint8 op, uint8 *&pc, int16 *&stack);
+	void callScript(bool farCall, uint8 *&pc, int16 *&stack);
 	bool returnFromCall(uint8 op, uint8 *&pc, int16 *&stack);
 	bool executeUnary(uint8 op, uint8 *&pc, int16 *&stack);
 	bool executeBranch(uint8 op, uint8 *&pc, int16 *&stack);

@@ -437,6 +437,15 @@ void Platform::capture(const Path& p) {
 }
 } // namespace Native
 namespace Audio {
+static int decodePcmSample(const byte* sample, int step, int flags) {
+    if (step == 1) {
+        const int value = flags & FLAG_UNSIGNED ? int(*sample) - 128 : int8(*sample);
+        return value * 256;
+    }
+    const int value = flags & FLAG_LITTLE_ENDIAN ? READ_LE_UINT16(sample) : READ_BE_UINT16(sample);
+    return flags & FLAG_UNSIGNED ? value - 32768 : int16(value);
+}
+
 SeekableAudioStream* makeRawStream(const byte* p, uint32 n, int rate, int flags,
                                    DisposeAfterUse dispose) {
     auto stream = new AudioStream;
@@ -444,17 +453,8 @@ SeekableAudioStream* makeRawStream(const byte* p, uint32 n, int rate, int flags,
     stream->channels = flags & FLAG_STEREO ? 2 : 1;
     int step = flags & FLAG_16BITS ? 2 : 1;
     stream->samples.reserve(n / step);
-    for (uint32 i = 0; i + step <= n; i += step) {
-        int v;
-        if (step == 2) {
-            v = flags & FLAG_LITTLE_ENDIAN ? READ_LE_UINT16(p + i) : READ_BE_UINT16(p + i);
-            v = flags & FLAG_UNSIGNED ? v - 32768 : int16(v);
-        } else {
-            v = flags & FLAG_UNSIGNED ? int(p[i]) - 128 : int8(p[i]);
-            v *= 256;
-        }
-        stream->samples.push_back(v / 32768.0f);
-    }
+    for (uint32 i = 0; i + step <= n; i += step)
+        stream->samples.push_back(decodePcmSample(p + i, step, flags) / 32768.0f);
     if (dispose == DisposeAfterUse::YES)
         std::free(const_cast<byte*>(p));
     return stream;
@@ -488,12 +488,14 @@ void SDLCALL Mixer::callback(void* user, SDL_AudioStream* stream, int additional
     SDL_PutAudioStreamData(stream, data.data(), frames * 8);
 }
 uint64 Mixer::mixChannel(Channel& c, float* out, int frames, float volume) {
+    const size_t frameCount = c.data->samples.size() / c.data->channels;
+    if (frameCount == 0)
+        return 0;
     uint64 nonzero = 0;
     for (int f = 0; f < frames; ++f) {
         size_t index = size_t(c.position);
-        const size_t frameCount = c.data->samples.size() / c.data->channels;
         if (index >= frameCount) {
-            if (c.data->samples.empty() || (!c.data->loop && c.data->loops <= 1))
+            if (!c.data->loop && c.data->loops <= 1)
                 break;
             if (!c.data->loop)
                 --c.data->loops;

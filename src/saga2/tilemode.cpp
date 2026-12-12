@@ -760,6 +760,12 @@ static void updateMapHoverText(GameObject *item) {
 	}
 }
 
+static bool terrainCoversPickedObject(GameObject *object) {
+	if (object->isObscured() && (isActor(object) || objRoofRipped(object)))
+		return false;
+	return tilePickExactPos.z > objPickPos.z;
+}
+
 static void updateMapMouse() {
 	//  Get the actor we're controlling.
 	Actor *a = getCenterActor();
@@ -793,13 +799,9 @@ static void updateMapMouse() {
 	pickedObject = pickObject(lastMousePos, objPickPos);
 	GameObject  *item = GameObject::objectAddress(pickedObject);
 
-	// Find Out If Terrain Or Object Is Deeper
-
-	if (!item->isObscured() || (!isActor(item) && !objRoofRipped(item))) {
-		if (tilePickExactPos.z > objPickPos.z) {
-			pickedObject = Nothing;
-			item = GameObject::objectAddress(pickedObject);
-		}
+	if (terrainCoversPickedObject(item)) {
+		pickedObject = Nothing;
+		item = GameObject::objectAddress(pickedObject);
 	}
 
 	//  Determine if the mouse is pointing at a new object
@@ -834,60 +836,54 @@ static void updateMapInput() {
 	updateDelayedNavigation();
 }
 
-void TileModeHandleTask() {
-	bool taskChek = false;
-	//  Run any SAGA scripts which are waiting to run.
-	dispatchScripts();
+static void updateMapSimulationFrame() {
+	if (g_vm->getGameId() == GID_FTA2)
+		CheckCombat();
 
-	// update day and night
-	//mm("daytime transition update loop");
+	updateCalendar();
+
+	// update the text status line
+	StatusLine->experationCheck();
+
+	if (g_vm->getGameId() == GID_FTA2)
+		doBackgroundSimulation();
+
+	updateMapInput();
+
+	updateContainerWindows();
+
+	updateActiveRegions();
+
+	checkTimers();
+
+	checkSensors();
+
+	updateObjectStates();
+	updateActorStates();
+
+	//  Update positions of all objects
+	moveActors(0);               // for objects with motion task.
+
+	//  Update the states of all active terrain
+	moveActiveTerrain(0);            // for terrain with activity tasks.
+
+	//  Set the time of the next frame
+	frameAlarm.set(kFramePeriod);
+	updateMainDisplay();
+}
+
+void TileModeHandleTask() {
+	dispatchScripts();
 	dayNightUpdate();
 
-	//  If it's time to do a new frame.
-	if (frameAlarm.check()
-	        &&  tileLockFlag == 0) {
-
-		if (g_vm->getGameId() == GID_FTA2)
-			CheckCombat();
-
-		updateCalendar();
-
-		// update the text status line
-		StatusLine->experationCheck();
-
-		if (g_vm->getGameId() == GID_FTA2)
-			doBackgroundSimulation();
-
-		updateMapInput();
-
-		updateContainerWindows();
-
-		updateActiveRegions();
-
-		checkTimers();
-
-		checkSensors();
-
-
-		updateObjectStates();
-		updateActorStates();
-
-		//  Update positions of all objects
-		moveActors(0);               // for objects with motion task.
-
-		//  Update the states of all active terrain
-		moveActiveTerrain(0);            // for terrain with activity tasks.
-
-		//  Set the time of the next frame
-		frameAlarm.set(kFramePeriod);
-		updateMainDisplay();
-
-		if (inCombat || postDisplayFrame++ > 2)
-			taskChek = true;
-	} else if (postDisplayFrame) {
-		taskChek = true;
+	bool updateTasks;
+	if (frameAlarm.check() && tileLockFlag == 0) {
+		updateMapSimulationFrame();
+		updateTasks = inCombat || postDisplayFrame++ > 2;
+	} else {
+		updateTasks = postDisplayFrame != 0;
 	}
-	if (taskChek) {
+	if (updateTasks) {
 		postDisplayFrame = 0;
 		updateActorTasks();
 	}
@@ -999,34 +995,32 @@ static void dropMapObjectOnGround(Actor *centerActorPtr, gEvent &ev) {
 	}
 }
 
-static void pressMapObject(Actor *centerActorPtr, ObjectID centerActorID, gEvent &ev) {
-	//GameObject      *obj = GameObject::objectAddress(pickedObject);
-
+static void pressMapObject(Actor *actor, ObjectID actorID, gEvent &ev) {
 	if (!g_vm->_mouseInfo->getDoable())
 		return;
 
-	PlayerActorID pID;
-
-	if (actorIDToPlayerID(pickedObject, pID) && !isBrotherDead(pID)) {
-		setCenterBrother(pID);
+	PlayerActorID player;
+	if (actorIDToPlayerID(pickedObject, player) && !isBrotherDead(player)) {
+		setCenterBrother(player);
 		clickActionDone = true;
-	} else if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntPickUp ||
-			   g_vm->_mouseInfo->getIntent() == GrabInfo::kIntOpen) {
-		GameObject *pickedObjPtr = GameObject::objectAddress(pickedObject);
-		int16 quantity = 1;
-
-		MotionTask::turnTowards(*centerActorPtr,
-								GameObject::objectAddress(pickedObject)->getLocation());
-
-		if (pickedObjPtr->proto()->flags & ResourceObjectPrototype::kObjPropMergeable)
-			quantity = pickedObjPtr->getExtra();
-
-		if (pickedObjPtr->take(centerActorID, quantity))
-			clickActionDone = true;
-	} else if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntAttack) {
-		centerActorPtr->attack(GameObject::objectAddress(pickedObject));
-		((gGenericControl *)ev.panel)->disableDblClick();
+		return;
 	}
+
+	const auto intent = g_vm->_mouseInfo->getIntent();
+	if (intent == GrabInfo::kIntAttack) {
+		actor->attack(GameObject::objectAddress(pickedObject));
+		static_cast<gGenericControl *>(ev.panel)->disableDblClick();
+		return;
+	}
+	if (intent != GrabInfo::kIntPickUp && intent != GrabInfo::kIntOpen)
+		return;
+
+	GameObject *object = GameObject::objectAddress(pickedObject);
+	MotionTask::turnTowards(*actor, object->getLocation());
+	const int16 quantity =
+	    (object->proto()->flags & ResourceObjectPrototype::kObjPropMergeable) ? object->getExtra() : 1;
+	if (object->take(actorID, quantity))
+		clickActionDone = true;
 }
 
 static void pressMapTerrain() {

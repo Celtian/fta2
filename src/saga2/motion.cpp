@@ -270,45 +270,33 @@ void MotionTaskList::collectRetired() { for(auto task:_retired)delete task;_reti
 //	Get a new motion task, if there is one available, and initialize it.
 
 MotionTask *MotionTaskList::newTask(GameObject *obj) {
-	MotionTask *mt = nullptr;
+	for (MotionTask *task : _list) {
+		if (task->_object != obj)
+			continue;
 
-	//  Check see if there's already motion associated with this object.
-	for (Native::List<MotionTask *>::iterator it = _list.begin(); it != _list.end(); ++it) {
-
-		if ((*it)->_object == obj) {
-			mt = *it;
-			wakeUpThread(mt->_thread, kMotionInterrupted);
-			mt->_thread = NoThread;
-
-			break;
-		}
+		wakeUpThread(task->_thread, kMotionInterrupted);
+		task->_thread = NoThread;
+		obj->_data.objectFlags |= kObjectMoving;
+		return task;
 	}
 
-	if (mt == nullptr) {
-		mt = new MotionTask(); // Initialize unused archived fields deterministically.
-
-		mt->_object = obj;
-		mt->_motionType = mt->_prevMotionType = MotionTask::kMotionTypeNone;
-		mt->_pathFindTask = nullptr;
-		mt->_pathCount = -1;
-		mt->_flags = 0;
-		mt->_velocity = TilePoint(0, 0, 0);
-		mt->_immediateLocation = mt->_finalTarget = obj->getLocation();
-		mt->_thread = NoThread;
-
-		mt->_targetObj = nullptr;
-		mt->_targetTAG = nullptr;
-		mt->_spellObj = nullptr;
-
-		_list.push_back(mt);
-
-		if (isActor(obj))
-			((Actor *)obj)->_moveTask = mt;
-	}
-
+	auto *task = new MotionTask(); // Initialize unused archived fields deterministically.
+	task->_object = obj;
+	task->_motionType = task->_prevMotionType = MotionTask::kMotionTypeNone;
+	task->_pathFindTask = nullptr;
+	task->_pathCount = -1;
+	task->_flags = 0;
+	task->_velocity = TilePoint(0, 0, 0);
+	task->_immediateLocation = task->_finalTarget = obj->getLocation();
+	task->_thread = NoThread;
+	task->_targetObj = nullptr;
+	task->_targetTAG = nullptr;
+	task->_spellObj = nullptr;
+	_list.push_back(task);
+	if (isActor(obj))
+		static_cast<Actor *>(obj)->_moveTask = task;
 	obj->_data.objectFlags |= kObjectMoving;
-
-	return mt;
+	return task;
 }
 
 /* ===================================================================== *
@@ -508,28 +496,24 @@ bool MotionTask::jumpAction() {
 }
 
 bool MotionTask::riseAction(Native::List<MotionTask *>::iterator it) {
-	GameObject *obj = _object;
-	Actor *a = (Actor *)_object;
-	TilePoint targetVector;
-	int16 targetDist;
-	bool moveTaskDone = false;
-	if (a->_data.location.z < _immediateLocation.z) {
-		a->_data.location.z++;
+	auto *actor = static_cast<Actor *>(_object);
+	if (actor->_data.location.z < _immediateLocation.z) {
+		actor->_data.location.z++;
 		if (_flags & kMfNextAnim)
-			a->nextAnimationFrame();
+			actor->nextAnimationFrame();
 		_flags ^= kMfNextAnim;
-	} else {
-		targetVector = _finalTarget - obj->_data.location;
-		targetDist = targetVector.quickHDistance();
-
-		if (targetDist > kTileUVSize) {
-			_motionType = _prevMotionType;
-			_flags |= kMfReset;
-			g_vm->_mTaskList->_nextMT = it;
-		} else
-			moveTaskDone = true;
+		return false;
 	}
-	return moveTaskDone;
+
+	TilePoint target = _finalTarget - _object->_data.location;
+	const int16 distance = target.quickHDistance();
+	if (distance <= kTileUVSize)
+		return true;
+
+	_motionType = _prevMotionType;
+	_flags |= kMfReset;
+	g_vm->_mTaskList->_nextMT = it;
+	return false;
 }
 
 bool MotionTask::waitAction() {

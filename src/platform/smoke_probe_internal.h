@@ -96,6 +96,8 @@ struct DocumentCursorProbe {
     void wheelChecks();
     void openDocument();
     void checkCreditsPages(int before, int after);
+    void prepareWheelCycle(int cycle);
+    void preparePageDrag(int x, int y, int before, int after);
     void prepareCycle(int cycle);
     void prepare();
     void tick();

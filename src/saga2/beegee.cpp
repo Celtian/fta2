@@ -295,40 +295,42 @@ void audioEnvironmentUseSet(int16 audioSet, int32 auxID, Point32 relPos) {
 //-----------------------------------------------------------------------
 // Intermittent sound check
 
-void audioEnvironmentCheck() {
+static void playIntermittentSound(int16 theme, const Point32 &position) {
+	const auto &record = intermittentAudioRecords[theme];
+	int16 total = record.noSoundOdds;
+	for (int i = 0; i < 4; ++i)
+		total += record.soundOdds[i];
+	if (total <= record.noSoundOdds)
+		return;
 
-	uint32 delta = gameTime - g_vm->_grandMasterFTA->_lastGameTime;
-	g_vm->_grandMasterFTA->_lastGameTime = gameTime;
-	if (g_vm->_grandMasterFTA->_currentTheme > 0 && g_vm->_grandMasterFTA->_currentTheme <= kAudioTerrainLIMIT) {
-		g_vm->_grandMasterFTA->_elapsedGameTime += delta;
-		if (g_vm->_grandMasterFTA->_elapsedGameTime > kCheckGameTime) {
-			int i;
-			g_vm->_grandMasterFTA->_elapsedGameTime = 0;
-			const IntermittentAudioRecord &iar = intermittentAudioRecords[g_vm->_grandMasterFTA->_currentTheme];
-			int16 totalProb = iar.noSoundOdds;
-			for (i = 0; i < 4; i++)
-				totalProb += iar.soundOdds[i];
-			if (totalProb <= iar.noSoundOdds)
-				return;
-			int32 pval = g_vm->_rnd->getRandomNumber(totalProb - 1);
-			if (pval < iar.noSoundOdds)
-				return;
-			pval -= iar.noSoundOdds;
-			for (i = 0; i < 4; i++) {
-				if (pval < iar.soundOdds[i]) {
-					//GameObject *go=getViewCenterObject();
-					//Location cal=Location(TilePoint(g_vm->_grandMasterFTA->_themeAt.x,g_vm->_grandMasterFTA->_themeAt.y,0),go->IDParent());
-					//playSound(metaNoiseID((g_vm->_grandMasterFTA->_currentTheme*10)+i));
-					playSoundAt(metaNoiseID((g_vm->_grandMasterFTA->_currentTheme * 10) + i), g_vm->_grandMasterFTA->_themeAt);
-					return;
-				} else
-					pval -= iar.soundOdds[i];
-			}
-
+	int32 roll = g_vm->_rnd->getRandomNumber(total - 1);
+	roll -= record.noSoundOdds;
+	if (roll < 0)
+		return;
+	for (int i = 0; i < 4; ++i) {
+		if (roll < record.soundOdds[i]) {
+			playSoundAt(metaNoiseID(theme * 10 + i), position);
+			return;
 		}
-	} else if (g_vm->_grandMasterFTA->_currentTheme)
-		warning("currentTheme out of range: %d", g_vm->_grandMasterFTA->_currentTheme);
+		roll -= record.soundOdds[i];
+	}
+}
 
+void audioEnvironmentCheck() {
+	auto &audio = *g_vm->_grandMasterFTA;
+	const uint32 delta = gameTime - audio._lastGameTime;
+	audio._lastGameTime = gameTime;
+	if (audio._currentTheme == 0)
+		return;
+	if (audio._currentTheme > kAudioTerrainLIMIT) {
+		warning("currentTheme out of range: %d", audio._currentTheme);
+		return;
+	}
+	audio._elapsedGameTime += delta;
+	if (audio._elapsedGameTime <= kCheckGameTime)
+		return;
+	audio._elapsedGameTime = 0;
+	playIntermittentSound(audio._currentTheme, audio._themeAt);
 }
 
 /* ===================================================================== *

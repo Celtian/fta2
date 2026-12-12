@@ -117,24 +117,34 @@ void decodeResiduals(RiceReader &reader, std::vector<int32> &data, const Predict
 	}
 }
 
+void applyPredictorOffset(std::vector<int32> &data, unsigned first, unsigned end, int64 offset) {
+	for (unsigned i = first; i < end; ++i)
+		data[i] = checkedSample(int64(data[i]) + offset);
+}
+
+unsigned prepareLpc(RiceReader &reader, std::array<int32, kMaxHistory> &coefficients,
+                    unsigned maxOrder) {
+	const unsigned order = reader.rice(2);
+	if (order > maxOrder)
+		throw std::runtime_error("Shorten LPC order exceeds history");
+	readLpcCoefficients(reader, coefficients, order);
+	return order;
+}
+
 void decodePredictor(RiceReader &reader, std::vector<int32> &data, const PredictorBlock &block) {
 	const auto [command, version, maxLpc, wrap, blockSize, energy, center] = block;
-	unsigned order = command <= 3 ? command : 0;
 	std::array<int32, kMaxHistory> coefficients{};
-	if (command == 7) {
-		order = reader.rice(2);
-		if (order > maxLpc)
-			throw std::runtime_error("Shorten LPC order exceeds history");
-		readLpcCoefficients(reader, coefficients, order);
-		for (unsigned i = wrap - order; i < wrap; ++i)
-			data[i] = checkedSample(int64(data[i]) - center);
-	} else if (order) {
+	if (command != 7) {
+		const unsigned order = command <= 3 ? command : 0;
 		configureFixedPredictor(coefficients, order);
+		decodeResiduals(reader, data, block, coefficients, order);
+		return;
 	}
+
+	const unsigned order = prepareLpc(reader, coefficients, maxLpc);
+	applyPredictorOffset(data, wrap - order, wrap, -center);
 	decodeResiduals(reader, data, block, coefficients, order);
-	if (command == 7)
-		for (unsigned i = 0; i < blockSize; ++i)
-			data[wrap + i] = checkedSample(int64(data[wrap + i]) + center);
+	applyPredictorOffset(data, wrap, wrap + blockSize, center);
 }
 
 struct HistoryBlock {

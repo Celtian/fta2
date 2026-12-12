@@ -1137,32 +1137,29 @@ int16 scriptSelectNearbySite(int16 *args) {
 //	Pick a random actor who is not dead
 //		GameObject id pickRandomLivingActor( ... );
 
+static bool isLivingActor(ObjectID id) {
+	if (!isActor(id))
+		return false;
+	return !static_cast<Actor *>(GameObject::objectAddress(id))->isDead();
+}
+
 int16 scriptPickRandomLivingActor(int16 *args) {
 	MONOLOG(PickRandomLivingActor);
-	int             livingCount = 0,
-	                i;
-
-	for (i = 0; i < thisThread->_argCount; i++) {
-		if (!isActor(args[i]))
-			continue;
-		Actor *a = (Actor *)GameObject::objectAddress(args[i]);
-		if (!a->isDead()) livingCount++;
+	int livingCount = 0;
+	for (int i = 0; i < thisThread->_argCount; ++i) {
+		if (isLivingActor(args[i]))
+			++livingCount;
 	}
+	if (livingCount == 0)
+		return Nothing;
 
-	if (livingCount <= 0) return Nothing;
-
-	livingCount = g_vm->_rnd->getRandomNumber(livingCount - 1);
-
-	for (i = 0; i < thisThread->_argCount; i++) {
-		if (!isActor(args[i]))
+	int selection = g_vm->_rnd->getRandomNumber(livingCount - 1);
+	for (int i = 0; i < thisThread->_argCount; ++i) {
+		if (!isLivingActor(args[i]))
 			continue;
-		Actor *a = (Actor *)GameObject::objectAddress(args[i]);
-		if (a->isDead())
-			continue;
-		if (livingCount == 0) return args[i];
-		livingCount--;
+		if (selection-- == 0)
+			return args[i];
 	}
-
 	return Nothing;
 }
 

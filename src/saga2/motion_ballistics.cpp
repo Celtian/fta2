@@ -45,6 +45,10 @@ extern bool interruptableMotionsPaused;
 extern uint16 uMaxMasks[4], uMinMasks[4], vMaxMasks[4], vMinMasks[4];
 extern SpellStuff *spellBook;
 
+static int16 bounceVelocity(int16 velocity, bool struck) {
+	return struck ? -velocity / 2 : (velocity * 2) / 3;
+}
+
 void MotionTask::ballisticAction() {
 	TilePoint totalVelocity, // total velocity vector
 	    stepVelocity,        // sub-velocity vector
@@ -209,29 +213,12 @@ void MotionTask::ballisticAction() {
 				_velocity = -_velocity / 2;
 				totalVelocity = -totalVelocity / 2;
 			} else {
-				if (probe & (1 << 0)) { // If struck wall in U direction
-					_velocity.u = -_velocity.u / 2;
-					totalVelocity.u = -totalVelocity.u / 2;
-				} else {
-					_velocity.u = (_velocity.u * 2) / 3;
-					totalVelocity.u = (totalVelocity.u * 2) / 3;
-				}
-
-				if (probe & (1 << 1)) { // If struck wall in V direction
-					_velocity.v = -_velocity.v / 2;
-					totalVelocity.v = -totalVelocity.v / 2;
-				} else {
-					_velocity.v = (_velocity.v * 2) / 3;
-					totalVelocity.v = (totalVelocity.v * 2) / 3;
-				}
-
-				if (probe & (1 << 2)) { // If struct wall in Z direction
-					_velocity.z = -_velocity.z / 2;
-					totalVelocity.z = -totalVelocity.z / 2;
-				} else {
-					_velocity.z = (_velocity.z * 2) / 3;
-					totalVelocity.z = (totalVelocity.z * 2) / 3;
-				}
+				_velocity.u = bounceVelocity(_velocity.u, probe & (1 << 0));
+				totalVelocity.u = bounceVelocity(totalVelocity.u, probe & (1 << 0));
+				_velocity.v = bounceVelocity(_velocity.v, probe & (1 << 1));
+				totalVelocity.v = bounceVelocity(totalVelocity.v, probe & (1 << 1));
+				_velocity.z = bounceVelocity(_velocity.z, probe & (1 << 2));
+				totalVelocity.z = bounceVelocity(totalVelocity.z, probe & (1 << 2));
 			}
 			_uFrac = _vFrac = 0;
 			if (_motionType == kMotionTypeShot && obj->isMissile())

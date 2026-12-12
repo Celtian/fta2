@@ -581,12 +581,37 @@ static void print_stack(int16 *_stackBase, int16 *stack) {
 #define D_OP2(x) debugC(1, kDebugScripts, "[%04ld 0x%04lx]: %s [%p] = %d", long(pc - _codeSeg - 1), long(pc - _codeSeg - 1), #x, (void *)addr, *stack)
 #define D_OP3(x) debugC(1, kDebugScripts, "[%04ld 0x%04lx]: %s [%p] %d", long(pc - _codeSeg - 1), long(pc - _codeSeg - 1), #x, (void *)addr, *addr)
 
+void Thread::callScript(bool farCall, uint8 *&pc, int16 *&stack) {
+	if (farCall) {
+		D_OP(kOpCallFar);
+	} else {
+		D_OP(kOpCallNear);
+	}
+
+	const int16 n = *pc++;
+	_programCounter.offset = pc + (farCall ? 4 : 2) - _codeSeg;
+	*--stack = n;
+	*--stack = _programCounter.offset;
+	*--stack = _programCounter.segment;
+
+	int16 w;
+	if (farCall) {
+		IMMED_WORD(w);
+		_programCounter.segment = w;
+		_codeSeg = scriptRes->loadIndexResource(w, "saga code segment");
+	}
+	IMMED_WORD(w);
+	_programCounter.offset = w;
+	pc = _codeSeg + w;
+	print_script_name(pc);
+}
+
 bool Thread::interpret() {
 	uint8 *pc;
 	int16 *stack = (int16 *)_stackPtr;
 	int16 instruction_count;
 	uint8 op;
-	int16 w, n;
+	int16 w;
 
 	pc = (_codeSeg) + _programCounter.offset;
 
@@ -623,47 +648,9 @@ bool Thread::interpret() {
 
 			break;
 
-		case kOpCallNear:                  // call function in same seg
-			D_OP(kOpCallNear);
-
-			n = *pc++;                      // get argument count
-
-			_programCounter.offset = (pc + 2 - _codeSeg);
-
-			*--stack = n;                   // push number of args (16 bits)
-			// push the program counter
-			*--stack = _programCounter.offset;
-			*--stack = _programCounter.segment;
-
-			IMMED_WORD(w);               // pick up segment offset
-			_programCounter.offset = w;      // store into pc
-
-			pc = _codeSeg + w;              // calculate PC address
-
-			print_script_name(pc);
-			break;
-
-		case kOpCallFar:                   // call function in other seg
-			D_OP(kOpCallFar);
-
-			n = *pc++;                      // get argument count
-
-			_programCounter.offset = (pc + 4 - _codeSeg);
-
-			*--stack = n;                   // push number of args (16 bits)
-			// push the program counter
-			*--stack = _programCounter.offset;
-			*--stack = _programCounter.segment;
-
-			IMMED_WORD(w);               // pick up segment number
-			_programCounter.segment = w;     // set current segment
-			//RUnlockHandle((RHANDLE)_codeSeg);
-			_codeSeg = scriptRes->loadIndexResource(w, "saga code segment");
-			IMMED_WORD(w);               // pick up segment offset
-			_programCounter.offset = w;      // store into pc
-
-			pc = _codeSeg + w;              // calculate PC address
-			print_script_name(pc);
+		case kOpCallNear:
+		case kOpCallFar:
+			callScript(op == kOpCallFar, pc, stack);
 			break;
 
 		case kOpCcall:                      // call C function

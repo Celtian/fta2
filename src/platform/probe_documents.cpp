@@ -216,6 +216,52 @@ void DocumentCursorProbe::checkCreditsPages(int before, int after) {
     });
 }
 
+void DocumentCursorProbe::prepareWheelCycle(int cycle) {
+    if (kind != 0) {
+        if (!cycle) {
+            wheelChecks();
+        } else {
+            wheel(-0.25f); // The previous opening left 0.75 of a notch pending.
+            samePage(firstPage);
+            wheel(-0.75f);
+            actions.push_back([this] {
+                controls.require(pagePixels() != firstPage,
+                                 "fractional wheel input did not accumulate after reopening");
+            });
+            wheel(1);
+            samePage(firstPage);
+        }
+    } else if (!cycle) {
+        wheel(-2, 100, 120);
+        samePage(firstPage);
+    }
+}
+
+void DocumentCursorProbe::preparePageDrag(int x, int y, int before, int after) {
+    const auto app = appearance();
+    const bool vertical = kind != 0;
+    if (!vertical) {
+        checkCreditsPages(before, after);
+    } else {
+        for (int py : {80, app.windowPos.height / 2 - 1, app.windowPos.height / 2, 190, 80})
+            move(80, py, py < app.windowPos.height / 2 ? before : after);
+    }
+    move(-10, 100, Saga2::kMouseArrowImage);
+    move(app.closeRect.x + app.closeRect.width / 2,
+         app.closeRect.y + app.closeRect.height / 2, Saga2::kMouseArrowImage);
+    if (!vertical)
+        actions.push_back([this] { capture("bookmark"); });
+    move(x, y, before);
+    actions.push_back(
+        [=, this] { controls.mouseAt(document, x, y, SDL_EVENT_MOUSE_BUTTON_DOWN); });
+    int dragX = vertical ? x : 300, dragY = vertical ? 190 : y;
+    move(dragX, dragY, after);
+    actions.push_back(
+        [=, this] { controls.mouseAt(document, dragX, dragY, SDL_EVENT_MOUSE_BUTTON_UP); });
+    actions.push_back([=, this] { cursor(after); });
+
+}
+
 void DocumentCursorProbe::prepareCycle(int cycle) {
     auto app = appearance();
     const bool vertical = kind != 0;
@@ -239,45 +285,9 @@ void DocumentCursorProbe::prepareCycle(int cycle) {
             cursor(cycle % 2 ? after : before);
             firstPage = pagePixels();
         });
-    if (vertical) {
-        if (!cycle) {
-            wheelChecks();
-        } else {
-            wheel(-0.25f); // The previous opening left 0.75 of a notch pending.
-            samePage(firstPage);
-            wheel(-0.75f);
-            actions.push_back([this] {
-                controls.require(pagePixels() != firstPage,
-                                 "fractional wheel input did not accumulate after reopening");
-            });
-            wheel(1);
-            samePage(firstPage);
-        }
-    } else if (!cycle) {
-        wheel(-2, 100, 120);
-        samePage(firstPage);
-    }
-    if (!cycle) {
-        if (!vertical) {
-            checkCreditsPages(before, after);
-        } else {
-            for (int py : {80, app.windowPos.height / 2 - 1, app.windowPos.height / 2, 190, 80})
-                move(80, py, py < app.windowPos.height / 2 ? before : after);
-        }
-        move(-10, 100, Saga2::kMouseArrowImage);
-        move(app.closeRect.x + app.closeRect.width / 2,
-             app.closeRect.y + app.closeRect.height / 2, Saga2::kMouseArrowImage);
-        if (!vertical)
-            actions.push_back([this] { capture("bookmark"); });
-        move(x, y, before);
-        actions.push_back(
-            [=, this] { controls.mouseAt(document, x, y, SDL_EVENT_MOUSE_BUTTON_DOWN); });
-        int dragX = vertical ? x : 300, dragY = vertical ? 190 : y;
-        move(dragX, dragY, after);
-        actions.push_back(
-            [=, this] { controls.mouseAt(document, dragX, dragY, SDL_EVENT_MOUSE_BUTTON_UP); });
-        actions.push_back([=, this] { cursor(after); });
-    }
+    prepareWheelCycle(cycle);
+    if (cycle == 0)
+        preparePageDrag(x, y, before, after);
     if (vertical && !cycle) {
         actions.push_back([this] { document->gotoPage(0); });
         wheel(-0.75f);

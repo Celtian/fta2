@@ -1303,29 +1303,25 @@ static void OPL3_WriteRhythm(opl3_chip *chip, uint8_t v)
 
 static void OPL3_WriteMode(opl3_chip *chip, uint8_t high, uint8_t regm, uint8_t v)
 {
-    if (high)
+    regm &= 0x0f;
+    if (!high)
     {
-        switch (regm & 0x0f)
+        if (regm == 0x08)
         {
-        case 0x04:
-            OPL3_ChannelSet4Op(chip, v);
-            break;
-        case 0x05:
-            chip->newm = v & 0x01;
-#if OPL_ENABLE_STEREOEXT
-            chip->stereoext = (v >> 1) & 0x01;
-#endif
-            break;
-        }
-    }
-    else
-    {
-        switch (regm & 0x0f)
-        {
-        case 0x08:
             chip->nts = (v >> 6) & 0x01;
-            break;
         }
+        return;
+    }
+    if (regm == 0x04)
+    {
+        OPL3_ChannelSet4Op(chip, v);
+    }
+    else if (regm == 0x05)
+    {
+        chip->newm = v & 0x01;
+#if OPL_ENABLE_STEREOEXT
+        chip->stereoext = (v >> 1) & 0x01;
+#endif
     }
 }
 

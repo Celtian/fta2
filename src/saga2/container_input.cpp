@@ -420,16 +420,13 @@ static bool collectSwapStack(GameObject *container, const PhysicalSwap &swap,
 
 // Reordering is local to one physical container; normal drop actions retain priority.
 bool ContainerView::validPhysicalSwap(GameObject *source, GameObject *target, TilePoint slot,
-									  int16 count) {
-	if (!target || target == source || target->parent() != _containerObject)
+                                      int16 count) {
+	if (target == nullptr || target == source)
 		return false;
-	if (source->isMoving() || target->isMoving())
+	if (target->parent() != _containerObject || source->isMoving() || target->isMoving())
 		return false;
-	if (getObject(slot) != target || !isSwapTarget(source, target))
-		return false;
-	if (!isWholeSwapSource(source, count))
-		return false;
-	return true;
+	return getObject(slot) == target && isSwapTarget(source, target) &&
+	       isWholeSwapSource(source, count);
 }
 
 static void moveSwapStack(GameObject *source, const TilePoint &from, const TilePoint &to,
@@ -452,13 +449,17 @@ bool ContainerView::canSwapInView(Point16 position, GameObject *source) const {
 	return gridDropInside(position) && source->parent() == _containerObject;
 }
 
+static bool validSwapSlot(const TilePoint &slot, int rows, int columns) {
+	return slot.u >= 0 && slot.u < rows && slot.v >= 0 && slot.v < columns;
+}
+
 bool ContainerView::trySwapPhysical(Point16 position, GameObject *source, GameObject *target,
 									int16 count) {
 	if (!canSwapInView(position, source))
 		return false;
 	const auto from = source->getLocation();
 	const auto to = pickObjectSlot(position);
-	if (from.u < 0 || from.u >= _totalRows || from.v < 0 || from.v >= _visibleCols)
+	if (!validSwapSlot(from, _totalRows, _visibleCols))
 		return false;
 	if (sameInventoryCell(from, to))
 		return true;

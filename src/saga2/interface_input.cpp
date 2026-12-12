@@ -56,38 +56,30 @@ extern gPanelList *tileControls;
 extern BackWindow *mainWindow;
 extern uint8 fixedColors[16];
 
+static Actor *portraitActionEnactor(GameObject &object, Actor *center) {
+	if (!(object.proto()->containmentSet() & ProtoObj::kIsIntangible))
+		return center;
+	const ObjectID owner = object.possessor();
+	return owner == Nothing ? center : static_cast<Actor *>(GameObject::objectAddress(owner));
+}
+
 static void dropOnPortrait(GameObject *mouseObject, uint16 panID) {
-	PlayerActor *pa = getPlayerActorAddress(translatePanID(panID));
-	Actor *centerActorPtr = getCenterActor();
+	PlayerActor *player = getPlayerActorAddress(translatePanID(panID));
+	Actor *center = getCenterActor();
+	auto *mouse = g_vm->_mouseInfo;
+	if (!mouse->getDoable()) {
+		if (mouse->getIntent() == GrabInfo::kIntUse)
+			mouse->replaceObject();
+		return;
+	}
 
-	//  we dropped the object onto another object
-	if (g_vm->_mouseInfo->getDoable()) {
-		int16 intent = g_vm->_mouseInfo->getIntent();
-
-		g_vm->_mouseInfo->replaceObject();
-		if (intent == GrabInfo::kIntUse) {
-			//  If we are using an intangible object (spell) then consider
-			//  the owner of the spell to be the center actor for the rest
-			//  of this action.
-			if (mouseObject->proto()->containmentSet() & ProtoObj::kIsIntangible) {
-				ObjectID possessor = mouseObject->possessor();
-
-				if (possessor != Nothing) {
-					centerActorPtr = (Actor *)GameObject::objectAddress(possessor);
-				}
-			}
-
-			MotionTask::useObjectOnObject(*centerActorPtr, *mouseObject, *pa->getActor());
-		} else if (intent == GrabInfo::kIntDrop) {
-			MotionTask::dropObjectOnObject(*centerActorPtr, *mouseObject, *pa->getActor(),
-										   g_vm->_mouseInfo->getMoveCount());
-		}
-
-		//				( ( gGenericControl * )ev.panel )->disableDblClick();
-		//  clickActionDone = true;
-	} else if (g_vm->_mouseInfo->getIntent() == GrabInfo::kIntUse) {
-		g_vm->_mouseInfo->replaceObject();
-		//				clickActionDone = true;
+	const int16 intent = mouse->getIntent();
+	mouse->replaceObject();
+	if (intent == GrabInfo::kIntUse) {
+		Actor *enactor = portraitActionEnactor(*mouseObject, center);
+		MotionTask::useObjectOnObject(*enactor, *mouseObject, *player->getActor());
+	} else if (intent == GrabInfo::kIntDrop) {
+		MotionTask::dropObjectOnObject(*center, *mouseObject, *player->getActor(), mouse->getMoveCount());
 	}
 }
 
@@ -113,6 +105,19 @@ static void showPortraitStatus(uint16 panID) {
 	}
 	// set the text in the cursor
 	g_vm->_mouseInfo->setText(buf);
+}
+
+static void updatePortraitHover(uint16 panelID, GameObject *held) {
+	if (held == nullptr) {
+		showPortraitStatus(panelID);
+		return;
+	}
+	PlayerActor *player = getPlayerActorAddress(translatePanID(panelID));
+	Actor *target = player->getActor();
+	Actor *enactor = getCenterActor();
+	g_vm->_mouseInfo->setText(nullptr);
+	const auto distance = (enactor->getLocation() - target->getLocation()).quickHDistance();
+	g_vm->_mouseInfo->setDoable(distance <= 96);
 }
 
 APPFUNC(cmdPortrait) {
@@ -146,24 +151,7 @@ APPFUNC(cmdPortrait) {
 			break;
 		}
 
-		//		if (ev.value == gCompImage::enter)
-		{
-			if (mouseObject != nullptr) {
-				PlayerActor *pa = getPlayerActorAddress(translatePanID(panID));
-				Actor *targetActor = pa->getActor(), *enactor = getCenterActor();
-
-				g_vm->_mouseInfo->setText(nullptr);
-
-				if ((enactor->getLocation() - targetActor->getLocation()).quickHDistance() > 96) {
-					g_vm->_mouseInfo->setDoable(false);
-				} else {
-					g_vm->_mouseInfo->setDoable(true);
-				}
-			} else {
-
-				showPortraitStatus(panID);
-			}
-		}
+		updatePortraitHover(panID, mouseObject);
 		break;
 
 	default:

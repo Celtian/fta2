@@ -223,3 +223,8 @@ target geometry, navigation checks, dialogue layout and Shorten command
 dispatch in the local SAGA2 port. The routines retain their original traversal
 order, draw order, RNG calls and save layouts. The upstream revision and
 licence notices are retained.
+
+The minimum-7.5 pass factors intermittent terrain audio, OPL3 mode register
+dispatch, Shorten predictor offsets, SAGA call-frame setup and ordered map
+frame updates. The local changes retain the pinned source revision, licence
+notices, sample and simulation order, and original save layouts.

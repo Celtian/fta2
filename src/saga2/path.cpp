@@ -719,6 +719,15 @@ static bool registerObstacleVolume(TileRegion *objRegion, int &nextAvailableLook
 	return true;
 }
 
+static bool blocksPath(GameObject *object, const Actor *walker) {
+	if (object == walker || object->isInvisible())
+		return false;
+	if (!isActor(object))
+		return true;
+	auto *actor = static_cast<Actor *>(object);
+	return !actor->isDead() && !actor->hasEffect(kActorInvisible);
+}
+
 void PathRequest::collectObstacleVolumes() {
 	int objectVolumes = 0, nextAvailableLookupNode = 0;
 	RegionalObjectIterator  iter(
@@ -735,20 +744,13 @@ void PathRequest::collectObstacleVolumes() {
 	for (iter.first(&obj);
 	        obj != nullptr;
 	        iter.next(&obj)) {
-		TilePoint       objLoc = obj->getLocation() - _baseCoords;
-		ProtoObj        *objProto = obj->proto();
-		TileRegion      *objRegion = &objectVolumeArray[objectVolumes];
-		uint8 poCross = objProto->crossSection;
-
-		//  Obviously, we shouldn't block ourselves.
-		if (obj == _actor || obj->isInvisible()) continue;
-
-		//  Dead corpses and invisible actors are not considered
-		//  obstacles.
-		if (isActor(obj)
-		        && (((Actor *)obj)->isDead()
-		            || ((Actor *)obj)->hasEffect(kActorInvisible)))
+		if (!blocksPath(obj, _actor))
 			continue;
+
+		const TilePoint objLoc = obj->getLocation() - _baseCoords;
+		ProtoObj *objProto = obj->proto();
+		TileRegion *objRegion = &objectVolumeArray[objectVolumes];
+		const uint8 poCross = objProto->crossSection;
 
 		//  Compute the objects volume
 		objRegion->min.u = objLoc.u - poCross;

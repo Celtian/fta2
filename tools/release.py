@@ -296,6 +296,23 @@ def resolve_command(args):
     return json.dumps(target)
 
 
+def run_release_command(args, version):
+    if args.command in ("patch", "minor", "major"):
+        return prepare_version(ROOT, args.command, args.dry_run)
+    elif args.command == "resolve":
+        return resolve_command(args)
+    elif args.command == "version":
+        if args.tag:
+            verify_tag(version, args.tag)
+        return version
+    elif args.command == "bundle":
+        return bundle(args.packages, args.output, version)
+    elif args.command == "complete":
+        return complete_packages(args.assets, args.data_dir, args.voice_file, args.output, version)
+    verify_tag(version, args.tag)
+    return checksums(args.assets, version, args.all_platforms, args.complete)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -324,21 +341,7 @@ def main():
     args = parser.parse_args()
     try:
         version = cmake_version((ROOT / "CMakeLists.txt").read_text(encoding="utf-8"))
-        if args.command in ("patch", "minor", "major"):
-            result = prepare_version(ROOT, args.command, args.dry_run)
-        elif args.command == "resolve":
-            result = resolve_command(args)
-        elif args.command == "version":
-            if args.tag:
-                verify_tag(version, args.tag)
-            result = version
-        elif args.command == "bundle":
-            result = bundle(args.packages, args.output, version)
-        elif args.command == "complete":
-            result = complete_packages(args.assets, args.data_dir, args.voice_file, args.output, version)
-        else:
-            verify_tag(version, args.tag)
-            result = checksums(args.assets, version, args.all_platforms, args.complete)
+        result = run_release_command(args, version)
     except (OSError, ValueError, KeyError, BadZipFile) as error:
         parser.exit(1, f"release: {error}\n")
     print(result)
