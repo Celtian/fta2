@@ -231,6 +231,12 @@ bool validDimensions(unsigned blockSize, unsigned maxLpc, unsigned meanCount, un
            meanCount <= kMaxHistory && skip <= 1024 * 1024;
 }
 
+void readSkippedBytes(RiceReader& reader, unsigned version, unsigned skip,
+                      std::vector<byte>& output) {
+    for (unsigned i = 0; i < skip; ++i)
+        appendDecodedByte(output, byte(reader.integer(7, version)));
+}
+
 ShortenHeader readHeader(Native::ReadStream& stream, RiceReader& reader, byte& flags,
                          std::vector<byte>& output) {
     byte header[5];
@@ -258,8 +264,7 @@ ShortenHeader readHeader(Native::ReadStream& stream, RiceReader& reader, byte& f
         const unsigned skip = reader.integer(1, version);
         if (!validDimensions(blockSize, maxLpc, meanCount, skip))
             throw std::runtime_error("Invalid Shorten buffer dimensions");
-        for (unsigned i = 0; i < skip; ++i)
-			appendDecodedByte(output, byte(reader.integer(7, version)));
+        readSkippedBytes(reader, version, skip, output);
 	}
     return {version, wide, unsignedPcm, channels, blockSize, maxLpc, meanCount};
 }

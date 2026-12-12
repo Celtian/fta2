@@ -59,6 +59,19 @@ def tag_name(tag: bytes) -> str:
     return "".join(chr(c) if 32 <= c < 127 else f"\\x{c:02x}" for c in tag)
 
 
+def hrs_entries(data: bytes, table: bytes) -> list[dict]:
+    entries = []
+    for i in range(0, len(table), 12):
+        ident, start, length = struct.unpack_from("<4sII", table, i)
+        # HRES marks external resources with bit 31 of the offset.
+        external = bool(start & 0x80000000)
+        if not external:
+            bounded(data, start, length)
+        entries.append({"id": ident.hex(), "tag": tag_name(ident),
+                        "offset": start, "size": length, "external": external})
+    return entries
+
+
 def hrs_inventory(data: bytes) -> dict:
     if len(data) < 12 or data[:4] != b"HRES":
         raise DataError("Not an HRES archive")
@@ -72,15 +85,7 @@ def hrs_inventory(data: bytes) -> dict:
         if size % 12:
             raise DataError(f"Invalid resource table size for {tag_name(tag)}")
         table = bounded(data, offset, size)
-        entries = []
-        for i in range(0, len(table), 12):
-            ident, start, length = struct.unpack_from("<4sII", table, i)
-            # HRES marks external resources with bit 31 of the offset.
-            external = bool(start & 0x80000000)
-            if not external:
-                bounded(data, start, length)
-            entries.append({"id": ident.hex(), "tag": tag_name(ident),
-                            "offset": start, "size": length, "external": external})
+        entries = hrs_entries(data, table)
         groups.append({"tag": tag_name(tag), "offset": offset, "entries": entries})
     return {"size": len(data), "sha256": sha256(data), "groups": groups}
 

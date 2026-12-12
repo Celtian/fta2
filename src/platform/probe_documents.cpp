@@ -176,6 +176,46 @@ void DocumentCursorProbe::openDocument() {
         Saga2::openParchment(Saga2::resImports->reserved[0]);
 }
 
+void DocumentCursorProbe::checkCreditsPages(int before, int after) {
+    for (int px : {100, 196, 197, 300, 196, 300, 100})
+        move(px, 120, px < 197 ? before : after);
+    actions.push_back([this] { capture("left"); });
+    move(300, 120, after);
+    actions.push_back([this] { capture("right"); });
+    actions.push_back([this] { controls.clickAt(document, 300, 120); });
+    actions.push_back([this] {
+        nextPage = pagePixels();
+        controls.require(nextPage != firstPage,
+                         "right-page click did not advance credits");
+    });
+    actions.push_back([this] { controls.clickAt(document, 100, 120); });
+    actions.push_back([this] {
+        controls.require(pagePixels() == firstPage,
+                         "left-page click did not return to the first spread");
+    });
+    actions.push_back([this] { controls.clickAt(document, 100, 120); });
+    actions.push_back([this] {
+        controls.require(pagePixels() == firstPage, "first-page limit changed");
+        cursor(Saga2::kMousePgLeftImage);
+        for (int page = 2; page < 32; page += 2)
+            document->gotoPage(page);
+    });
+    actions.push_back([this] { lastPage = pagePixels(); });
+    actions.push_back([this] { controls.clickAt(document, 300, 120); });
+    actions.push_back([this] {
+        controls.require(pagePixels() == lastPage, "last-page limit changed");
+        cursor(Saga2::kMousePgRightImage);
+    });
+    actions.push_back([this] { controls.clickAt(document, 100, 120); });
+    actions.push_back([this] {
+        controls.require(pagePixels() != lastPage, "cannot leave the last spread");
+    });
+    actions.push_back([this] { controls.clickAt(document, 300, 120); });
+    actions.push_back([this] {
+        controls.require(pagePixels() == lastPage, "cannot return to the last spread");
+    });
+}
+
 void DocumentCursorProbe::prepareCycle(int cycle) {
     auto app = appearance();
     const bool vertical = kind != 0;
@@ -213,97 +253,61 @@ void DocumentCursorProbe::prepareCycle(int cycle) {
             wheel(1);
             samePage(firstPage);
         }
-        } else if (!cycle) {
-            wheel(-2, 100, 120);
-            samePage(firstPage);
+    } else if (!cycle) {
+        wheel(-2, 100, 120);
+        samePage(firstPage);
+    }
+    if (!cycle) {
+        if (!vertical) {
+            checkCreditsPages(before, after);
+        } else {
+            for (int py : {80, app.windowPos.height / 2 - 1, app.windowPos.height / 2, 190, 80})
+                move(80, py, py < app.windowPos.height / 2 ? before : after);
         }
-        if (!cycle) {
-            if (!vertical) {
-                for (int px : {100, 196, 197, 300, 196, 300, 100})
-                    move(px, 120, px < 197 ? before : after);
-                actions.push_back([this] { capture("left"); });
-                move(300, 120, after);
-                actions.push_back([this] { capture("right"); });
-                actions.push_back([this] { controls.clickAt(document, 300, 120); });
-                actions.push_back([this] {
-                    nextPage = pagePixels();
-                    controls.require(nextPage != firstPage,
-                                     "right-page click did not advance credits");
-                });
-                actions.push_back([this] { controls.clickAt(document, 100, 120); });
-                actions.push_back([this] {
-                    controls.require(pagePixels() == firstPage,
-                                     "left-page click did not return to the first spread");
-                });
-                actions.push_back([this] { controls.clickAt(document, 100, 120); });
-                actions.push_back([this] {
-                    controls.require(pagePixels() == firstPage, "first-page limit changed");
-                    cursor(Saga2::kMousePgLeftImage);
-                    for (int page = 2; page < 32; page += 2)
-                        document->gotoPage(page);
-                });
-                actions.push_back([this] { lastPage = pagePixels(); });
-                actions.push_back([this] { controls.clickAt(document, 300, 120); });
-                actions.push_back([this] {
-                    controls.require(pagePixels() == lastPage, "last-page limit changed");
-                    cursor(Saga2::kMousePgRightImage);
-                });
-                actions.push_back([this] { controls.clickAt(document, 100, 120); });
-                actions.push_back([this] {
-                    controls.require(pagePixels() != lastPage, "cannot leave the last spread");
-                });
-                actions.push_back([this] { controls.clickAt(document, 300, 120); });
-                actions.push_back([this] {
-                    controls.require(pagePixels() == lastPage, "cannot return to the last spread");
-                });
-            } else {
-                for (int py : {80, app.windowPos.height / 2 - 1, app.windowPos.height / 2, 190, 80})
-                    move(80, py, py < app.windowPos.height / 2 ? before : after);
-            }
-            move(-10, 100, Saga2::kMouseArrowImage);
-            move(app.closeRect.x + app.closeRect.width / 2,
-                 app.closeRect.y + app.closeRect.height / 2, Saga2::kMouseArrowImage);
-            if (!vertical)
-                actions.push_back([this] { capture("bookmark"); });
-            move(x, y, before);
-            actions.push_back(
-                [=, this] { controls.mouseAt(document, x, y, SDL_EVENT_MOUSE_BUTTON_DOWN); });
-            int dragX = vertical ? x : 300, dragY = vertical ? 190 : y;
-            move(dragX, dragY, after);
-            actions.push_back(
-                [=, this] { controls.mouseAt(document, dragX, dragY, SDL_EVENT_MOUSE_BUTTON_UP); });
-            actions.push_back([=, this] { cursor(after); });
-        }
-        if (vertical && !cycle) {
-            actions.push_back([this] { document->gotoPage(0); });
-            wheel(-0.75f);
-            samePage(firstPage);
-        }
-        move(x, y, cycle % 2 ? after : before);
-        actions.push_back([=, this] {
-            if ((cycle < 2 && kind == 0) || (cycle == 0 && kind != 0))
-                HotKeysProbe::key(SDLK_ESCAPE);
-            else
-                controls.clickAt(document, app.closeRect.x + app.closeRect.width / 2,
-                                 app.closeRect.y + app.closeRect.height / 2);
-        });
-        actions.push_back([=, this] {
-            controls.require(Saga2::g_vm->_toolBase->topWindow() == options &&
-                                 Saga2::ModalWindow::_current == options,
-                             "closing document did not restore Options focus");
-            cursor(Saga2::kMouseArrowImage);
-            controls.unchanged(false);
-            if (!vertical)
-                capture(cycle < 2 ? "closed-escape" : "closed-bookmark");
-        });
-        actions.push_back([this] { controls.wheelAt(options, 100, 100, -2); });
-        actions.push_back([this] {
-            controls.require(Saga2::g_vm->_toolBase->topWindow() == options &&
-                                 Saga2::ModalWindow::_current == options,
-                             "wheel input changed Options focus");
-            cursor(Saga2::kMouseArrowImage);
-            controls.unchanged(false);
-        });
+        move(-10, 100, Saga2::kMouseArrowImage);
+        move(app.closeRect.x + app.closeRect.width / 2,
+             app.closeRect.y + app.closeRect.height / 2, Saga2::kMouseArrowImage);
+        if (!vertical)
+            actions.push_back([this] { capture("bookmark"); });
+        move(x, y, before);
+        actions.push_back(
+            [=, this] { controls.mouseAt(document, x, y, SDL_EVENT_MOUSE_BUTTON_DOWN); });
+        int dragX = vertical ? x : 300, dragY = vertical ? 190 : y;
+        move(dragX, dragY, after);
+        actions.push_back(
+            [=, this] { controls.mouseAt(document, dragX, dragY, SDL_EVENT_MOUSE_BUTTON_UP); });
+        actions.push_back([=, this] { cursor(after); });
+    }
+    if (vertical && !cycle) {
+        actions.push_back([this] { document->gotoPage(0); });
+        wheel(-0.75f);
+        samePage(firstPage);
+    }
+    move(x, y, cycle % 2 ? after : before);
+    actions.push_back([=, this] {
+        if ((cycle < 2 && kind == 0) || (cycle == 0 && kind != 0))
+            HotKeysProbe::key(SDLK_ESCAPE);
+        else
+            controls.clickAt(document, app.closeRect.x + app.closeRect.width / 2,
+                             app.closeRect.y + app.closeRect.height / 2);
+    });
+    actions.push_back([=, this] {
+        controls.require(Saga2::g_vm->_toolBase->topWindow() == options &&
+                             Saga2::ModalWindow::_current == options,
+                         "closing document did not restore Options focus");
+        cursor(Saga2::kMouseArrowImage);
+        controls.unchanged(false);
+        if (!vertical)
+            capture(cycle < 2 ? "closed-escape" : "closed-bookmark");
+    });
+    actions.push_back([this] { controls.wheelAt(options, 100, 100, -2); });
+    actions.push_back([this] {
+        controls.require(Saga2::g_vm->_toolBase->topWindow() == options &&
+                             Saga2::ModalWindow::_current == options,
+                         "wheel input changed Options focus");
+        cursor(Saga2::kMouseArrowImage);
+        controls.unchanged(false);
+    });
 }
 
 void DocumentCursorProbe::prepare() {

@@ -639,6 +639,12 @@ static bool cannotUnstack(GameObject &object) {
 	return false;
 }
 
+static bool sharesStack(GameObject &item, GameObject &object) {
+	return item._data.location.u == object._data.location.u
+	       && item._data.location.v == object._data.location.v
+	       && item.proto() == object.proto();
+}
+
 bool GameObject::unstack() {
 	GameObject  *item = nullptr,
 	            *base = nullptr,
@@ -657,9 +663,7 @@ bool GameObject::unstack() {
 	//  Count how many objects are in this stack
 	//  Also, check to find the base item, and any non-base item
 	while (iter.next(&item) != Nothing) {
-		if (item->_data.location.u == _data.location.u
-		        &&  item->_data.location.v == _data.location.v
-		        &&  item-> _prototype  == _prototype) {
+		if (sharesStack(*item, *this)) {
 			count++;
 			if (item->_data.location.z != 0) base = item;
 			else zero = item;

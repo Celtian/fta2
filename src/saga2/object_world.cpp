@@ -775,6 +775,25 @@ void ActiveRegion::write(Native::MemoryWriteStreamDynamic *out) {
 	       _region.min.v, _region.min.z, _region.max.u, _region.max.v, _region.max.z);
 }
 
+static void updateChangedSectors(GameWorld &world, const TileRegion &region,
+                                 const TileRegion &other, bool activate) {
+	for (int16 u = region.min.u; u < region.max.u; ++u) {
+		const bool uOutOfRange = u < other.min.u || u >= other.max.u;
+		for (int16 v = region.min.v; v < region.max.v; ++v) {
+			if (!uOutOfRange && v >= other.min.v && v < other.max.v)
+				continue;
+
+			Sector *sector = world.getSector(u, v);
+			if (!sector)
+				warning("ActiveRegion::update: Invalid Sector (%d, %d)", u, v);
+			else if (activate)
+				sector->activate();
+			else
+				sector->deactivate();
+		}
+	}
+}
+
 void ActiveRegion::update() {
 	GameObject *obj = GameObject::objectAddress(_anchor);
 	GameWorld *world = (GameWorld *)GameObject::objectAddress(_worldID);
@@ -822,43 +841,8 @@ void ActiveRegion::update() {
 
 		if (_region.min.u != newRegion.min.u || _region.min.v != newRegion.min.v ||
 		    _region.max.u != newRegion.max.u || _region.max.v != newRegion.max.v) {
-			int16 u, v;
-
-			//  Deactivate all sectors from the old region which are
-			//  not in the new region
-			for (u = _region.min.u; u < _region.max.u; u++) {
-				bool uOutOfRange;
-
-				uOutOfRange = u < newRegion.min.u || u >= newRegion.max.u;
-
-				for (v = _region.min.v; v < _region.max.v; v++) {
-					if (uOutOfRange || v < newRegion.min.v || v >= newRegion.max.v) {
-
-						if (Sector *sect = world->getSector(u, v))
-							sect->deactivate();
-						else
-							warning("ActiveRegion::update: Invalid Sector (%d, %d)", u, v);
-					}
-				}
-			}
-
-			//  Activate all sectors in the new region which were not
-			//  in the old region
-			for (u = newRegion.min.u; u < newRegion.max.u; u++) {
-				bool uOutOfRange;
-
-				uOutOfRange = u < _region.min.u || u >= _region.max.u;
-
-				for (v = newRegion.min.v; v < newRegion.max.v; v++) {
-					if (uOutOfRange || v < _region.min.v || v >= _region.max.v) {
-
-						if (Sector *sect = world->getSector(u, v))
-							sect->activate();
-						else
-							warning("ActiveRegion::update: Invalid Sector (%d, %d)", u, v);
-					}
-				}
-			}
+			updateChangedSectors(*world, _region, newRegion, false);
+			updateChangedSectors(*world, newRegion, _region, true);
 
 			//  Update the region coordinates
 			_region.min.u = newRegion.min.u;

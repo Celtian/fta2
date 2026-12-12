@@ -122,36 +122,36 @@ void MotionTask::throwObjectTo(GameObject &obj, const TilePoint &where) {
 //	_data.location at a specified horizontal speed.
 
 void MotionTask::shootObject(GameObject &obj, Actor &doer, GameObject &target, int16 speed) {
-	MotionTask *mt;
+	MotionTask *mt = g_vm->_mTaskList->newTask(&obj);
+	if (mt == nullptr)
+		return;
 
-	if ((mt = g_vm->_mTaskList->newTask(&obj)) != nullptr) {
-		TilePoint _targetLoc = target.getLocation();
+	TilePoint _targetLoc = target.getLocation();
 
-		_targetLoc.z += target.proto()->height / 2;
+	_targetLoc.z += target.proto()->height / 2;
 
-		TilePoint vector = _targetLoc - obj.getLocation();
-		int16 turns = MAX(vector.quickHDistance() / speed, 1);
+	TilePoint vector = _targetLoc - obj.getLocation();
+	int16 turns = MAX(vector.quickHDistance() / speed, 1);
 
-		if (isActor(&target)) {
-			Actor *targetActor = (Actor *)&target;
+	if (isActor(&target)) {
+		Actor *targetActor = (Actor *)&target;
 
-			if (targetActor->_moveTask != nullptr) {
-				MotionTask *targetMotion = targetActor->_moveTask;
+		if (targetActor->_moveTask != nullptr) {
+			MotionTask *targetMotion = targetActor->_moveTask;
 
-				if (targetMotion->_motionType == kMotionTypeWalk)
-					vector += targetMotion->_velocity * turns;
-			}
+			if (targetMotion->_motionType == kMotionTypeWalk)
+				vector += targetMotion->_velocity * turns;
 		}
-
-		mt->calcVelocity(vector, turns);
-
-		if (obj.isMissile())
-			obj._data.missileFacing = missileDir(mt->_velocity);
-
-		mt->_motionType = kMotionTypeShot;
-		mt->_o.enactor = &doer;
-		mt->_targetObj = &target;
 	}
+
+	mt->calcVelocity(vector, turns);
+
+	if (obj.isMissile())
+		obj._data.missileFacing = missileDir(mt->_velocity);
+
+	mt->_motionType = kMotionTypeShot;
+	mt->_o.enactor = &doer;
+	mt->_targetObj = &target;
 }
 
 //-----------------------------------------------------------------------

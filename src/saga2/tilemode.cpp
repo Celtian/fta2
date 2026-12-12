@@ -360,6 +360,11 @@ bool areThereActiveEnemies() {
 	return false;
 }
 
+static bool isCombatThreat(GameObject *object, bool aggressive) {
+	return isLivingEnemy(object)
+	       && (aggressive || !(static_cast<Actor *>(object)->_flags & Actor::kAFAfraid));
+}
+
 void CheckCombatMood() {
 	GameObject          *obj;
 	TilePoint           centerLoc;
@@ -387,9 +392,7 @@ void CheckCombatMood() {
 	wasHostile = false;
 	clearActiveFactions();
 	for (iter8.first(&obj); obj != nullptr; iter8.next(&obj)) {
-		if (!isLivingEnemy(obj))
-			continue;
-		if (agress || !(((Actor *)obj)->_flags & Actor::kAFAfraid)) {
+		if (isCombatThreat(obj, agress)) {
 			incrementActiveFaction((Actor *)obj);
 			wasHostile = true;
 		}

@@ -230,6 +230,29 @@ def audit(paths: list[Path], evidence: dict, journal: dict | None = None) -> dic
     return result
 
 
+def run_export(args: argparse.Namespace) -> None:
+    data_dir, output = args.data_dir.resolve(), args.output.resolve()
+    if output.is_relative_to(data_dir) or not output.is_relative_to((ROOT / ".cache").resolve()):
+        raise DataError("Original text exports must be written under .cache, outside game data")
+    obj = export(data_dir)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(obj, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"Exported {len(obj['entries'])} translation candidates")
+
+
+def run_audit(args: argparse.Namespace) -> int:
+    languages = {json.loads(path.read_text(encoding="utf-8"))["language"] for path in args.catalog}
+    if len(languages) != 1:
+        raise DataError("Audit one language at a time")
+    language = languages.pop()
+    review = args.review or ROOT / "localization" / (
+        "review.json" if language == "cs" else f"review-{language}.json")
+    journal = json.loads(review.read_text(encoding="utf-8"), object_pairs_hook=unique_object)
+    result = audit(args.catalog, json.loads(args.evidence.read_text(encoding="utf-8")), journal)
+    print(json.dumps(result, indent=2))
+    return 0 if result["complete"] else 1
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -247,26 +270,11 @@ def main() -> int:
     args = parser.parse_args()
     try:
         if args.command == "export":
-            data_dir, output = args.data_dir.resolve(), args.output.resolve()
-            if output.is_relative_to(data_dir) or not output.is_relative_to((ROOT / ".cache").resolve()):
-                raise DataError("Original text exports must be written under .cache, outside game data")
-            obj = export(data_dir)
-            output.parent.mkdir(parents=True, exist_ok=True)
-            output.write_text(json.dumps(obj, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-            print(f"Exported {len(obj['entries'])} translation candidates")
+            run_export(args)
         elif args.command == "compile":
             compile_catalog(args.catalog, args.output)
         else:
-            languages = {json.loads(path.read_text(encoding="utf-8"))["language"] for path in args.catalog}
-            if len(languages) != 1:
-                raise DataError("Audit one language at a time")
-            language = languages.pop()
-            review = args.review or ROOT / "localization" / (
-                "review.json" if language == "cs" else f"review-{language}.json")
-            journal = json.loads(review.read_text(encoding="utf-8"), object_pairs_hook=unique_object)
-            result = audit(args.catalog, json.loads(args.evidence.read_text(encoding="utf-8")), journal)
-            print(json.dumps(result, indent=2))
-            return 0 if result["complete"] else 1
+            return run_audit(args)
     except (DataError, ValueError, KeyError, UnicodeError) as exc:
         parser.error(str(exc))
     return 0

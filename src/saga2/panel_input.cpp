@@ -256,34 +256,28 @@ bool gToolBase::updateMousePanel() {
 void gToolBase::prepareMouseMessage(gWindow *w, uint32 time) {
 	//  Set up the pick position relative to the window
 
-	if (_activePanel) {
-		_pickPos.x = _curMouseState.pos.x - _activePanel->_window._extent.x;
-		_pickPos.y = _curMouseState.pos.y - _activePanel->_window._extent.y;
-	} else {
-		_pickPos.x = _curMouseState.pos.x - w->_extent.x;
-		_pickPos.y = _curMouseState.pos.y - w->_extent.y;
-	}
+	const Rect16 &extent = _activePanel ? _activePanel->_window._extent : w->_extent;
+	_pickPos.x = _curMouseState.pos.x - extent.x;
+	_pickPos.y = _curMouseState.pos.y - extent.y;
 
 	//  Fill in the message to be sent to the various panels
 
 	_msg._pickAbsPos = _pickPos;
-	_msg._leftButton = _curMouseState.left ? 1 : 0;
-	_msg._rightButton = _curMouseState.right ? 1 : 0;
+	_msg._leftButton = bool(_curMouseState.left);
+	_msg._rightButton = bool(_curMouseState.right);
 	_msg._pointerEnter = 0;
 	_msg._pointerLeave = 0;
 	_msg._doubleClick = 0;
 	_msg._timeStamp = time;
 
-	if (((_curMouseState.left && !_leftDrag)	   // if left button hit
-		 || (_curMouseState.right && !_rightDrag)) // or right button hit
-		&& _activePanel != nullptr) {			   // and a panel is active
-		//  Then we have a button hit event. If the button hit
-		//  is occurring outside the panel, then it should be
-		//  de_selected.
+	const bool leftPressed = _curMouseState.left && !_leftDrag;
+	const bool rightPressed = _curMouseState.right && !_rightDrag;
+	if (!leftPressed && !rightPressed)
+		return;
 
-		if (_activePanel->_extent.ptInside(_pickPos) == false)
-			_activePanel->deactivate();
-	}
+	// A new click outside the active panel deselects it.
+	if (_activePanel && !_activePanel->_extent.ptInside(_pickPos))
+		_activePanel->deactivate();
 }
 
 void gToolBase::deliverMouseMove(const gMouseState &prevState) {
@@ -326,6 +320,16 @@ void gToolBase::updateMouseState(const Native::Event &event) {
 	}
 }
 
+void gToolBase::updateTooltipDelay(const gMouseState &prevState) {
+	//  Code for "Tool tip delay"
+	if (prevState.pos != _curMouseState.pos && prevState.left != _curMouseState.left &&
+		prevState.right != _curMouseState.right) {
+		_lastMouseMoveTime = _msg._timeStamp;
+		if (_mouseHintSet)
+			setMouseTextF(nullptr);
+	}
+}
+
 void gToolBase::handleMouse(Native::Event &event, uint32 time) {
 	if (event.type == Native::EVENT_FOCUSLOST) {
 		leavePanel();
@@ -359,13 +363,7 @@ void gToolBase::handleMouse(Native::Event &event, uint32 time) {
 		return;
 	}
 
-	//  Code for "Tool tip delay"
-	if (prevState.pos != _curMouseState.pos && prevState.left != _curMouseState.left &&
-		prevState.right != _curMouseState.right) {
-		_lastMouseMoveTime = _msg._timeStamp;
-		if (_mouseHintSet)
-			setMouseTextF(nullptr);
-	}
+	updateTooltipDelay(prevState);
 
 	//  If there is no active window, then do nothing.
 

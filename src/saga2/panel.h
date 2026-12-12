@@ -509,6 +509,7 @@ public:
 	}
 
 private:
+void updateTooltipDelay(const gMouseState &prevState);
 void prepareMouseMessage(gWindow *window, uint32 time);
 void deliverMouseMove(const gMouseState &previous);
 void pressMousePanel();

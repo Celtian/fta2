@@ -224,6 +224,10 @@ static bool aboveRippedRoof(const TilePoint &objCoords) {
 	return false;
 }
 
+static bool actorHiddenFromCenter(Actor *actor) {
+	return !isPlayerActor(actor) && !getCenterActor()->hasEffect(kActorSeeInvis);
+}
+
 void DisplayNode::drawObject() {
 	const int maxSpriteWidth = (g_vm->getGameId() == GID_FTA2) ? 32 : 320;
 	const int maxSpriteHeight = (g_vm->getGameId() == GID_FTA2) ? 120 : 320;
@@ -349,13 +353,11 @@ void DisplayNode::drawObject() {
 				return;
 			}
 
-			if (a->hasEffect(kActorInvisible)) {
-				if (!isPlayerActor(a) && !(getCenterActor()->hasEffect(kActorSeeInvis))) {
-					_hitBox.width = -1;
-					_hitBox.height = -1;
-					return;
-				}
-				ghostIt = true;
+			ghostIt = a->hasEffect(kActorInvisible);
+			if (ghostIt && actorHiddenFromCenter(a)) {
+				_hitBox.width = -1;
+				_hitBox.height = -1;
+				return;
 			}
 
 			updateObjectSight(a, [a](SenseInfo &info) {
@@ -468,6 +470,16 @@ void DisplayNode::drawObject() {
 //-----------------------------------------------------------------------
 //	Do mouse hit-test on objects
 
+static bool hitSpriteStrip(Sprite *sprite, bool flipped, Point16 point, int16 width) {
+	const int16 minX = MAX(0, point.x - 6);
+	const int16 maxX = MIN(width - 1, point.x + 6);
+	for (point.x = minX; point.x <= maxX; ++point.x) {
+		if (GetSpritePixel(sprite, flipped, point))
+			return true;
+	}
+	return false;
+}
+
 ObjectID pickObject(const StaticPoint32 &mouse, StaticTilePoint &objPos) {
 	DisplayNode *dn;
 	ObjectID result = Nothing;
@@ -533,28 +545,10 @@ ObjectID pickObject(const StaticPoint32 &mouse, StaticTilePoint &objPos) {
 			result = obj->thisID();
 			objPos.set(loc.u, loc.v, loc.z);
 			objPos.z += MAX(-spr->offset.y - testPoint.y, 0);
-		} else if (result == Nothing) { //  If no object found yet
-			Point16 testPoint2;
-			int16 minX, maxX;
-
-			//  Try checking a wider area for mouse hit
-
-			testPoint2.y = testPoint.y;
-			minX = MAX(0, testPoint.x - 6);
-			maxX = MIN(dn->_hitBox.width - 1, testPoint.x + 6);
-
-			//  scan a horizontal strip of the character for a hit.
-			//  If we find a hit, go ahead and set result anyway
-			//  If we later find a real hit, then it will overwrite
-			//  the results of this one.
-			for (testPoint2.x = minX; testPoint2.x <= maxX; testPoint2.x++) {
-				if (GetSpritePixel(spr, flipped, testPoint2)) {
-					result = obj->thisID();
-					objPos.set(loc.u, loc.v, loc.z);
-					objPos.z += MAX(-spr->offset.y - testPoint.y, 0);
-					break;
-				}
-			}
+		} else if (result == Nothing && hitSpriteStrip(spr, flipped, testPoint, dn->_hitBox.width)) {
+			result = obj->thisID();
+			objPos.set(loc.u, loc.v, loc.z);
+			objPos.z += MAX(-spr->offset.y - testPoint.y, 0);
 		}
 	}
 

@@ -1205,10 +1205,8 @@ PathResult PathRequest::findPath() {
 			visitNeighbor(qi, dir, centerTileCoords);
 		}
 
-		if ((gameTime - lastTick_) >= 4) {         // JEFFKLUDGE
-			if (_timeLimitExceeded())
-				return pathDone;
-		}
+		if ((gameTime - lastTick_) >= 4 && _timeLimitExceeded())
+			return pathDone;
 	}
 
 	return pathDone;

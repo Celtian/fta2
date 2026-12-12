@@ -913,11 +913,16 @@ static void OPL3_ProcessSlot(opl3_slot *slot, uint8_t fb)
  * so the transition sample runs the trivial path inside ProcessSlot, which
  * writes both. The remaining fields the trivial path writes (fbmod, eg_out,
  * pg_reset, pg_phase_out) are recomputed by every ProcessSlot tier. */
+static inline bool OPL3_HasSettledSilentEnvelope(const opl3_slot *slot)
+{
+    return OPL3_IsSilentKeyOff(slot) && slot->eg_gen == envelope_gen_num_release &&
+           OPL3_IsNonRhythmSlot(slot);
+}
+
 static inline void OPL3_ProcessSlotMaybeInline(opl3_slot *slot, uint8_t fb)
 {
-    if (OPL3_IsSilentKeyOff(slot) && slot->eg_gen == envelope_gen_num_release &&
-        OPL3_IsNonRhythmSlot(slot) && OPL3_HasZeroOutput(slot, fb) && slot->prout == 0 &&
-        OPL3_HasZeroModulation(slot) && OPL3_HasIdlePhase(slot))
+    if (OPL3_HasSettledSilentEnvelope(slot) && OPL3_HasZeroOutput(slot, fb) &&
+        slot->prout == 0 && OPL3_HasZeroModulation(slot) && OPL3_HasIdlePhase(slot))
     {
         return;
     }

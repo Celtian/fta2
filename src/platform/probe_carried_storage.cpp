@@ -156,320 +156,323 @@ void verifyCarriedStorage(const Path& output) {
     uint32 timestamp = g_platform->getMillis();
     int cases = 0, placements = 0, guards = 0, redraws = 0, scripts = 0, ui = 0, loads = 0;
     auto drain = [&] { drainStorageEvents(timestamp); };
+    auto verifyCase = [&](int wide, int sidebar, int brother) {
+        requireWide(vm->loadGameState(21) == kNoError, "cannot reset carried storage");
+        ConfMan.setBool("widescreen", bool(wide));
+        ConfMan.setBool("alternate_sidebar", bool(sidebar));
+        requestDisplayModeChange();
+        applyPendingDisplayMode();
+        setCenterBrother(brother);
+        updateContainerWindows();
+        auto actor = getCenterActor();
+        actor->setInterruptablity(true);
+        actor->stopMoving();
+        vm->_mTaskList->collectRetired();
+        auto existing = tangibleChildren(actor);
+        GameObject* child;
+        for (auto object : existing)
+            object->move(Location(0, 0, 1, ImportantLimbo));
+        auto create = [&](int proto, ObjectID parent, int row, int col, int amount = 1) {
+            auto object = GameObject::newObject();
+            requireWide(object != nullptr, "no spare object for carried storage");
+            object->setProtoNum(proto);
+            object->setExtra(amount);
+            object->move(Location(row, col, 1, parent));
+            return object;
+        };
+        // Creation order deliberately differs from visible slot order.
+        auto second = create(bagIndex, actor->thisID(), 0, 1);
+        auto first = create(bagIndex, actor->thisID(), 0, 0);
+        std::vector<GameObject*> fillers;
+        for (int slot = 2; slot < 9; ++slot)
+            fillers.push_back(create(fillerIndex, actor->thisID(), slot / 3, slot % 3));
+        auto nested = create(bagIndex, first->thisID(), 0, 0);
+        auto deepest = create(bagIndex, nested->thisID(), 0, 0);
+        auto source = create(352, actor->IDParent(), 0, 0);
+        const Location home(actor->getLocation(), actor->IDParent());
+        source->move(home);
+        auto ground = [&] { source->move(home); };
+        auto receive = [&](GameObject* item, int count = 1) {
+            const auto before = vm->_rnd->getSeed();
+            requireWide(item->dropOn(actor->thisID(), actor->thisID(), count),
+                        "carried storage rejected drop dispatch");
+            requireWide(vm->_rnd->getSeed() == before,
+                        "successful carried storage consumed RNG");
+            ++placements;
+        };
+        auto at = [&](GameObject* object, GameObject* parent) {
+            requireWide(
+                object->IDParent() == parent->thisID(),
+                String::format(
+                    "carried storage wrong destination: item=%u parent=%u expected=%u",
+                    object->thisID(), object->IDParent(), parent->thisID())
+                    .c_str());
+        };
+        auto fill = [&](GameObject* container) {
+            for (int row = 0; row < container->proto()->getMaxRows(); ++row)
+                for (int col = 0; col < container->proto()->getMaxCols(); ++col)
+                    create(fillerIndex, container->thisID(), row, col);
+        };
+        receive(source);
+        at(source, first);
+        requireWide(!first->isOpen(), "automatic storage opened a closed bag");
+        ++guards;
+        auto giver = getPlayerActorAddress((brother + 1) % 3)->getActor();
+        const auto giverSlot = giver->getFirstEmptySlot(source);
+        requireWide(giverSlot != Nowhere, "carried storage giver needs a source slot");
+        source->move(Location(giverSlot, giver->thisID()));
+        const auto transferSeed = vm->_rnd->getSeed();
+        requireWide(source->dropOn(giver->thisID(), actor->thisID()) &&
+                        vm->_rnd->getSeed() == transferSeed,
+                    "automatic brother-to-brother transfer failed or consumed RNG");
+        at(source, first);
+        ++placements;
+        ground();
+        // A free direct bag precedes a free nested bag, even under the first bag.
+        fill(first);
+        receive(source);
+        at(source, second);
+        ground();
+        fill(second);
+        receive(source);
+        at(source, nested);
+        ground();
+        fill(nested);
+        receive(source);
+        at(source, deepest);
+        ground();
+        first->setFlags(kObjectLocked, kObjectLocked);
+        // Both locked ancestors and their unlocked descendants are excluded.
+        second->setFlags(kObjectLocked, kObjectLocked);
+        source->dropOn(actor->thisID(), actor->thisID());
+        requireWide(isWorld(source->IDParent()), "locked tree received an item");
+        ++guards;
+        first->setFlags(0, kObjectLocked);
+        second->setFlags(0, kObjectLocked);
+        fill(deepest);
+        ground();
+        source->dropOn(actor->thisID(), actor->thisID());
+        requireWide(isWorld(source->IDParent()),
+                    "full carried tree did not retain ground fallback");
+        ++guards;
+        std::vector<GameObject*> lastRowItems;
+        ContainerIterator lastRow(deepest);
+        while (lastRow.next(&child) != Nothing)
+            lastRowItems.push_back(child);
+        for (auto object : lastRowItems)
+            object->move(Location(0, 0, 1, ImportantLimbo));
+        // Freeing the first main slot restores original ready-inventory precedence.
+        fillers.front()->move(Location(0, 0, 1, ImportantLimbo));
+        ground();
+        receive(source);
+        at(source, actor);
+        ground();
+        const auto originalMass = vm->_objectProtos[352]->mass;
+        vm->_objectProtos[352]->mass = 255;
+        source->dropOn(actor->thisID(), actor->thisID());
+        requireWide(isWorld(source->IDParent()),
+                    "rejected primary insertion entered a bag");
+        vm->_objectProtos[352]->mass = originalMass;
+        ++guards;
+        fillers.front()->move(Location(0, 2, 1, actor->thisID()));
+        ground();
+        // Preserve original merge/stack actions, including partial quantities.
+        auto coins = create(354, deepest->thisID(), 0, 0, 20);
+        auto incoming = create(354, actor->IDParent(), 0, 0, 30);
+        incoming->move(home);
+        receive(incoming, 5);
+        requireWide(coins->getExtra() == 25, "automatic partial merge lost quantity");
+        auto [remainder, remaining] = findRemainingCoins(coins->proto(), home);
+        requireWide(remaining == 25, "automatic partial merge lost its source remainder");
+        ++guards;
+        fillers[1]->move(Location(0, 0, 1, ImportantLimbo));
+        coins->move(Location(1, 0, 1, actor->thisID()));
+        receive(remainder, 5);
+        requireWide(coins->getExtra() == 30 && coins->IDParent() == actor->thisID(),
+                    "full main inventory did not prioritize its existing merge");
+        coins->move(Location(0, 0, 1, deepest->thisID()));
+        fillers[1]->move(Location(1, 0, 1, actor->thisID()));
+        ++guards;
+        auto ring = create(352, deepest->thisID(), 0, 1);
+        receive(source);
+        at(source, deepest);
+        requireWide(source->getLocation().z == 0 && ring->getLocation().z == 2,
+                    "automatic stacking bypassed the original stack action");
+        ground();
+        coins->setExtra(32765);
+        auto large = create(354, actor->IDParent(), 0, 0, 30);
+        large->move(home);
+        receive(large, 30);
+        at(large, deepest);
+        requireWide(large->getExtra() == 30 && coins->getExtra() == 32765 &&
+                        large->getLocation() != coins->getLocation(),
+                    "automatic merge overflow discarded coins");
+        ++guards;
+        // Reset full bags while keeping the two main-container slots fixed.
+        std::vector<GameObject*> temporary;
+        for (auto container : {first, second, nested, deepest}) {
+            ContainerIterator iter(container);
+            while (iter.next(&child) != Nothing)
+                temporary.push_back(child);
+        }
+        for (auto object : temporary)
+            object->move(Location(0, 0, 1, ImportantLimbo));
+        nested->move(Location(0, 0, 1, first->thisID()));
+        deepest->move(Location(0, 0, 1, nested->thisID()));
+        // A container cannot be stored inside itself or any of its descendants.
+        first->move(home);
+        auto ninth = create(fillerIndex, actor->thisID(), 0, 0);
+        receive(first);
+        at(first, second);
+        requireWide(first->IDParent() != nested->thisID() &&
+                        first->IDParent() != deepest->thisID(),
+                    "automatic storage formed a cycle");
+        ++guards;
+        first->move(Location(0, 0, 1, actor->thisID()));
+        ninth->move(Location(0, 0, 1, ImportantLimbo));
+        // Native capacity rejection must try the next bag, not recurse to the actor.
+        auto bulky = create(352, first->thisID(), 0, 1);
+        const auto oldBulk = vm->_objectProtos[352]->bulk;
+        vm->_objectProtos[352]->bulk = 4;
+        ground();
+        receive(source);
+        at(source, second);
+        vm->_objectProtos[352]->bulk = oldBulk;
+        bulky->move(Location(0, 0, 1, ImportantLimbo));
+        // Script decisions run before routing; a changed source stops all further trials.
+        ground();
+        for (int result : {kActionResultFailure, kActionResultSuccess}) {
+            ReceiveScriptFixture patch(actor, actor, Method_Actor_onReceive, result);
+            const auto before = source->_data;
+            const bool accepted = source->dropOn(actor->thisID(), actor->thisID());
+            requireWide(accepted == bool(result) && source->IDParent() == before.parentID &&
+                            source->getLocation() == before.location,
+                        "automatic storage bypassed the actor receive script");
+            ++scripts;
+        }
+        {
+            ReceiveScriptFixture patch(actor, first, Method_GameObject_onAcceptInsertion,
+                                       kActionResultFailure);
+            receive(source);
+            at(source, second);
+            ++scripts;
+        }
+        ground();
+        const auto oldHealth = source->_data.hitPoints;
+        {
+            ReceiveScriptFixture patch(actor, first, Method_GameObject_onAcceptInsertion,
+                                       kActionResultFailure, true);
+            receive(source);
+            requireWide(source->IDParent() == home._context &&
+                            source->_data.hitPoints == 42,
+                        "automatic storage retried a script-modified source");
+            ++scripts;
+        }
+        source->_data.hitPoints = oldHealth;
+        // Exercise both portrait panels through the original two-click UI dispatch.
+        auto node =
+            new ContainerNode(*vm->_cnm, first->thisID(), ContainerNode::kPhysicalType);
+        first->setFlags(kObjectOpen, kObjectOpen);
+        node->show();
+        node->getWindow()->setExtent(Rect16(30, 60, node->getWindow()->getExtent().width,
+                                            node->getWindow()->getExtent().height));
+        for (int group = 0; group < 2; ++group) {
+            if (group)
+                setControlPanelsToTrioMode();
+            else
+                setControlPanelsToIndividualMode(brother);
+            ground();
+            reDrawScreen();
+            vm->_mouseInfo->copyObject(source, GrabInfo::kIntDrop);
+            auto button = group ? portBtns[brother] : indivPortBtn;
+            const auto box = button->getExtent();
+            for (auto type : {SDL_EVENT_MOUSE_MOTION, SDL_EVENT_MOUSE_BUTTON_DOWN,
+                              SDL_EVENT_MOUSE_BUTTON_UP})
+                mouse(box.x + 8, box.y + 8, type);
+            drain();
+            requireWide(actor->_moveTask && !vm->_mouseInfo->getObject(),
+                        "portrait did not queue original transfer");
+            actor->_currentFacing =
+                (actor->getLocation() - actor->getLocation()).quickDir();
+            for (int frame = 0; frame < 64 && source->IDParent() == home._context; ++frame)
+                MotionTask::updatePositions();
+            at(source, first);
+            actor->setInterruptablity(true);
+            actor->stopMoving();
+            vm->_mTaskList->collectRetired();
+            updateContainerWindows();
+            updateIndicators();
+            const auto window = node->getWindow()->getExtent();
+            const auto grid = node->getView()->getExtent();
+            const int gx = window.x + grid.x, gy = window.y + grid.y;
+            const int width = std::min(int(grid.width), int(window.width) - grid.x);
+            const int height = std::min(int(grid.height), int(window.height) - grid.y);
+            const auto& view = *node->getView();
+            const auto location = source->getLocation();
+            const int ix =
+                gx + view._iconOrigin.x + location.v * (32 + view._iconSpacing.x);
+            const int iy =
+                gy + view._iconOrigin.y + location.u * (32 + view._iconSpacing.y);
+            const auto icon = region(ix, iy, 32, 32);
+            // Real motion updates the world too; render its normal frame before comparing
+            // gaps.
+            updateMainDisplay();
+            const auto before = region(gx, gy, width, height);
+            reDrawScreen();
+            requireWide(icon == region(ix, iy, 32, 32) &&
+                            before == region(gx, gy, width, height),
+                        "automatic storage grid redraw differs from full redraw");
+            ++ui;
+            ++redraws;
+        }
+        node->hide();
+        ground();
+        reDrawScreen();
+        Point16 projected;
+        TileToScreenCoords(actor->getLocation(), projected);
+        StaticTilePoint pickedPosition;
+        const auto hit = findCarriedStorageTarget(projected, actor->thisID(), pickedPosition);
+
+        requireWide(hit.x >= 0, "cannot locate receiving brother in map sprites");
+        vm->_mouseInfo->copyObject(source, GrabInfo::kIntDrop);
+        // The normal map loop refreshes this cache between input events.
+        pickedObject = actor->thisID();
+        vm->_mouseInfo->setDoable(true);
+        for (auto type : {SDL_EVENT_MOUSE_MOTION, SDL_EVENT_MOUSE_BUTTON_DOWN,
+                          SDL_EVENT_MOUSE_BUTTON_UP})
+            mouse(hit.x + displayLayout().mapX + fineScroll.x,
+                  hit.y + displayLayout().mapY + fineScroll.y, type);
+        drain();
+        requireWide(actor->_moveTask && !vm->_mouseInfo->getObject(),
+                    "map did not queue original transfer");
+        actor->_currentFacing = (actor->getLocation() - actor->getLocation()).quickDir();
+        for (int frame = 0; frame < 64 && source->IDParent() == home._context; ++frame)
+            MotionTask::updatePositions();
+        at(source, first);
+        actor->setInterruptablity(true);
+        actor->stopMoving();
+        vm->_mTaskList->collectRetired();
+        ++ui;
+        node->show();
+        updateContainerWindows();
+        reDrawScreen();
+        g_platform->capture(
+            output /
+            String::format("carried-storage-%d-%d-%d.ppm", wide, sidebar, brother).c_str());
+        const auto sourceID = source->thisID(), firstID = first->thisID();
+        requireWide(vm->saveGameState(22, "Carried storage fixture", false) == kNoError &&
+                        vm->loadGameState(22) == kNoError,
+                    "cannot reload carried storage");
+        requireWide(GameObject::objectAddress(sourceID)->IDParent() == firstID,
+                    "save/load changed automatic storage");
+        ++loads;
+        ++cases;
+    };
+
     for (int wide = 0; wide < 2; ++wide)
         for (int sidebar = 0; sidebar < 2; ++sidebar)
-            for (int brother = 0; brother < 3; ++brother) {
-                requireWide(vm->loadGameState(21) == kNoError, "cannot reset carried storage");
-                ConfMan.setBool("widescreen", bool(wide));
-                ConfMan.setBool("alternate_sidebar", bool(sidebar));
-                requestDisplayModeChange();
-                applyPendingDisplayMode();
-                setCenterBrother(brother);
-                updateContainerWindows();
-                auto actor = getCenterActor();
-                actor->setInterruptablity(true);
-                actor->stopMoving();
-                vm->_mTaskList->collectRetired();
-                auto existing = tangibleChildren(actor);
-                GameObject* child;
-                for (auto object : existing)
-                    object->move(Location(0, 0, 1, ImportantLimbo));
-                auto create = [&](int proto, ObjectID parent, int row, int col, int amount = 1) {
-                    auto object = GameObject::newObject();
-                    requireWide(object != nullptr, "no spare object for carried storage");
-                    object->setProtoNum(proto);
-                    object->setExtra(amount);
-                    object->move(Location(row, col, 1, parent));
-                    return object;
-                };
-                // Creation order deliberately differs from visible slot order.
-                auto second = create(bagIndex, actor->thisID(), 0, 1);
-                auto first = create(bagIndex, actor->thisID(), 0, 0);
-                std::vector<GameObject*> fillers;
-                for (int slot = 2; slot < 9; ++slot)
-                    fillers.push_back(create(fillerIndex, actor->thisID(), slot / 3, slot % 3));
-                auto nested = create(bagIndex, first->thisID(), 0, 0);
-                auto deepest = create(bagIndex, nested->thisID(), 0, 0);
-                auto source = create(352, actor->IDParent(), 0, 0);
-                const Location home(actor->getLocation(), actor->IDParent());
-                source->move(home);
-                auto ground = [&] { source->move(home); };
-                auto receive = [&](GameObject* item, int count = 1) {
-                    const auto before = vm->_rnd->getSeed();
-                    requireWide(item->dropOn(actor->thisID(), actor->thisID(), count),
-                                "carried storage rejected drop dispatch");
-                    requireWide(vm->_rnd->getSeed() == before,
-                                "successful carried storage consumed RNG");
-                    ++placements;
-                };
-                auto at = [&](GameObject* object, GameObject* parent) {
-                    requireWide(
-                        object->IDParent() == parent->thisID(),
-                        String::format(
-                            "carried storage wrong destination: item=%u parent=%u expected=%u",
-                            object->thisID(), object->IDParent(), parent->thisID())
-                            .c_str());
-                };
-                auto fill = [&](GameObject* container) {
-                    for (int row = 0; row < container->proto()->getMaxRows(); ++row)
-                        for (int col = 0; col < container->proto()->getMaxCols(); ++col)
-                            create(fillerIndex, container->thisID(), row, col);
-                };
-                receive(source);
-                at(source, first);
-                requireWide(!first->isOpen(), "automatic storage opened a closed bag");
-                ++guards;
-                auto giver = getPlayerActorAddress((brother + 1) % 3)->getActor();
-                const auto giverSlot = giver->getFirstEmptySlot(source);
-                requireWide(giverSlot != Nowhere, "carried storage giver needs a source slot");
-                source->move(Location(giverSlot, giver->thisID()));
-                const auto transferSeed = vm->_rnd->getSeed();
-                requireWide(source->dropOn(giver->thisID(), actor->thisID()) &&
-                                vm->_rnd->getSeed() == transferSeed,
-                            "automatic brother-to-brother transfer failed or consumed RNG");
-                at(source, first);
-                ++placements;
-                ground();
-                // A free direct bag precedes a free nested bag, even under the first bag.
-                fill(first);
-                receive(source);
-                at(source, second);
-                ground();
-                fill(second);
-                receive(source);
-                at(source, nested);
-                ground();
-                fill(nested);
-                receive(source);
-                at(source, deepest);
-                ground();
-                first->setFlags(kObjectLocked, kObjectLocked);
-                // Both locked ancestors and their unlocked descendants are excluded.
-                second->setFlags(kObjectLocked, kObjectLocked);
-                source->dropOn(actor->thisID(), actor->thisID());
-                requireWide(isWorld(source->IDParent()), "locked tree received an item");
-                ++guards;
-                first->setFlags(0, kObjectLocked);
-                second->setFlags(0, kObjectLocked);
-                fill(deepest);
-                ground();
-                source->dropOn(actor->thisID(), actor->thisID());
-                requireWide(isWorld(source->IDParent()),
-                            "full carried tree did not retain ground fallback");
-                ++guards;
-                std::vector<GameObject*> lastRowItems;
-                ContainerIterator lastRow(deepest);
-                while (lastRow.next(&child) != Nothing)
-                    lastRowItems.push_back(child);
-                for (auto object : lastRowItems)
-                    object->move(Location(0, 0, 1, ImportantLimbo));
-                // Freeing the first main slot restores original ready-inventory precedence.
-                fillers.front()->move(Location(0, 0, 1, ImportantLimbo));
-                ground();
-                receive(source);
-                at(source, actor);
-                ground();
-                const auto originalMass = vm->_objectProtos[352]->mass;
-                vm->_objectProtos[352]->mass = 255;
-                source->dropOn(actor->thisID(), actor->thisID());
-                requireWide(isWorld(source->IDParent()),
-                            "rejected primary insertion entered a bag");
-                vm->_objectProtos[352]->mass = originalMass;
-                ++guards;
-                fillers.front()->move(Location(0, 2, 1, actor->thisID()));
-                ground();
-                // Preserve original merge/stack actions, including partial quantities.
-                auto coins = create(354, deepest->thisID(), 0, 0, 20);
-                auto incoming = create(354, actor->IDParent(), 0, 0, 30);
-                incoming->move(home);
-                receive(incoming, 5);
-                requireWide(coins->getExtra() == 25, "automatic partial merge lost quantity");
-                auto [remainder, remaining] = findRemainingCoins(coins->proto(), home);
-                requireWide(remaining == 25, "automatic partial merge lost its source remainder");
-                ++guards;
-                fillers[1]->move(Location(0, 0, 1, ImportantLimbo));
-                coins->move(Location(1, 0, 1, actor->thisID()));
-                receive(remainder, 5);
-                requireWide(coins->getExtra() == 30 && coins->IDParent() == actor->thisID(),
-                            "full main inventory did not prioritize its existing merge");
-                coins->move(Location(0, 0, 1, deepest->thisID()));
-                fillers[1]->move(Location(1, 0, 1, actor->thisID()));
-                ++guards;
-                auto ring = create(352, deepest->thisID(), 0, 1);
-                receive(source);
-                at(source, deepest);
-                requireWide(source->getLocation().z == 0 && ring->getLocation().z == 2,
-                            "automatic stacking bypassed the original stack action");
-                ground();
-                coins->setExtra(32765);
-                auto large = create(354, actor->IDParent(), 0, 0, 30);
-                large->move(home);
-                receive(large, 30);
-                at(large, deepest);
-                requireWide(large->getExtra() == 30 && coins->getExtra() == 32765 &&
-                                large->getLocation() != coins->getLocation(),
-                            "automatic merge overflow discarded coins");
-                ++guards;
-                // Reset full bags while keeping the two main-container slots fixed.
-                std::vector<GameObject*> temporary;
-                for (auto container : {first, second, nested, deepest}) {
-                    ContainerIterator iter(container);
-                    while (iter.next(&child) != Nothing)
-                        temporary.push_back(child);
-                }
-                for (auto object : temporary)
-                    object->move(Location(0, 0, 1, ImportantLimbo));
-                nested->move(Location(0, 0, 1, first->thisID()));
-                deepest->move(Location(0, 0, 1, nested->thisID()));
-                // A container cannot be stored inside itself or any of its descendants.
-                first->move(home);
-                auto ninth = create(fillerIndex, actor->thisID(), 0, 0);
-                receive(first);
-                at(first, second);
-                requireWide(first->IDParent() != nested->thisID() &&
-                                first->IDParent() != deepest->thisID(),
-                            "automatic storage formed a cycle");
-                ++guards;
-                first->move(Location(0, 0, 1, actor->thisID()));
-                ninth->move(Location(0, 0, 1, ImportantLimbo));
-                // Native capacity rejection must try the next bag, not recurse to the actor.
-                auto bulky = create(352, first->thisID(), 0, 1);
-                const auto oldBulk = vm->_objectProtos[352]->bulk;
-                vm->_objectProtos[352]->bulk = 4;
-                ground();
-                receive(source);
-                at(source, second);
-                vm->_objectProtos[352]->bulk = oldBulk;
-                bulky->move(Location(0, 0, 1, ImportantLimbo));
-                // Script decisions run before routing; a changed source stops all further trials.
-                ground();
-                for (int result : {kActionResultFailure, kActionResultSuccess}) {
-                    ReceiveScriptFixture patch(actor, actor, Method_Actor_onReceive, result);
-                    const auto before = source->_data;
-                    const bool accepted = source->dropOn(actor->thisID(), actor->thisID());
-                    requireWide(accepted == bool(result) && source->IDParent() == before.parentID &&
-                                    source->getLocation() == before.location,
-                                "automatic storage bypassed the actor receive script");
-                    ++scripts;
-                }
-                {
-                    ReceiveScriptFixture patch(actor, first, Method_GameObject_onAcceptInsertion,
-                                               kActionResultFailure);
-                    receive(source);
-                    at(source, second);
-                    ++scripts;
-                }
-                ground();
-                const auto oldHealth = source->_data.hitPoints;
-                {
-                    ReceiveScriptFixture patch(actor, first, Method_GameObject_onAcceptInsertion,
-                                               kActionResultFailure, true);
-                    receive(source);
-                    requireWide(source->IDParent() == home._context &&
-                                    source->_data.hitPoints == 42,
-                                "automatic storage retried a script-modified source");
-                    ++scripts;
-                }
-                source->_data.hitPoints = oldHealth;
-                // Exercise both portrait panels through the original two-click UI dispatch.
-                auto node =
-                    new ContainerNode(*vm->_cnm, first->thisID(), ContainerNode::kPhysicalType);
-                first->setFlags(kObjectOpen, kObjectOpen);
-                node->show();
-                node->getWindow()->setExtent(Rect16(30, 60, node->getWindow()->getExtent().width,
-                                                    node->getWindow()->getExtent().height));
-                for (int group = 0; group < 2; ++group) {
-                    if (group)
-                        setControlPanelsToTrioMode();
-                    else
-                        setControlPanelsToIndividualMode(brother);
-                    ground();
-                    reDrawScreen();
-                    vm->_mouseInfo->copyObject(source, GrabInfo::kIntDrop);
-                    auto button = group ? portBtns[brother] : indivPortBtn;
-                    const auto box = button->getExtent();
-                    for (auto type : {SDL_EVENT_MOUSE_MOTION, SDL_EVENT_MOUSE_BUTTON_DOWN,
-                                      SDL_EVENT_MOUSE_BUTTON_UP})
-                        mouse(box.x + 8, box.y + 8, type);
-                    drain();
-                    requireWide(actor->_moveTask && !vm->_mouseInfo->getObject(),
-                                "portrait did not queue original transfer");
-                    actor->_currentFacing =
-                        (actor->getLocation() - actor->getLocation()).quickDir();
-                    for (int frame = 0; frame < 64 && source->IDParent() == home._context; ++frame)
-                        MotionTask::updatePositions();
-                    at(source, first);
-                    actor->setInterruptablity(true);
-                    actor->stopMoving();
-                    vm->_mTaskList->collectRetired();
-                    updateContainerWindows();
-                    updateIndicators();
-                    const auto window = node->getWindow()->getExtent();
-                    const auto grid = node->getView()->getExtent();
-                    const int gx = window.x + grid.x, gy = window.y + grid.y;
-                    const int width = std::min(int(grid.width), int(window.width) - grid.x);
-                    const int height = std::min(int(grid.height), int(window.height) - grid.y);
-                    const auto& view = *node->getView();
-                    const auto location = source->getLocation();
-                    const int ix =
-                        gx + view._iconOrigin.x + location.v * (32 + view._iconSpacing.x);
-                    const int iy =
-                        gy + view._iconOrigin.y + location.u * (32 + view._iconSpacing.y);
-                    const auto icon = region(ix, iy, 32, 32);
-                    // Real motion updates the world too; render its normal frame before comparing
-                    // gaps.
-                    updateMainDisplay();
-                    const auto before = region(gx, gy, width, height);
-                    reDrawScreen();
-                    requireWide(icon == region(ix, iy, 32, 32) &&
-                                    before == region(gx, gy, width, height),
-                                "automatic storage grid redraw differs from full redraw");
-                    ++ui;
-                    ++redraws;
-                }
-                node->hide();
-                ground();
-                reDrawScreen();
-                Point16 projected;
-                TileToScreenCoords(actor->getLocation(), projected);
-                StaticTilePoint pickedPosition;
-                const auto hit = findCarriedStorageTarget(projected, actor->thisID(), pickedPosition);
-
-                requireWide(hit.x >= 0, "cannot locate receiving brother in map sprites");
-                vm->_mouseInfo->copyObject(source, GrabInfo::kIntDrop);
-                // The normal map loop refreshes this cache between input events.
-                pickedObject = actor->thisID();
-                vm->_mouseInfo->setDoable(true);
-                for (auto type : {SDL_EVENT_MOUSE_MOTION, SDL_EVENT_MOUSE_BUTTON_DOWN,
-                                  SDL_EVENT_MOUSE_BUTTON_UP})
-                    mouse(hit.x + displayLayout().mapX + fineScroll.x,
-                          hit.y + displayLayout().mapY + fineScroll.y, type);
-                drain();
-                requireWide(actor->_moveTask && !vm->_mouseInfo->getObject(),
-                            "map did not queue original transfer");
-                actor->_currentFacing = (actor->getLocation() - actor->getLocation()).quickDir();
-                for (int frame = 0; frame < 64 && source->IDParent() == home._context; ++frame)
-                    MotionTask::updatePositions();
-                at(source, first);
-                actor->setInterruptablity(true);
-                actor->stopMoving();
-                vm->_mTaskList->collectRetired();
-                ++ui;
-                node->show();
-                updateContainerWindows();
-                reDrawScreen();
-                g_platform->capture(
-                    output /
-                    String::format("carried-storage-%d-%d-%d.ppm", wide, sidebar, brother).c_str());
-                const auto sourceID = source->thisID(), firstID = first->thisID();
-                requireWide(vm->saveGameState(22, "Carried storage fixture", false) == kNoError &&
-                                vm->loadGameState(22) == kNoError,
-                            "cannot reload carried storage");
-                requireWide(GameObject::objectAddress(sourceID)->IDParent() == firstID,
-                            "save/load changed automatic storage");
-                ++loads;
-                ++cases;
-            }
+            for (int brother = 0; brother < 3; ++brother)
+                verifyCase(wide, sidebar, brother);
     requireWide(vm->loadGameState(21) == kNoError, "cannot restore carried storage");
     for (size_t index = protoCount; index < vm->_objectProtos.size(); ++index)
         delete vm->_objectProtos[index];

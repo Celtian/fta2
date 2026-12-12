@@ -167,31 +167,20 @@ void gPort::fillRect(const Rect16 r) {
 	sect.x += _origin.x;                     // apply origin translate
 	sect.y += _origin.y;
 
-	if (!sect.empty()) {                    // if result is non-empty
-		uint8 *addr = _baseRow + sect.y * _rowMod + sect.x;
+	if (sect.empty())
+		return;
 
-		if (_drawMode == kDrawModeComplement) { // Complement drawing mode
-			for (int h = sect.height;
-			        h > 0;
-			        h--,
-			        addr += _rowMod) {
-				uint16  w = sect.width;
-				uint8   *put = addr;
+	uint8 *addr = _baseRow + sect.y * _rowMod + sect.x;
+	if (_drawMode != kDrawModeComplement) {
+		_FillRect(addr, _rowMod, sect.width, sect.height, _fgPen);
+		return;
+	}
 
-				while (w--) *put++ ^= _fgPen;
-			}
-		} else {
-			_FillRect(addr, _rowMod, sect.width, sect.height, _fgPen);
-			/*
-			            for (int h = sect.height;
-			                 h > 0;
-			                 h--,
-			                    addr += _rowMod)
-			            {
-			                memset( addr, _fgPen, sect.width );
-			            }
-			*/
-		}
+	for (int h = sect.height; h > 0; --h, addr += _rowMod) {
+		uint16 width = sect.width;
+		uint8 *pixel = addr;
+		while (width--)
+			*pixel++ ^= _fgPen;
 	}
 }
 
@@ -593,31 +582,22 @@ void gPort::bltPixels(const gPixelMap &src, int src_x, int src_y, int dst_x, int
 	src_line = src._data + src_y * src._size.x + src_x;
 	dst_line = _baseRow + (sect.y + _origin.y) * _rowMod + sect.x + _origin.x;
 
-	if (_drawMode == kDrawModeMatte) { // Matte drawing mode
-		for (int h = sect.height; h > 0; h--, src_line += src._size.x, dst_line += _rowMod) {
-			uint8 *src_ptr = src_line, *dst_ptr = dst_line;
-
-			blitMatteRow(src_ptr, dst_ptr, sect.width);
-		}
-	} else if (_drawMode == kDrawModeColor) { // Color drawing mode
-		// Draws single color, except where
-		for (int h = sect.height; // src pixels are transparent
-			 h > 0; h--, src_line += src._size.x, dst_line += _rowMod) {
-			uint8 *src_ptr = src_line, *dst_ptr = dst_line;
-
-			blitColorRow<false>(src_ptr, dst_ptr, sect.width, _fgPen);
-		}
-	} else if (_drawMode == kDrawModeReplace) { // Replacement drawing mode
-		for (int h = sect.height; h > 0; h--, src_line += src._size.x, dst_line += _rowMod) {
+	for (int h = sect.height; h > 0; --h, src_line += src._size.x, dst_line += _rowMod) {
+		switch (_drawMode) {
+		case kDrawModeMatte:
+			blitMatteRow(src_line, dst_line, sect.width);
+			break;
+		case kDrawModeColor:
+			blitColorRow<false>(src_line, dst_line, sect.width, _fgPen);
+			break;
+		case kDrawModeReplace:
 			memcpy(dst_line, src_line, sect.width);
-		}
-	} else if (_drawMode == kDrawModeComplement) { // Complement drawing mode
-		// Inverts pixels, except where
-		for (int h = sect.height; // src is transparent
-			 h > 0; h--, src_line += src._size.x, dst_line += _rowMod) {
-			uint8 *src_ptr = src_line, *dst_ptr = dst_line;
-
-			blitColorRow<true>(src_ptr, dst_ptr, sect.width, _fgPen);
+			break;
+		case kDrawModeComplement:
+			blitColorRow<true>(src_line, dst_line, sect.width, _fgPen);
+			break;
+		default:
+			return;
 		}
 	}
 }

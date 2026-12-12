@@ -197,6 +197,22 @@ void enableBGLoop() {
 //-----------------------------------------------------------------------
 // Main loop selection routine - called from Tile.cpp
 
+static void findNearestMetaTileSound(MetaTileIterator &iter, const TilePoint &center,
+                                    TilePoint &distance, metaTileNoise &loopID) {
+	TilePoint position;
+	for (MetaTilePtr tile = iter.first(&position); tile; tile = iter.next(&position)) {
+		const metaTileNoise sound = getSound(tile);
+		if (!sound)
+			continue;
+
+		TilePoint offset = position - center;
+		if (offset.magnitude() < distance.magnitude()) {
+			distance = offset;
+			loopID = sound;
+		}
+	}
+}
+
 void setAreaSound(const TilePoint &) {
 	g_vm->_grandMasterFTA->_pct = (g_vm->_grandMasterFTA->_pct + 1) % 8;
 	if (g_vm->_grandMasterFTA->_pct != 0)
@@ -206,7 +222,6 @@ void setAreaSound(const TilePoint &) {
 		return;
 	}
 			TilePoint baseCoords = centerActorCoords() >> kTileUVShift;
-			TilePoint       mtPos;
 			metaTileNoise   loopID = 0;
 			uint32 ss = 0;
 			Point32 themePos;
@@ -216,27 +231,13 @@ void setAreaSound(const TilePoint &) {
 				regn.max = baseCoords + ((AudVec * r) << kPlatShift) ; ///kTileUVSize;
 				regn.min = baseCoords - ((AudVec * r) << kPlatShift); ///kTileUVSize;
 				MetaTileIterator    mIter(g_vm->_currentMapNum, regn);
-				int i = 0;
 
 				TilePoint       dist = AudVec * r << (kPlatShift + 1);
 				dist = dist << 4;
+				findNearestMetaTileSound(mIter, baseCoords, dist, loopID);
 				themePos.x = dist.u;
 				themePos.y = dist.v;
-				MetaTilePtr     mt = mIter.first(&mtPos);
-				while (mt) {
-					i++;
-					if (getSound(mt)) {
-						TilePoint thisDist = mtPos - baseCoords;
-						if (thisDist.magnitude() < dist.magnitude()) {
-							dist = thisDist;
-							loopID = getSound(mt);
-							themePos.x = thisDist.u;
-							themePos.y = thisDist.v;
-						}
-					}
-					mt = mIter.next(&mtPos);
-				}
-				for (i = 0; i < AUXTHEMES; i++) {
+				for (int i = 0; i < AUXTHEMES; i++) {
 					if (!g_vm->_grandMasterFTA->_aats[i].active)
 						continue;
 					Location loc = getCenterActor()->notGetWorldLocation();

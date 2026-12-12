@@ -95,6 +95,7 @@ struct DocumentCursorProbe {
     void wheelCapture(const char* name);
     void wheelChecks();
     void openDocument();
+    void checkCreditsPages(int before, int after);
     void prepareCycle(int cycle);
     void prepare();
     void tick();
@@ -134,6 +135,7 @@ struct ContainerEscapeProbe {
 };
 
 struct MapShortcutProbe {
+    void doubleClickMap();
     HotKeysProbe controls;
     std::array<Saga2::GameObject*, 3> maps{};
     std::array<std::vector<byte>, 3> pages;

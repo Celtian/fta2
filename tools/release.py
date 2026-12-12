@@ -76,18 +76,22 @@ def commit_version_changes(root, tag, originals, changes):
         raise
 
 
-def prepare_version(root, part, dry_run=False):
-    version, originals, changes = version_changes(root, part)
-    tag = "v" + version
-    if dry_run:
-        return (f"Would update CMakeLists.txt and README.md, commit and tag {tag}, "
-                "and enable repository-local push.followTags; no push")
+def validate_version_preparation(root, tag):
     if Path(git(root, "rev-parse", "--show-toplevel")).resolve() != root.resolve():
         raise ValueError("Run version preparation from the project Git repository")
     if git(root, "status", "--porcelain", "--untracked-files=normal"):
         raise ValueError("Commit or stash working-tree changes before preparing a version")
     if git(root, "tag", "--list", tag):
         raise ValueError(f"Tag already exists: {tag}")
+
+
+def prepare_version(root, part, dry_run=False):
+    version, originals, changes = version_changes(root, part)
+    tag = "v" + version
+    if dry_run:
+        return (f"Would update CMakeLists.txt and README.md, commit and tag {tag}, "
+                "and enable repository-local push.followTags; no push")
+    validate_version_preparation(root, tag)
     commit_version_changes(root, tag, originals, changes)
     try:
         git(root, "tag", "-a", tag, "-m", f"Community Edition {version} development alpha")

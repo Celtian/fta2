@@ -211,6 +211,28 @@ void MapShortcutProbe::modalTick() {
     }
 }
 
+void MapShortcutProbe::doubleClickMap() {
+    controls.require(bag->open(Saga2::getCenterActorID()), "cannot open map bag");
+    Saga2::updateContainerWindows();
+    controls.require(bagNode() && bagNode()->getWindow(), "map bag has no window");
+    parent = bagNode()->getWindow();
+    auto view = bagNode()->getView();
+    auto box = view->getExtent();
+    bool found = false;
+    for (int y = 0; y < box.height && !found; y += 2) {
+        for (int x = 0; x < box.width; x += 2) {
+            if (view->pickObjectID(Saga2::Point16(x, y)) == maps[cycle / 2]->thisID()) {
+                g_platform->delayMillis(400);
+                controls.clickAt(parent, box.x + x, box.y + y);
+                controls.clickAt(parent, box.x + x, box.y + y);
+                found = true;
+                break;
+            }
+        }
+    }
+    controls.require(found, "cannot locate map icon for inventory double-click");
+}
+
 void MapShortcutProbe::tick() {
     controls.require(
         ++ticks < 600,
@@ -253,25 +275,7 @@ void MapShortcutProbe::tick() {
             controls.require(!bag->isOpen(), "map bag should initially be closed");
             HotKeysProbe::key(SDLK_G);
         } else {
-            controls.require(bag->open(Saga2::getCenterActorID()), "cannot open map bag");
-            Saga2::updateContainerWindows();
-            controls.require(bagNode() && bagNode()->getWindow(), "map bag has no window");
-            parent = bagNode()->getWindow();
-            auto view = bagNode()->getView();
-            auto box = view->getExtent();
-            bool found = false;
-            for (int y = 0; y < box.height && !found; y += 2) {
-                for (int x = 0; x < box.width; x += 2) {
-                    if (view->pickObjectID(Saga2::Point16(x, y)) == maps[cycle / 2]->thisID()) {
-                        g_platform->delayMillis(400);
-                        controls.clickAt(parent, box.x + x, box.y + y);
-                        controls.clickAt(parent, box.x + x, box.y + y);
-                        found = true;
-                        break;
-                    }
-                }
-            }
-            controls.require(found, "cannot locate map icon for inventory double-click");
+            doubleClickMap();
         }
         inventory = inventoryState();
         break;

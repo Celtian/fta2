@@ -411,6 +411,11 @@ int16 ProtaganistSensor::getType() {
 //----------------------------------------------------------------------
 //	Determine if the object can sense what it's looking for
 
+static bool actorCanSeeTarget(GameObject *observer, GameObject *target) {
+	return underSameRoof(observer, target)
+	       && lineOfSight(observer, target, kTerrainTransparent);
+}
+
 bool ProtaganistSensor::check(SenseInfo &info, uint32 senseFlags) {
 	static PlayerActorID    playerActorIDs[] = {
 		FTA_JULIAN,
@@ -450,9 +455,7 @@ bool ProtaganistSensor::check(SenseInfo &info, uint32 senseFlags) {
 
 		//  Skip if we're checking for an actor and the protagonist is
 		//  not in sight or not under the same roof
-		if (objIsActor
-		        && (!underSameRoof(getObject(), protag)
-		            ||  !lineOfSight(getObject(), protag, kTerrainTransparent)))
+		if (objIsActor && !actorCanSeeTarget(getObject(), protag))
 			continue;
 
 		info.sensedObject = protag;
@@ -514,9 +517,7 @@ bool ObjectSensor::check(SenseInfo &info, uint32 senseFlags) {
 
 		//  Skip if we're checking for an actor and the protagonist is
 		//  not in sight or not under the same roof
-		if (objIsActor
-		        && (!underSameRoof(getObject(), objToTest)
-		            ||  !lineOfSight(getObject(), objToTest, kTerrainTransparent)))
+		if (objIsActor && !actorCanSeeTarget(getObject(), objToTest))
 			continue;
 
 		info.sensedObject = objToTest;

@@ -551,8 +551,9 @@ ActiveItem *WorldMapData::findHashedInstance(TilePoint &tp, int16 group) {
 	int16 hashVal = (((tp.u + tp.z) << 4) + tp.v + (group << 2)) % ARRAYSIZE(instHash);
 
 	for (ActiveItem *ai = instHash[hashVal]; ai; ai = ai->_nextHash) {
-		if (ai->_data.instance.u == tp.u && ai->_data.instance.v == tp.v &&
-		    ai->_data.instance.h == tp.z && ai->_data.instance.groupID == group)
+		const auto &instance = ai->_data.instance;
+		const bool sameTile = instance.u == tp.u && instance.v == tp.v && instance.h == tp.z;
+		if (sameTile && instance.groupID == group)
 			return ai;
 	}
 

@@ -210,3 +210,10 @@ The minimum-7.2 pass gives Nuked OPL3's melodic rhythm-register path an early
 return. It preserves channel setup and drum key update order. The SAGA2 changes
 simplify existing container, sensing, combat and rendering routines while
 retaining their upstream licence notices and source revision.
+
+
+The minimum-7.3 pass moves `GTextWrap` from the imported `gtext.cpp` to
+`gtext_wrap.cpp` with its original notice. Other local changes factor sensing,
+sprite picking, sector updates, and rendering. The Nuked OPL3 silent-slot
+predicate and the Shorten header skip loop use named helpers with the original
+evaluation and read order.

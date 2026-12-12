@@ -69,12 +69,15 @@ class LocalizedNamePlate : public GfxCompImage {
 		int destination, layer;
 		byte color;
 	};
+	static bool isAcutePixel(int x, int y) {
+		return (y == 2 && x >= 4) || (y == 3 && x >= 3 && x <= 4);
+	}
 	static bool letterInk(const std::vector<byte> &source, const Letter &letter, int x, int y) {
 		bool ink = source[y * 65 + letter.x + x] == 10;
 		// P supplies F's stem and crossbars; remove its bowl sides.
 		if (letter.isF && (y == 5 || y == 6) && x >= 2)
 			ink = false;
-		if (letter.acute && ((y == 2 && x >= 4) || (y == 3 && x >= 3 && x <= 4)))
+		if (letter.acute && isAcutePixel(x, y))
 			ink = true;
 		return ink;
 	}
