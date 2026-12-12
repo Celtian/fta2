@@ -281,34 +281,32 @@ bool castSpell(GameObject *enactor, GameObject *target, SkillProto *spell) {
 
 //-----------------------------------------------------------------------
 // implement a spell at a location
+static bool paySpellCost(GameObject *enactor, SpellStuff &spell) {
+	const auto mana = static_cast<ActorManaID>(spell.getManaType());
+	const auto cost = spell.getManaAmt();
+	if (!isActor(enactor))
+		return enactor->deductCharge(mana, cost);
+
+	auto *actor = static_cast<Actor *>(enactor);
+	if (!actor->takeMana(mana, cost)) {
+		const Location location(actor->getLocation(), actor->IDParent());
+		Saga2::playSoundAt(MKTAG('S', 'P', 'L', spellFailSound), location);
+		return false;
+	}
+	PlayerActorID player;
+	if (actorIDToPlayerID(enactor->thisID(), player))
+		getPlayerActorAddress(player)->skillAdvance(kSkillIDSpellcraft, cost / 10);
+	return true;
+}
+
 bool implementSpell(GameObject *enactor, Location   &target, SkillProto *spell) {
 	SpellID s = spell->getSpellID();
 	SpellStuff &sProto = spellBook[s];
 
 	assert(sProto.shouldTarget(kSpellApplyLocation));
 
-	ActorManaID ami = (ActorManaID)(sProto.getManaType());
-
-	if (isActor(enactor)) {
-		Actor *a = (Actor *) enactor;
-		bool r = a->takeMana(ami, sProto.getManaAmt());
-		if (!r) {
-			Location cal = Location(a->getLocation(), a->IDParent());
-			Saga2::playSoundAt(MKTAG('S', 'P', 'L', spellFailSound), cal);
-			return false;
-		}
-		PlayerActorID       playerID;
-
-		if (actorIDToPlayerID(enactor->thisID(), playerID)) {
-			PlayerActor     *player = getPlayerActorAddress(playerID);
-
-			player->skillAdvance(kSkillIDSpellcraft, sProto.getManaAmt() / 10);
-		}
-	} else {
-		if (!enactor->deductCharge(ami, sProto.getManaAmt())) {
-			return false;
-		}
-	}
+	if (!paySpellCost(enactor, sProto))
+		return false;
 
 	g_vm->_activeSpells->add(new SpellInstance(GetOwner(enactor), target, sProto.getDisplayID()));
 	sProto.playSound(enactor);
@@ -327,28 +325,8 @@ bool implementSpell(GameObject *enactor, ActiveItem *target, SkillProto *spell) 
 	assert(sProto.shouldTarget(kSpellApplyTAG));
 	assert(target->_data.itemType == kActiveTypeInstance);
 
-	ActorManaID ami = (ActorManaID)(sProto.getManaType());
-
-	if (isActor(enactor)) {
-		Actor *a = (Actor *) enactor;
-		bool r = a->takeMana(ami, sProto.getManaAmt());
-		if (!r) {
-			Location cal = Location(a->getLocation(), a->IDParent());
-			Saga2::playSoundAt(MKTAG('S', 'P', 'L', spellFailSound), cal);
-			return false;
-		}
-		PlayerActorID       playerID;
-
-		if (actorIDToPlayerID(enactor->thisID(), playerID)) {
-			PlayerActor     *player = getPlayerActorAddress(playerID);
-
-			player->skillAdvance(kSkillIDSpellcraft, sProto.getManaAmt() / 10);
-		}
-	} else {
-		if (!enactor->deductCharge(ami, sProto.getManaAmt())) {
-			return false;
-		}
-	}
+	if (!paySpellCost(enactor, sProto))
+		return false;
 
 	g_vm->_activeSpells->add(new SpellInstance(GetOwner(enactor), l, sProto.getDisplayID()));
 	sProto.playSound(enactor);
@@ -365,28 +343,8 @@ bool implementSpell(GameObject *enactor, GameObject *target, SkillProto *spell) 
 		return implementSpell(enactor, l, spell);
 	assert(sProto.shouldTarget(kSpellApplyObject));
 
-	ActorManaID ami = (ActorManaID)(sProto.getManaType());
-
-	if (isActor(enactor)) {
-		Actor *a = (Actor *) enactor;
-		bool r = a->takeMana(ami, sProto.getManaAmt());
-		if (!r) {
-			Location cal = Location(a->getLocation(), a->IDParent());
-			Saga2::playSoundAt(MKTAG('S', 'P', 'L', spellFailSound), cal);
-			return false;
-		}
-		PlayerActorID       playerID;
-
-		if (actorIDToPlayerID(enactor->thisID(), playerID)) {
-			PlayerActor     *player = getPlayerActorAddress(playerID);
-
-			player->skillAdvance(kSkillIDSpellcraft, sProto.getManaAmt() / 10);
-		}
-	} else {
-		if (!enactor->deductCharge(ami, sProto.getManaAmt())) {
-			return false;
-		}
-	}
+	if (!paySpellCost(enactor, sProto))
+		return false;
 
 	g_vm->_activeSpells->add(new SpellInstance(GetOwner(enactor), target, sProto.getDisplayID()));
 	sProto.playSound(enactor);

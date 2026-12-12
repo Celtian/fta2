@@ -315,6 +315,7 @@ private:
 	}
 
 	void ballisticAction();
+	void landAfterImpact(TilePoint &location, TilePoint oldVelocity);
 	struct WalkState;
 	bool prepareWalk(WalkState &state);
 	void findWalkTarget(WalkState &state);
@@ -353,6 +354,7 @@ private:
 
 	//  Defensive combat actions
 	int16 startDefenseAnimation(int16 action, bool anyDirection, uint8 facing, int16 fallback);
+	void parryAction(int16 action, int16 fallback);
 	void twoHandedParryAction();
 	void oneHandedParryAction();
 	void shieldParryAction();
@@ -360,6 +362,8 @@ private:
 	void dodgeAction();
 
 	//  Other combat actions
+	void updateDefenseAnimationAvailability(const Actor &actor);
+	void reactToHit(int16 action, int16 fallback, bool testLandingHeight);
 	void acceptHitAction();
 	void fallDownAction();
 

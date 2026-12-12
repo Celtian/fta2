@@ -336,36 +336,29 @@ void CDocument::pointerDrag(gPanelMessage &msg) {
 }
 
 bool CDocument::pointerHit(gPanelMessage &msg) {
-	Point16 pos     = msg._pickPos;
+	Point16 pos = msg._pickPos;
 	updateCursor(pos, msg._inPanel);
 
-	if (msg._inPanel && Rect16(0, 0, _extent.width, _extent.height).ptInside(pos)) {
-		gEvent ev;
-		if (_app.orientation == kPageOrientVertical) {
-			// find out which end of the book we're on
-			if (pos.y < _extent.height / 2)   cmdDocumentUp(ev); //gotoPage( _currentPage - _app.numPages );
-			else                            cmdDocumentDn(ev); //gotoPage( _currentPage + _app.numPages );
-		} else {
-			// find out which side of the book we're on
-			if (pos.x < _extent.width / 2)    cmdDocumentLt(ev); //gotoPage( _currentPage - _app.numPages );
-			else                            cmdDocumentRt(ev); //gotoPage( _currentPage + _app.numPages );
-		}
-	} else {
-		// mouse hit outside book area, close book
-		gWindow         *win;
-		requestInfo     *ri;
-
-		win = getWindow();      // get the window pointer
-		ri = win ? (requestInfo *)win->_userData : nullptr;
-
-		if (ri) {
-			ri->running = 0;
-			ri->result  = _id;
-
+	if (!msg._inPanel || !Rect16(0, 0, _extent.width, _extent.height).ptInside(pos)) {
+		gWindow *window = getWindow();
+		auto *request = window ? static_cast<requestInfo *>(window->_userData) : nullptr;
+		if (request != nullptr) {
+			request->running = 0;
+			request->result = _id;
 			setMouseImage(kMouseArrowImage, 0, 0);
 		}
+		activate(kEventMouseDown);
+		return true;
 	}
 
+	gEvent event;
+	if (_app.orientation == kPageOrientVertical) {
+		const auto pageCommand = pos.y < _extent.height / 2 ? &CDocument::cmdDocumentUp : &CDocument::cmdDocumentDn;
+		(this->*pageCommand)(event);
+	} else {
+		const auto pageCommand = pos.x < _extent.width / 2 ? &CDocument::cmdDocumentLt : &CDocument::cmdDocumentRt;
+		(this->*pageCommand)(event);
+	}
 	activate(kEventMouseDown);
 	return true;
 }

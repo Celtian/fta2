@@ -361,20 +361,18 @@ bool isWorld(GameObject *obj) {
 //  returns the address of the object based on the ID, and this
 //  includes accounting for actors and worlds.
 
+template <typename Object>
+static GameObject *addressInObjectList(Object *list, int index, int count, ObjectID id) {
+	if (index >= count)
+		error("Invalid object ID: %d", id);
+	return list != nullptr ? &list[index] : nullptr;
+}
+
 GameObject *GameObject::objectAddress(ObjectID id) {
-	if (isObject(id)) {
-		if (id >= objectCount)
-			error("Invalid object ID: %d", id);
-
-		return objectList != nullptr ? &objectList[id] : nullptr;
-	}
-
-	if (isWorld(id)) {
-		if (id - WorldBaseID >= worldCount)
-			error("Invalid object ID: %d", id);
-
-		return worldList != nullptr ? &worldList[id - WorldBaseID] : nullptr;
-	}
+	if (isObject(id))
+		return addressInObjectList(objectList, id, objectCount, id);
+	if (isWorld(id))
+		return addressInObjectList(worldList, id - WorldBaseID, worldCount, id);
 
 	if (id - ActorBaseID >= kActorCount)
 		error("Invalid object ID: %d!", id);
@@ -789,6 +787,13 @@ void GameObject::recharge() {
 }
 
 // take a charge
+static Actor *manaChargeOwner(GameObject &item, const ProtoObj &prototype) {
+	if (prototype.maxCharges != 0)
+		return nullptr;
+	GameObject *owner = item.parent();
+	return isActor(owner) ? static_cast<Actor *>(owner) : nullptr;
+}
+
 bool GameObject::deductCharge(ActorManaID manaID, uint16 manaCost) {
 	ProtoObj *po = GameObject::protoAddress(thisID());
 	assert(po);
@@ -802,13 +807,8 @@ bool GameObject::deductCharge(ActorManaID manaID, uint16 manaCost) {
 		return true;
 	}
 
-	if (po->maxCharges == 0) {
-		GameObject *parentObj = parent();
-
-		if (isActor(parentObj)) {
-			return ((Actor *)parentObj)->takeMana(manaID, manaCost);
-		}
-	}
+	if (Actor *owner = manaChargeOwner(*this, *po))
+		return owner->takeMana(manaID, manaCost);
 
 	if (_data.bParam == 0) {
 		// not enough mana to use item
@@ -835,13 +835,8 @@ bool GameObject::hasCharge(ActorManaID manaID, uint16 manaCost) {
 		return true;
 	}
 
-	if (po->maxCharges == 0) {
-		GameObject *parentObj = parent();
-
-		if (isActor(parentObj)) {
-			return ((Actor *)parentObj)->hasMana(manaID, manaCost);
-		}
-	}
+	if (Actor *owner = manaChargeOwner(*this, *po))
+		return owner->hasMana(manaID, manaCost);
 
 	if (_data.bParam == 0) {
 		// not enough mana to use item

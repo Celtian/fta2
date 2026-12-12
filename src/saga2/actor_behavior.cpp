@@ -233,16 +233,15 @@ void Actor::handleDamageTaken(uint8 damage) {
 	if (!testsDamageMorale())
 		return;
 	if (_flags & kAFAfraid) {
-		//  Let's give monsters a small chance of regaining their courage
+		//  Give frightened actors a small chance of regaining their courage.
 		if ((uint16)g_vm->_rnd->getRandomNumber(0xffff) <= 0x3fff)
 			_flags &= ~kAFAfraid;
-	} else {
-		uint32 moraleBase = damageMoraleThreshold(*this, damage, combatBehavior);
-
-		//  Test this actor's morale
-		if ((uint16)g_vm->_rnd->getRandomNumber(0xffff) <= moraleBase)
-			_flags |= kAFAfraid;
+		return;
 	}
+
+	const uint32 morale = damageMoraleThreshold(*this, damage, combatBehavior);
+	if ((uint16)g_vm->_rnd->getRandomNumber(0xffff) <= morale)
+		_flags |= kAFAfraid;
 }
 
 //-----------------------------------------------------------------------
@@ -396,12 +395,15 @@ void Actor::bandWith(Actor *newLeader) {
 
 	//  Add this actor and all of the old followers to the new
 	//  leader's followers.
-	if (newLeader->addFollower(this)) {
-		_leader = newLeader;
-
-		for (i = 0; i < oldFollowerCount; i++)
-			oldFollowers[i]->bandWith(newLeader);
+	if (!newLeader->addFollower(this)) {
+		delete[] oldFollowers;
+		evaluateNeeds();
+		return;
 	}
+
+	_leader = newLeader;
+	for (i = 0; i < oldFollowerCount; i++)
+		oldFollowers[i]->bandWith(newLeader);
 
 	delete[] oldFollowers;
 

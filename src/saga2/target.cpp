@@ -96,41 +96,36 @@ int32 targetArchiveSize(const Target *t) {
 
 //  Insert a location into a TargetLocationArray, using a simple
 //  insertion sort
-void insertLocation(
-    const TilePoint &tp,
-    int16 dist,
-    TargetLocationArray &tla) {
-	int16   i = tla.locs;
+// Keep the nearest results in distance order, preserving the order of ties.
+template <typename Target>
+struct NearestTargetBuffer {
+	Target *targets;
+	int16 *distances;
+	int16 &count;
+	int16 capacity;
+};
 
-	//  If there are no locations in the array place this location in
-	//  the first element
-	if (i == 0) {
-		tla.locs = 1;
-		tla.locArray[0] = tp;
-		tla.distArray[0] = dist;
-	} else {
-		//  Search for a position to place the location
-		if (dist < tla.distArray[i - 1]) {
-			if (i < tla.size) {
-				tla.locArray[i] = tla.locArray[i - 1];
-				tla.distArray[i] = tla.distArray[i - 1];
-			}
-			i--;
+template <typename Target>
+static void insertNearestTarget(NearestTargetBuffer<Target> buffer, Target target, int16 distance) {
+	auto &[targets, distances, count, capacity] = buffer;
+	int16 index = count;
+	while (index > 0 && distance < distances[index - 1]) {
+		if (index < capacity) {
+			targets[index] = targets[index - 1];
+			distances[index] = distances[index - 1];
 		}
-
-		while (i > 0 && dist < tla.distArray[i - 1]) {
-			tla.locArray[i] = tla.locArray[i - 1];
-			tla.distArray[i] = tla.distArray[i - 1];
-			i--;
-		}
-
-		if (i < tla.size) {
-			//  Place the location in the array
-			if (tla.locs < tla.size) tla.locs++;
-			tla.locArray[i] = tp;
-			tla.distArray[i] = dist;
-		}
+		--index;
 	}
+	if (index >= capacity)
+		return;
+	if (count < capacity)
+		++count;
+	targets[index] = target;
+	distances[index] = distance;
+}
+
+void insertLocation(const TilePoint &point, int16 distance, TargetLocationArray &array) {
+	insertNearestTarget({array.locArray, array.distArray, array.locs, array.size}, point, distance);
 }
 
 /* ===================================================================== *
@@ -220,112 +215,51 @@ int16 LocationTarget::where(
    TileTarget member functions
  * ===================================================================== */
 
-TilePoint TileTarget::where(GameWorld *world, const TilePoint &tp) const {
-	uint16              bestDist = maxuint16;
-	TileInfo   *ti;
-	TilePoint           tileCoords,
-	                    bestTCoords = Nowhere;
-	TileRegion          tileReg;
-	StandingTileInfo    sti;
+template <typename Matches, typename Visit>
+static void visitTileTargets(GameWorld *world, const TilePoint &center, Matches matches, Visit visit) {
+	TileRegion region;
+	region.min.u = (center.u - kMaxTileDist) >> kTileUVShift;
+	region.max.u = (center.u + kMaxTileDist - 1 + kTileUVMask) >> kTileUVShift;
+	region.min.v = (center.v - kMaxTileDist) >> kTileUVShift;
+	region.max.v = (center.v + kMaxTileDist - 1 + kTileUVMask) >> kTileUVShift;
 
-	//  Compute the tile region to search
-	tileReg.min.u = (tp.u - kMaxTileDist) >> kTileUVShift;
-	tileReg.max.u = (tp.u + kMaxTileDist - 1 + kTileUVMask)
-	                >>  kTileUVShift;
-	tileReg.min.v = (tp.v - kMaxTileDist) >> kTileUVShift;
-	tileReg.max.v = (tp.v + kMaxTileDist - 1 + kTileUVMask)
-	                >>  kTileUVShift;
+	TileIterator iterator(world->_mapNum, region);
+	TilePoint point;
+	StandingTileInfo surface;
+	for (auto *tile = iterator.first(&point, &surface); tile != nullptr;
+	     tile = iterator.next(&point, &surface)) {
+		if (!matches(surface))
+			continue;
 
-	TileIterator        tIter(world->_mapNum, tileReg);
-
-	//  Get the first tile in tile region
-	ti = tIter.first(&tileCoords, &sti);
-	while (ti != nullptr) {
-		//  If this has the tile ID we are looking for
-		if (isTarget(sti)) {
-			uint16  dist;
-
-			tileCoords.u <<= kTileUVShift;
-			tileCoords.v <<= kTileUVShift;
-
-			//  Compute point on tile closest to center location
-			tileCoords.u =  clamp(
-			                    tileCoords.u,
-			                    tp.u,
-			                    tileCoords.u + kTileUVSize - 1);
-			tileCoords.v =  clamp(
-			                    tileCoords.v,
-			                    tp.v,
-			                    tileCoords.v + kTileUVSize - 1);
-			tileCoords.z = sti.surfaceHeight;
-
-			dist = (tileCoords - tp).quickHDistance();
-
-			if (dist < bestDist) {
-				bestTCoords = tileCoords;
-				bestDist = dist;
-			}
-		}
-
-		//  Get the next tile in tile region
-		ti = tIter.next(&tileCoords, &sti);
+		point.u <<= kTileUVShift;
+		point.v <<= kTileUVShift;
+		point.u = clamp(point.u, center.u, point.u + kTileUVSize - 1);
+		point.v = clamp(point.v, center.v, point.v + kTileUVSize - 1);
+		point.z = surface.surfaceHeight;
+		const uint16 distance = (point - center).quickHDistance();
+		visit(point, distance);
 	}
-
-	return bestTCoords;
 }
 
-int16 TileTarget::where(
-    GameWorld *world,
-    const TilePoint &tp,
-    TargetLocationArray &tla) const {
-	TileInfo   *ti;
-	TilePoint           tileCoords;
-	TileRegion          tileReg;
-	StandingTileInfo    sti;
+TilePoint TileTarget::where(GameWorld *world, const TilePoint &center) const {
+	uint16 bestDistance = maxuint16;
+	TilePoint best = Nowhere;
+	visitTileTargets(world, center, [&](StandingTileInfo &surface) { return isTarget(surface); },
+	                 [&](const TilePoint &point, uint16 distance) {
+		                 if (distance < bestDistance) {
+			                 best = point;
+			                 bestDistance = distance;
+		                 }
+	                 });
+	return best;
+}
 
-	//  Compute the tile region to search
-	tileReg.min.u = (tp.u - kMaxTileDist) >> kTileUVShift;
-	tileReg.max.u = (tp.u + kMaxTileDist - 1 + kTileUVMask)
-	                >>  kTileUVShift;
-	tileReg.min.v = (tp.v - kMaxTileDist) >> kTileUVShift;
-	tileReg.max.v = (tp.v + kMaxTileDist - 1 + kTileUVMask)
-	                >>  kTileUVShift;
-
-	TileIterator        tIter(world->_mapNum, tileReg);
-
-	//  Get the first tile in tile region
-	ti = tIter.first(&tileCoords, &sti);
-	while (ti != nullptr) {
-		//  Determine if this tile has tile ID we're looking
-		//  for
-		if (isTarget(sti)) {
-			uint16  dist;
-
-			tileCoords.u <<= kTileUVShift;
-			tileCoords.v <<= kTileUVShift;
-
-			//  Compute point on tile closest to center location
-			tileCoords.u =  clamp(
-			                    tileCoords.u,
-			                    tp.u,
-			                    tileCoords.u + kTileUVSize - 1);
-			tileCoords.v =  clamp(
-			                    tileCoords.v,
-			                    tp.v,
-			                    tileCoords.v + kTileUVSize - 1);
-			tileCoords.z = sti.surfaceHeight;
-
-			dist = (tileCoords - tp).quickHDistance();
-
-			//  Insert the location into the array
-			insertLocation(tileCoords, dist, tla);
-		}
-
-		//  Get the next tile in tile region
-		ti = tIter.next(&tileCoords, &sti);
-	}
-
-	return tla.locs;
+int16 TileTarget::where(GameWorld *world, const TilePoint &center, TargetLocationArray &targets) const {
+	visitTileTargets(world, center, [&](StandingTileInfo &surface) { return isTarget(surface); },
+	                 [&](const TilePoint &point, uint16 distance) {
+		                 insertLocation(point, distance, targets);
+	                 });
+	return targets.locs;
 }
 
 /* ===================================================================== *
@@ -451,109 +385,63 @@ bool TilePropertyTarget::isTarget(StandingTileInfo &sti) const {
    MetaTileTarget member functions
  * ===================================================================== */
 
-TilePoint MetaTileTarget::where(
-    GameWorld *world,
-    const TilePoint &tp) const {
-	uint16              bestDist = maxuint16;
-	MetaTile   *mt;
-	TilePoint           metaCoords,
-	                    bestMCoords = Nowhere;
-	TileRegion          tileReg;
+template <typename Matches, typename Visit>
+static void visitMetaTileTargets(int16 map, const TilePoint &center, TilePoint &point,
+                                 Matches matches, Visit visit) {
+	TileRegion region;
+	region.min.u = (center.u - kMaxMetaDist) >> kTileUVShift;
+	region.max.u = (center.u + kMaxMetaDist + kTileUVMask) >> kTileUVShift;
+	region.min.v = (center.v - kMaxMetaDist) >> kTileUVShift;
+	region.max.v = (center.v + kMaxMetaDist + kTileUVMask) >> kTileUVShift;
 
-	//  Determine the tile region to search
-	tileReg.min.u = (tp.u - kMaxMetaDist) >> kTileUVShift;
-	tileReg.max.u = (tp.u + kMaxMetaDist + kTileUVMask)
-	                >>  kTileUVShift;
-	tileReg.min.v = (tp.v - kMaxMetaDist) >> kTileUVShift;
-	tileReg.max.v = (tp.v + kMaxMetaDist + kTileUVMask)
-	                >>  kTileUVShift;
+	MetaTileIterator iterator(map, region);
+	for (MetaTile *tile = iterator.first(&point); tile != nullptr; tile = iterator.next(&point)) {
+		if (!matches(tile, point))
+			continue;
 
-	MetaTileIterator    mIter(world->_mapNum, tileReg);
-
-	//  get the first metatile in region
-	mt = mIter.first(&metaCoords);
-	while (mt != nullptr) {
-		if (isTarget(mt, world->_mapNum, metaCoords)) {
-			uint16  dist;
-
-			metaCoords.u <<= kTileUVShift;
-			metaCoords.v <<= kTileUVShift;
-
-			//  Determine point on metatile closest to center point
-			metaCoords.u =  clamp(
-			                    metaCoords.u,
-			                    tp.u,
-			                    metaCoords.u + metaTileUVSize - 1);
-			metaCoords.v =  clamp(
-			                    metaCoords.v,
-			                    tp.v,
-			                    metaCoords.v + metaTileUVSize - 1);
-
-			dist = (metaCoords - tp).quickHDistance();
-
-			if (dist < bestDist) {
-				bestMCoords = metaCoords;
-				bestDist = dist;
-			}
-		}
-		//  Get the next metatile in region
-		mt = mIter.next(&metaCoords);
+		point.u <<= kTileUVShift;
+		point.v <<= kTileUVShift;
+		point.u = clamp(point.u, center.u, point.u + metaTileUVSize - 1);
+		point.v = clamp(point.v, center.v, point.v + metaTileUVSize - 1);
+		visit(point);
 	}
-
-	if (bestMCoords == Nowhere) return Nowhere;
-
-	metaCoords.z = tp.z;
-	return metaCoords;
 }
 
-int16 MetaTileTarget::where(
-    GameWorld *world,
-    const TilePoint &tp,
-    TargetLocationArray &tla) const {
-	MetaTile   *mt;
-	TilePoint           metaCoords;
-	TileRegion          tileReg;
+TilePoint MetaTileTarget::where(GameWorld *world, const TilePoint &center) const {
+	uint16 bestDistance = maxuint16;
+	TilePoint best = Nowhere;
+	TilePoint candidate;
+	visitMetaTileTargets(world->_mapNum, center, candidate,
+	                     [&](MetaTile *tile, const TilePoint &point) {
+		                     return isTarget(tile, world->_mapNum, point);
+	                     },
+	                     [&](const TilePoint &point) {
+		                     const uint16 distance = (point - center).quickHDistance();
+		                     if (distance < bestDistance) {
+			                     best = point;
+			                     bestDistance = distance;
+		                     }
+	                     });
+	if (best == Nowhere)
+		return Nowhere;
 
-	//  Compute the tile region to search
-	tileReg.min.u = (tp.u - kMaxMetaDist) >> kTileUVShift;
-	tileReg.max.u = (tp.u + kMaxMetaDist + kTileUVMask)
-	                >>  kTileUVShift;
-	tileReg.min.v = (tp.v - kMaxMetaDist) >> kTileUVShift;
-	tileReg.max.v = (tp.v + kMaxMetaDist + kTileUVMask)
-	                >>  kTileUVShift;
+	// Preserve the original single-result query's iterator coordinates after a match.
+	candidate.z = center.z;
+	return candidate;
+}
 
-	MetaTileIterator    mIter(world->_mapNum, tileReg);
-
-	//  Get the first metatile in tile region
-	mt = mIter.first(&metaCoords);
-	while (mt != nullptr) {
-		if (isTarget(mt, world->_mapNum, metaCoords)) {
-			uint16  dist;
-
-			metaCoords.u <<= kTileUVShift;
-			metaCoords.v <<= kTileUVShift;
-
-			metaCoords.z = tp.z;
-
-			//  Compute point on metatile closest to center
-			//  point
-			metaCoords.u = clamp(metaCoords.u,
-			                     tp.u,
-			                     metaCoords.u + metaTileUVSize - 1);
-			metaCoords.v = clamp(metaCoords.v,
-			                     tp.v,
-			                     metaCoords.v + metaTileUVSize - 1);
-
-			dist = (metaCoords - tp).quickHDistance();
-
-			insertLocation(metaCoords, dist, tla);
-		}
-
-		//  Get the next metatile in tile region
-		mt = mIter.next(&metaCoords);
-	}
-
-	return tla.locs;
+int16 MetaTileTarget::where(GameWorld *world, const TilePoint &center, TargetLocationArray &targets) const {
+	TilePoint candidate;
+	visitMetaTileTargets(world->_mapNum, center, candidate,
+	                     [&](MetaTile *tile, const TilePoint &point) {
+		                     return isTarget(tile, world->_mapNum, point);
+	                     },
+	                     [&](TilePoint &point) {
+		                     point.z = center.z;
+		                     const uint16 distance = (point - center).quickHDistance();
+		                     insertLocation(point, distance, targets);
+	                     });
+	return targets.locs;
 }
 
 /* ===================================================================== *
@@ -691,39 +579,8 @@ bool MetaTilePropertyTarget::isTarget(
 //  These are recursive functions used to fill a target array
 //  by inspecting an object and all of the objects contained in
 //  that object
-static void insertTargetObject(GameObject *objPtr, int16 dist, TargetObjectArray &toa) {
-	int16 i = toa.objs;
-
-	//  If there are no objects in the array place this object in
-	//  the first element
-	if (i == 0) {
-		toa.objs = 1;
-		toa.objArray[0] = objPtr;
-		toa.distArray[0] = dist;
-	} else {
-		//  Search for a position to place the object
-		if (dist < toa.distArray[i - 1]) {
-			if (i < toa.size) {
-				toa.objArray[i] = toa.objArray[i - 1];
-				toa.distArray[i] = toa.distArray[i - 1];
-			}
-			i--;
-		}
-
-		while (i > 0 && dist < toa.distArray[i - 1]) {
-			toa.objArray[i] = toa.objArray[i - 1];
-			toa.distArray[i] = toa.distArray[i - 1];
-			i--;
-		}
-
-		if (i < toa.size) {
-			//  Place the object in the array
-			if (toa.objs < toa.size)
-				toa.objs++;
-			toa.objArray[i] = objPtr;
-			toa.distArray[i] = dist;
-		}
-	}
+static void insertTargetObject(GameObject *object, int16 distance, TargetObjectArray &array) {
+	insertNearestTarget({array.objArray, array.distArray, array.objs, array.size}, object, distance);
 }
 
 void ObjectTarget::searchObject(GameObject *objPtr, int16 dist, TargetObjectArray &toa) const {

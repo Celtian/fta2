@@ -390,6 +390,12 @@ struct ActiveSectorMask {
 	uint8 &bits;
 	int16 &remaining;
 };
+static bool regionsShareSectors(const TileRegion &first, const TileRegion &second) {
+	if (second.min.u >= first.max.u || first.min.u >= second.max.u)
+		return false;
+	return second.min.v < first.max.v && first.min.v < second.max.v;
+}
+
 static void maskActiveRegionOverlap(const ActiveRegionBounds &currentRegion,
 									const ActiveRegionBounds &prevRegion,
 									const TilePoint &currentRegionSize, ActiveSectorMask mask) {
@@ -398,10 +404,7 @@ static void maskActiveRegionOverlap(const ActiveRegionBounds &currentRegion,
 	//  Determine if the current region and the previous region
 	//  overlap.
 	if (currentRegion._worldID != prevRegion._worldID ||
-		prevRegion._region.min.u >= currentRegion._region.max.u ||
-		currentRegion._region.min.u >= prevRegion._region.max.u ||
-		prevRegion._region.min.v >= currentRegion._region.max.v ||
-		currentRegion._region.min.v >= prevRegion._region.max.v)
+	    !regionsShareSectors(currentRegion._region, prevRegion._region))
 		return;
 
 	TileRegion intersection;

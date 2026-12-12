@@ -208,6 +208,13 @@ def audit_review(translations: dict, journal: dict) -> dict:
     return {"review_missing": missing, "review_invalid": invalid}
 
 
+def matches_source(translation: dict, original: dict) -> bool:
+    if translation["source_sha256"] != original["source_sha256"]:
+        return False
+    return (translation["status"] == "preserve" or
+            TOKENS.findall(translation["text"]) == original["tokens"])
+
+
 def audit(paths: list[Path], evidence: dict, journal: dict | None = None) -> dict:
     translations = unique_object([(key, value) for path in paths
                                   for key, value in read_catalog(path).items()])
@@ -216,8 +223,7 @@ def audit(paths: list[Path], evidence: dict, journal: dict | None = None) -> dic
         value = translations.get(key)
         if value is None:
             missing.append(key)
-        elif (value["source_sha256"] != original["source_sha256"] or
-              (value["status"] != "preserve" and TOKENS.findall(value["text"]) != original["tokens"])):
+        elif not matches_source(value, original):
             invalid.append(key)
         elif value["status"] == "draft":
             drafts.append(key)

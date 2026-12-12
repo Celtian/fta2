@@ -15,6 +15,15 @@ class InventoryProbe {
     ObjectID itemID = Nothing;
     const decltype(gameFrameHook) hook = gameFrameHook;
     int wheelChecks = 0, placeholders = 0, redraws = 0, options = 0, clocks = 0;
+    struct WheelPosition {
+        int gridX, gridY, iconX, iconY;
+    };
+    void checkScrollPosition(const ContainerView& view, int expected);
+    void verifyWheelGuards(ContainerWindow* window, ContainerView& view,
+                           const WheelPosition& position);
+    void verifyCoveredWheel(ContainerWindow* window, ContainerView& view,
+                            const WheelPosition& position);
+    void closeDecoration(ContainerWindow* window, int wide, int sidebar, int decoration);
     void verifyDecoration(int wide, int sidebar, int decoration);
     struct OptionsState {
         int phase = -3;
@@ -27,6 +36,10 @@ class InventoryProbe {
     void tickOptionsHelp(OptionsState& state, ModalWindow* dialog);
     void tickOptionsDialog(OptionsState& state);
     void verifyOptions(int wide, int sidebar, int pregame);
+    void findFixtureObjects();
+    void prepareFixture();
+    void verifyLayout(int wide, int sidebar);
+    void verifySaveAndLoad(int wide, int sidebar);
     void verifyClock(int wide, int sidebar, int sample);
 
   public:

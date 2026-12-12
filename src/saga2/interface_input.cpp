@@ -423,53 +423,42 @@ APPFUNC(cmdBulkInd) {
 	}
 }
 
-APPFUNC(cmdManaInd) {
-	if (ev.eventType == kEventMouseMove) {
-		if (ev.value != GfxCompImage::kLeave) {
-			const int BUF_SIZE = 64;
-			char textBuffer[BUF_SIZE];
-			int manaType = -1;
-			int numManaRegions = ManaIndicator->getNumManaRegions();
-			int i;
-			int curMana = 0, baseMana = 0;
-			PlayerActor *player = g_vm->_playerList[getCenterActorPlayerID()];
-			ActorAttributes *stats = player->getEffStats();
-			ActorAttributes baseStatsRef = player->getBaseStats();
-			Point16 pos = ev.mouse;
-
-			pos.x += ManaIndicator->getExtent().x;
-			pos.y += ManaIndicator->getExtent().y;
-
-			for (i = 0; i < numManaRegions; i++) {
-				Rect16 regionRect = ManaIndicator->getManaRegionRect(i);
-
-				if (regionRect.ptInside(pos)) {
-					manaType = i;
-					break;
-				}
-			}
-
-			if (manaType != -1) {
-				curMana = stats->mana(clamp(0, manaType, numManaRegions));
-				baseMana = baseStatsRef.mana(clamp(0, manaType, numManaRegions));
-			}
-
-			const char *(*labels[])() = {+[] { return RED_MANA; },	 +[] { return ORANGE_MANA; },
-										 +[] { return YELLOW_MANA; }, +[] { return GREEN_MANA; },
-										 +[] { return BLUE_MANA; },	+[] { return VIOLET_MANA; }};
-			if (manaType == -1) {
-				textBuffer[0] = textBuffer[1] = 0;
-			} else if (manaType >= 0 && manaType < 6) {
-				Native::sprintf_s(textBuffer, "%s %d/%d", labels[manaType](), curMana, baseMana);
-			} else {
-				assert(false);
-			}
-
-			// set the text in the cursor
-			g_vm->_mouseInfo->setText(textBuffer);
-		} else
-			g_vm->_mouseInfo->setText(nullptr);
+static int manaRegionAt(Point16 position, int regions) {
+	position.x += ManaIndicator->getExtent().x;
+	position.y += ManaIndicator->getExtent().y;
+	for (int i = 0; i < regions; ++i) {
+		if (ManaIndicator->getManaRegionRect(i).ptInside(position))
+			return i;
 	}
+	return -1;
+}
+
+APPFUNC(cmdManaInd) {
+	if (ev.eventType != kEventMouseMove)
+		return;
+	if (ev.value == GfxCompImage::kLeave) {
+		g_vm->_mouseInfo->setText(nullptr);
+		return;
+	}
+
+	char text[64]{};
+	const int regions = ManaIndicator->getNumManaRegions();
+	PlayerActor *player = g_vm->_playerList[getCenterActorPlayerID()];
+	ActorAttributes *effective = player->getEffStats();
+	ActorAttributes base = player->getBaseStats();
+	const int mana = manaRegionAt(ev.mouse, regions);
+	const char *(*labels[])() = {+[] { return RED_MANA; },    +[] { return ORANGE_MANA; },
+	                             +[] { return YELLOW_MANA; }, +[] { return GREEN_MANA; },
+	                             +[] { return BLUE_MANA; },   +[] { return VIOLET_MANA; }};
+	if (mana >= 0) {
+		const int index = clamp(0, mana, regions);
+		const int current = effective->mana(index);
+		const int maximum = base.mana(index);
+		assert(mana < 6);
+		if (mana < 6)
+			Native::sprintf_s(text, "%s %d/%d", labels[mana](), current, maximum);
+	}
+	g_vm->_mouseInfo->setText(text);
 }
 
 } // namespace Saga2

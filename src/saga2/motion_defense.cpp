@@ -58,59 +58,30 @@ int16 MotionTask::startDefenseAnimation(int16 action, bool anyDirection, uint8 f
 	return frames;
 }
 
-void MotionTask::twoHandedParryAction() {
+void MotionTask::parryAction(int16 action, int16 fallback) {
 	if (_flags & kMfReset) {
-		Actor *a = (Actor *)_object;
-		int16 animationFrames;
+		auto *actor = static_cast<Actor *>(_object);
+		_direction = (_d.attacker->getLocation() - actor->getLocation()).quickDir();
+		if (action == kActionParryHigh)
+			_combatMotionType = kOneHandedParryHigh;
 
-		_direction = (_d.attacker->getLocation() - a->getLocation()).quickDir();
-
-		animationFrames = startDefenseAnimation(kActionTwoHandParry, false, _direction, 2);
-
-		a->setActionPoints(computeTurnFrames(a->_currentFacing, _direction) + animationFrames + 1);
-
+		const int16 frames = startDefenseAnimation(action, false, _direction, fallback);
+		actor->setActionPoints(computeTurnFrames(actor->_currentFacing, _direction) + frames + 1);
 		_flags &= ~kMfReset;
 	}
 	defensiveMeleeAction();
 }
 
-//-----------------------------------------------------------------------
-//	Handle one handed parrying motions
+void MotionTask::twoHandedParryAction() {
+	parryAction(kActionTwoHandParry, 2);
+}
 
 void MotionTask::oneHandedParryAction() {
-	if (_flags & kMfReset) {
-		Actor *a = (Actor *)_object;
-		int16 animationFrames;
-
-		_direction = (_d.attacker->getLocation() - a->getLocation()).quickDir();
-
-		_combatMotionType = kOneHandedParryHigh;
-		animationFrames = startDefenseAnimation(kActionParryHigh, false, _direction, 2);
-
-		a->setActionPoints(computeTurnFrames(a->_currentFacing, _direction) + animationFrames + 1);
-
-		_flags &= ~kMfReset;
-	}
-	defensiveMeleeAction();
+	parryAction(kActionParryHigh, 2);
 }
 
-//-----------------------------------------------------------------------
-//	Handle shield parrying motions
-
 void MotionTask::shieldParryAction() {
-	if (_flags & kMfReset) {
-		Actor *a = (Actor *)_object;
-		int16 animationFrames;
-
-		_direction = (_d.attacker->getLocation() - a->getLocation()).quickDir();
-
-		animationFrames = startDefenseAnimation(kActionShieldParry, false, _direction, 1);
-
-		a->setActionPoints(computeTurnFrames(a->_currentFacing, _direction) + animationFrames + 1);
-
-		_flags &= ~kMfReset;
-	}
-	defensiveMeleeAction();
+	parryAction(kActionShieldParry, 1);
 }
 
 //-----------------------------------------------------------------------
@@ -170,91 +141,47 @@ void MotionTask::dodgeAction() {
 //-----------------------------------------------------------------------
 //	Handle accept hit motions
 
-void MotionTask::acceptHitAction() {
-	Actor *a = (Actor *)_object;
-
-	if (_flags & kMfReset) {
-		TilePoint newLoc = a->getLocation();
-		StandingTileInfo sti;
-		int16 animationFrames;
-
-		a->_currentFacing = (_d.attacker->getWorldLocation() - a->getLocation()).quickDir();
-
-		animationFrames =
-			startDefenseAnimation(kActionHit, bool(a->_currentFacing), a->_currentFacing, 1);
-
-		a->setActionPoints(animationFrames + 1);
-
-		if (g_vm->_rnd->getRandomNumber(1)) {
-			//  Calculate the new position to knock the actor back to
-			newLoc += dirTable[(a->_currentFacing - 4) & 0x7];
-
-			//  If the actor is not blocked, move him back
-			if (!checkBlocked(a, newLoc)) {
-				newLoc.z = tileSlopeHeight(newLoc, a, &sti);
-				a->move(newLoc);
-				setObjectSurface(a, sti);
-			}
-		}
-
-		_flags &= ~kMfReset;
-	} else {
-		//  If the actors appearance becomes NULL, make sure this action
-		//  no longer depends upon the animation
-		if ((_flags & kMfNextAnim) && a->_appearance == nullptr)
-			_flags &= ~kMfNextAnim;
-
-		if (_flags & kMfNextAnim) {
-			if (a->nextAnimationFrame())
-				remove();
-		} else
-			remove();
-	}
+void MotionTask::updateDefenseAnimationAvailability(const Actor &actor) {
+	if (actor._appearance == nullptr)
+		_flags &= ~kMfNextAnim;
 }
 
-//-----------------------------------------------------------------------
-//	Handle fall down motions
+void MotionTask::reactToHit(int16 action, int16 fallback, bool testLandingHeight) {
+	auto *actor = static_cast<Actor *>(_object);
+	if (!(_flags & kMfReset)) {
+		updateDefenseAnimationAvailability(*actor);
+		if (!(_flags & kMfNextAnim) || actor->nextAnimationFrame())
+			remove();
+		return;
+	}
+
+	TilePoint destination = actor->getLocation();
+	actor->_currentFacing = (_d.attacker->getWorldLocation() - actor->getLocation()).quickDir();
+	const int16 frames = startDefenseAnimation(action, bool(actor->_currentFacing),
+	                                           actor->_currentFacing, fallback);
+	actor->setActionPoints(frames + 1);
+
+	if (g_vm->_rnd->getRandomNumber(1)) {
+		StandingTileInfo surface;
+		destination += dirTable[(actor->_currentFacing - 4) & 0x7];
+		if (testLandingHeight)
+			destination.z = tileSlopeHeight(destination, actor, &surface);
+		if (!checkBlocked(actor, destination)) {
+			if (!testLandingHeight)
+				destination.z = tileSlopeHeight(destination, actor, &surface);
+			actor->move(destination);
+			setObjectSurface(actor, surface);
+		}
+	}
+	_flags &= ~kMfReset;
+}
+
+void MotionTask::acceptHitAction() {
+	reactToHit(kActionHit, 1, false);
+}
 
 void MotionTask::fallDownAction() {
-	Actor *a = (Actor *)_object;
-
-	if (_flags & kMfReset) {
-		TilePoint newLoc = a->getLocation();
-		StandingTileInfo sti;
-		int16 animationFrames;
-
-		a->_currentFacing = (_d.attacker->getWorldLocation() - a->getLocation()).quickDir();
-
-		animationFrames = startDefenseAnimation(kActionKnockedDown, bool(a->_currentFacing),
-												a->_currentFacing, 6);
-
-		a->setActionPoints(animationFrames + 1);
-
-		if (g_vm->_rnd->getRandomNumber(1)) {
-			//  Calculate the new position to knock the actor back to
-			newLoc += dirTable[(a->_currentFacing - 4) & 0x7];
-			newLoc.z = tileSlopeHeight(newLoc, a, &sti);
-
-			//  If the actor is not blocked, move him back
-			if (!checkBlocked(a, newLoc)) {
-				a->move(newLoc);
-				setObjectSurface(a, sti);
-			}
-		}
-
-		_flags &= ~kMfReset;
-	} else {
-		//  If the actors appearance becomes NULL, make sure this action
-		//  no longer depends upon the animation
-		if ((_flags & kMfNextAnim) && a->_appearance == nullptr)
-			_flags &= ~kMfNextAnim;
-
-		if (_flags & kMfNextAnim) {
-			if (a->nextAnimationFrame())
-				remove();
-		} else
-			remove();
-	}
+	reactToHit(kActionKnockedDown, 6, true);
 }
 
 //-----------------------------------------------------------------------
@@ -353,10 +280,7 @@ void MotionTask::defensiveMeleeAction() {
 		if (attackerMotion->framesUntilStrike() <= 1)
 			_d.defenseFlags |= kDfBlocking;
 	} else {
-		//  If the actors appearance becomes NULL, make sure this action
-		//  no longer depends upon the animation
-		if ((_flags & kMfNextAnim) && a->_appearance == nullptr)
-			_flags &= ~kMfNextAnim;
+		updateDefenseAnimationAvailability(*a);
 
 		//  Run through the animation frames
 		if (!(_flags & kMfNextAnim) || a->nextAnimationFrame()) {

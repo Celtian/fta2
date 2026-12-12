@@ -735,45 +735,19 @@ static bool updateInactiveActor(Actor *a) {
 }
 
 void ActorProto::doBackgroundUpdate(GameObject *obj) {
-	// get the ID for this object
-	ObjectID actorID = obj->thisID();
-
-	// find out if this object is an actor
-	if (isActor(actorID)) {
-		// get a pointer to that actor
-		GameObject *actorObj = GameObject::objectAddress(actorID);
-		Actor *a = (Actor *)actorObj;
-
-		if (!updateInactiveActor(a))
-			return;
-
-		// execute that actor's vitality update function
-		((Actor *)actorObj)->vitalityUpdate();
-
-		// do any updates directly related only to the brothers
-		if (isPlayerActor(actorID)) {
-
-			switch (actorID) {
-			case ActorBaseID + FTA_JULIAN:
-				g_vm->_playerList[FTA_JULIAN]->recoveryUpdate();
-				break;
-
-			case ActorBaseID + FTA_PHILIP:
-				g_vm->_playerList[FTA_PHILIP]->recoveryUpdate();
-				break;
-
-			case ActorBaseID + FTA_KEVIN:
-				g_vm->_playerList[FTA_KEVIN]->recoveryUpdate();
-				break;
-
-			default:
-				// no action
-				break;
-			}
-		}
+	const ObjectID id = obj->thisID();
+	if (!isActor(id)) {
+		ProtoObj::doBackgroundUpdate(obj);
+		return;
 	}
 
-	// check for other updates
+	auto *actor = static_cast<Actor *>(GameObject::objectAddress(id));
+	if (!updateInactiveActor(actor))
+		return;
+
+	actor->vitalityUpdate();
+	if (isPlayerActor(id) && id >= ActorBaseID + FTA_JULIAN && id <= ActorBaseID + FTA_KEVIN)
+		g_vm->_playerList[id - ActorBaseID]->recoveryUpdate();
 	ProtoObj::doBackgroundUpdate(obj);
 }
 

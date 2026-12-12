@@ -1030,74 +1030,46 @@ void setMindContainer(int index, IntangibleContainerWindow &cw) {
 	}
 }
 
-APPFUNC(cmdMindContainerFunc) {
-	if (ev.panel && ev.eventType == kEventNewValue /* && ev.value */) {
-		IntangibleContainerWindow   *cw = (IntangibleContainerWindow *)ev.window;
-		ContainerNode   &nd = cw->getView()._node;
-		int             newMindType = nd._mindType;
-
-		const Rect16 idea(0, 0, 22, 67),      // idea button click area
-		             skill(22, 0, 11, 67),    // skill area
-		             memory(33, 0,  9, 67),   // memory area
-		             psych(42, 0, 10, 67);    // psych(ic?) area
-
-		if (idea.ptInside(ev.mouse))    newMindType = 0; //protoClassIdeaContainer;
-		if (skill.ptInside(ev.mouse))   newMindType = 1; //protoClassSkillContainer;
-		if (memory.ptInside(ev.mouse))  newMindType = 2; //protoClassMemoryContainer;
-//		if (psych.ptInside(ev.mouse))   newMindType = protoClassPsychContainer;
-
-		if (newMindType != nd._mindType) {
-			nd._mindType = newMindType;
-			setMindContainer(nd._mindType, *cw);
-			cw->update(cw->getView().getExtent());
-		}
-	} else if (ev.eventType == kEventMouseMove) {
-		//if (ev.value == gCompImage::enter)
-		{
-			const Rect16 idea(0, 0, 22, 67),      // idea button click area
-			             skill(22, 0, 11, 67),    // skill area
-			             memory(33, 0,  9, 67);   // memory area
-
-
-			const int BUF_SIZE = 64;
-			char    textBuffer[BUF_SIZE];
-			int     _mindType = -1;
-
-
-			if (idea.ptInside(ev.mouse))       _mindType = 0;    //protoClassIdeaContainer;
-			if (skill.ptInside(ev.mouse))  _mindType = 1;    //protoClassSkillContainer;
-			if (memory.ptInside(ev.mouse)) _mindType = 2;    //protoClassMemoryContainer;
-
-			switch (_mindType) {
-			case 0:
-				Native::sprintf_s(textBuffer, IDEAS_MENTAL);
-				break;
-
-			case 1:
-				Native::sprintf_s(textBuffer, SPELL_MENTAL);
-				break;
-
-			case 2:
-				Native::sprintf_s(textBuffer, SKILL_MENTAL);
-				break;
-
-			case -1:
-				textBuffer[0] = 0;
-				break;
-
-			default:
-				assert(false);   // should never get here
-				break;
-			}
-
-			// set the text in the cursor
-			g_vm->_mouseInfo->setText(textBuffer);
-		}
-
-		if (ev.value == GfxCompImage::kLeave) {
-			g_vm->_mouseInfo->setText(nullptr);
-		}
+static int mentalHeaderCategory(Point16 point) {
+	const Rect16 regions[] = {Rect16(0, 0, 22, 67), Rect16(22, 0, 11, 67),
+	                          Rect16(33, 0, 9, 67)};
+	for (int i = 0; i < ARRAYSIZE(regions); ++i) {
+		if (regions[i].ptInside(point))
+			return i;
 	}
+	return -1;
+}
+
+APPFUNC(cmdMindContainerFunc) {
+	if (ev.panel && ev.eventType == kEventNewValue) {
+		auto *window = static_cast<IntangibleContainerWindow *>(ev.window);
+		ContainerNode &node = window->getView()._node;
+		const int category = mentalHeaderCategory(ev.mouse);
+		if (category >= 0 && category != node._mindType) {
+			node._mindType = category;
+			setMindContainer(node._mindType, *window);
+			window->update(window->getView().getExtent());
+		}
+		return;
+	}
+	if (ev.eventType != kEventMouseMove)
+		return;
+
+	char text[64] = {};
+	switch (mentalHeaderCategory(ev.mouse)) {
+	case 0:
+		Native::sprintf_s(text, IDEAS_MENTAL);
+		break;
+	case 1:
+		Native::sprintf_s(text, SPELL_MENTAL);
+		break;
+	case 2:
+		Native::sprintf_s(text, SKILL_MENTAL);
+		break;
+	}
+	g_vm->_mouseInfo->setText(text);
+	if (ev.value == GfxCompImage::kLeave)
+		g_vm->_mouseInfo->setText(nullptr);
 }
 
 APPFUNC(cmdCloseButtonFunc) {

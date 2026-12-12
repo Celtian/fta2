@@ -49,6 +49,32 @@ static int16 bounceVelocity(int16 velocity, bool struck) {
 	return struck ? -velocity / 2 : (velocity * 2) / 3;
 }
 
+static bool isNearlyStationary(const TilePoint &velocity) {
+	return ABS(velocity.u) < 2 && ABS(velocity.v) < 2 && ABS(velocity.z) < 2;
+}
+
+void MotionTask::landAfterImpact(TilePoint &location, TilePoint oldVelocity) {
+	GameObject *object = _object;
+	StandingTileInfo surface;
+	if (freeFall(location, surface)) {
+		setObjectSurface(object, surface);
+		return;
+	}
+
+	const int16 speed = oldVelocity.magnitude();
+	fallingDamage(object, speed);
+	object->move(location);
+	auto *actor = static_cast<Actor *>(object);
+	if (!actor->isDead()) {
+		_motionType = speed <= 16 ? kMotionTypeLand : kMotionTypeLandBadly;
+		_flags |= kMfReset;
+		setObjectSurface(object, surface);
+		return;
+	}
+	setObjectSurface(object, surface);
+	remove();
+}
+
 void MotionTask::ballisticAction() {
 	TilePoint totalVelocity, // total velocity vector
 	    stepVelocity,        // sub-velocity vector
@@ -228,46 +254,17 @@ void MotionTask::ballisticAction() {
 			//  ground, then instead of bouncing, we'll just have
 			//  them absorb the impact
 
-			if (isActor(obj) && probe & (1 << 2)) {
-				StandingTileInfo sti;
-
-				if (freeFall(location, sti) == false) {
-					int16 velocityMagnitude = oldVelocity.magnitude();
-
-					fallingDamage(obj, velocityMagnitude);
+			if (isActor(obj) && (probe & (1 << 2))) {
+				landAfterImpact(location, oldVelocity);
+				return;
+			}
+			if (isNearlyStationary(_velocity)) {
+				StandingTileInfo surface;
+				if (!freeFall(location, surface)) {
 					obj->move(location);
-					if (!((Actor *)obj)->isDead()) {
-						_motionType =
-						    velocityMagnitude <= 16 ? kMotionTypeLand : kMotionTypeLandBadly;
-						_flags |= kMfReset;
-						setObjectSurface(obj, sti);
-					} else {
-						setObjectSurface(obj, sti);
-						remove();
-					}
-					return;
-				} else {
-					setObjectSurface(obj, sti);
-					//  If the object is falling, then
-					//  freeFall will have already modified the
-					//  object's _data.location
-					return;
+					remove();
 				}
-			} else if (_velocity.u < 2 && _velocity.u > -2 && _velocity.v < 2 && _velocity.v > -2 &&
-			           _velocity.z < 2 && _velocity.z > -2) {
-				StandingTileInfo sti;
-
-				//  If the reduced velocity after impact is
-				//  very small, then we'll assume that the object
-				//  has come to rest.
-
-				if (freeFall(location, sti) == false) {
-					obj->move(location);
-					remove(); // delete motion task
-					setObjectSurface(obj, sti);
-					return;
-				}
-				setObjectSurface(obj, sti);
+				setObjectSurface(obj, surface);
 				return;
 			}
 			//  Otherwise, since we struck a wall at high velocity,

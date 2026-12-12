@@ -340,6 +340,19 @@ static void pressLiveControl(Saga2::gWindow* options, int x, int y) {
     require(control, "live setting control missing");
     clickChoice(control, false);
 }
+static void verifyNightPalette(const Path& output, int phase, unsigned cases) {
+    using namespace Saga2;
+    gPalette expected, actual;
+    g_vm->_pal->createPalette(&expected, g_vm->_pal->_midnightPalette, g_vm->_pal->_noonPalette,
+                              g_vm->_calendar->lightLevel(MAX_LIGHT), MAX_LIGHT);
+    g_vm->_pal->getCurrentPalette(&actual);
+    require(!memcmp(&expected, &actual, sizeof(expected)),
+            "Night palette did not apply in open Options");
+    if (phase == 11)
+        g_platform->capture(output /
+                            String::format("live-options-%02u-night.ppm", cases).c_str());
+}
+
 static void verifyLiveToggles(const Path& output, Saga2::gWindow* options, int phase,
                               const LiveToggleSettings& state) {
     using namespace Saga2;
@@ -356,17 +369,8 @@ static void verifyLiveToggles(const Path& output, Saga2::gWindow* options, int p
                               "subtitles did not apply immediately"};
     require(current[setting] == (phase % 2 ? !original[setting] : original[setting]),
             messages[setting]);
-    if (setting == 1) {
-        gPalette expected, actual;
-        g_vm->_pal->createPalette(&expected, g_vm->_pal->_midnightPalette, g_vm->_pal->_noonPalette,
-                                  g_vm->_calendar->lightLevel(MAX_LIGHT), MAX_LIGHT);
-        g_vm->_pal->getCurrentPalette(&actual);
-        require(!memcmp(&expected, &actual, sizeof(expected)),
-                "Night palette did not apply in open Options");
-        if (phase == 11)
-            g_platform->capture(output /
-                                String::format("live-options-%02u-night.ppm", state.cases).c_str());
-    }
+    if (setting == 1)
+        verifyNightPalette(output, phase, state.cases);
     if (phase == 18) {
         if (state.pregame)
             static_cast<requestInfo*>(options->_userData)->running = false;

@@ -1345,10 +1345,8 @@ static void OPL3_WriteKey(opl3_chip *chip, uint8_t high, uint8_t regm, uint8_t v
     }
 }
 
-void OPL3_WriteReg(opl3_chip *chip, uint16_t reg, uint8_t v)
+static bool OPL3_WriteSlotRegister(opl3_chip *chip, uint8_t high, uint8_t regm, uint8_t v)
 {
-    uint8_t high = (reg >> 8) & 0x01;
-    uint8_t regm = reg & 0xff;
     typedef void (*SlotWriter)(opl3_slot *, uint8_t);
     static const SlotWriter slotWriters[16] = {
         nullptr,          nullptr,          OPL3_SlotWrite20, OPL3_SlotWrite20,
@@ -1363,6 +1361,17 @@ void OPL3_WriteReg(opl3_chip *chip, uint16_t reg, uint8_t v)
         {
             writer(&chip->slot[18u * high + slot], v);
         }
+        return true;
+    }
+    return false;
+}
+
+void OPL3_WriteReg(opl3_chip *chip, uint16_t reg, uint8_t v)
+{
+    uint8_t high = (reg >> 8) & 0x01;
+    uint8_t regm = reg & 0xff;
+    if (OPL3_WriteSlotRegister(chip, high, regm, v))
+    {
         return;
     }
     switch (regm & 0xf0)

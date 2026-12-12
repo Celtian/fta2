@@ -7,6 +7,36 @@
 #include "saga2/saga2.h"
 #define SDL_MAIN_HANDLED
 #include <SDL3/SDL_main.h>
+struct ProbeOptions {
+    const Native::Path& probeOutput;
+    int deathActor;
+    bool voiceProbe;
+    bool widescreenProbe;
+    bool localizationProbe;
+    int smokeFrames;
+};
+
+static void prepareProbe(Native::Platform& platform, const ProbeOptions& options) {
+    const auto& [probeOutput, deathActor, voiceProbe, widescreenProbe, localizationProbe,
+                 smokeFrames] = options;
+    platform.screenshotBaseDirectory = probeOutput / "application";
+    ConfMan.setBool("native_probe", true);
+    ConfMan.setInt("random_seed", 42);
+    Native::requireSeparateOutput(Native::dataDirectory, probeOutput);
+    if (deathActor)
+        Native::configureDeathProbe(probeOutput, deathActor);
+    else if (voiceProbe)
+        Native::configureVoiceProbe(probeOutput);
+    else if (widescreenProbe)
+        Native::configureWidescreenProbe(probeOutput);
+    else if (localizationProbe)
+        Native::configureLocalizationProbe(probeOutput);
+    else
+        Native::configureSmokeProbe(probeOutput, smokeFrames);
+    platform.deterministic = true;
+    platform.getMixer()->enableDeterministic();
+}
+
 static int runGame(int argc, char** argv) {
     bool interactive = argc == 1;
     Native::Diagnostics diagnostics;
@@ -150,24 +180,9 @@ static int runGame(int argc, char** argv) {
         Native::diagnosticPhase("initialize graphics and audio");
         Native::Platform platform;
         platform.saves.directory = saves;
-        if (probe) {
-            platform.screenshotBaseDirectory = probeOutput / "application";
-            ConfMan.setBool("native_probe", true);
-            ConfMan.setInt("random_seed", 42);
-            Native::requireSeparateOutput(Native::dataDirectory, probeOutput);
-            if (deathActor)
-                Native::configureDeathProbe(probeOutput, deathActor);
-            else if (voiceProbe)
-                Native::configureVoiceProbe(probeOutput);
-            else if (widescreenProbe)
-                Native::configureWidescreenProbe(probeOutput);
-            else if (localizationProbe)
-                Native::configureLocalizationProbe(probeOutput);
-            else
-                Native::configureSmokeProbe(probeOutput, smokeFrames);
-            platform.deterministic = true;
-            platform.getMixer()->enableDeterministic();
-        }
+        if (probe)
+            prepareProbe(platform, {probeOutput, deathActor, voiceProbe, widescreenProbe,
+                                    localizationProbe, smokeFrames});
         Native::diagnosticPhase("initialize engine");
         Saga2::Saga2Engine engine;
         engine.run();

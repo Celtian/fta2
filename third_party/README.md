@@ -228,3 +228,8 @@ The minimum-7.5 pass factors intermittent terrain audio, OPL3 mode register
 dispatch, Shorten predictor offsets, SAGA call-frame setup and ordered map
 frame updates. The local changes retain the pinned source revision, licence
 notices, sample and simulation order, and original save layouts.
+
+The minimum-7.6 pass shares SAGA2 target searches, spell cost checks, and
+combat animation setup. Miles AdLib operator levels and Nuked OPL3 slot
+register dispatch use shared calculations with the original integer widths
+and register order. The pinned upstream revisions and notices remain in place.

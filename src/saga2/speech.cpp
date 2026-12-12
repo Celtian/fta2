@@ -622,6 +622,14 @@ bool Speech::displayText() {
 //	Dispose of this speech object. If this is the one being displayed,
 //	then dealloc the speech image
 
+static void finishSpeakerMotion(ObjectID id, uint16 flags) {
+	if ((flags & Speech::kSpNoAnimate) || !isActor(id))
+		return;
+	auto *actor = static_cast<Actor *>(GameObject::objectAddress(id));
+	if (actor->_moveTask)
+		actor->_moveTask->finishTalking();
+}
+
 void Speech::dispose() {
 	if (speechList.currentActive() == this) {
 //		Actor   *a = (Actor *)sp->obj;
@@ -642,12 +650,7 @@ void Speech::dispose() {
 		speechLineCount = speechButtonCount = 0;
 		speakButtonControls->enable(false);
 
-		if (!(_speechFlags & kSpNoAnimate) && isActor(_objID)) {
-			Actor   *a = (Actor *)GameObject::objectAddress(_objID);
-
-			if (a->_moveTask)
-				a->_moveTask->finishTalking();
-		}
+		finishSpeakerMotion(_objID, _speechFlags);
 	} else wakeUpThread(_thread, 0);
 
 	GameObject *obj = GameObject::objectAddress(_objID);

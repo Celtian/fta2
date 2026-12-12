@@ -215,6 +215,23 @@ static void ensureActorAppearance(Actor &actor) {
 		actor._appearance = LoadActorAppearance(actor._appearanceID, kSprStandBank);
 }
 
+// Keep the nearest objects. Equal distances retain iteration order.
+static void insertByDisplayDistance(GameObject **objects, int16 *distances, int16 &count,
+                                    int limit, GameObject *object, int16 distance) {
+	int index = count;
+	while (index > 0 && distance < distances[index - 1]) {
+		distances[index] = distances[index - 1];
+		objects[index] = objects[index - 1];
+		--index;
+	}
+	if (index >= limit)
+		return;
+	distances[index] = distance;
+	objects[index] = object;
+	if (count < limit)
+		++count;
+}
+
 void DisplayNodeList::buildObjects(bool fromScratch) {
 	GameObject      *sortList[kMaxWideDisplayed + 1];
 	int16           distList[kMaxWideDisplayed + 1];
@@ -267,23 +284,7 @@ void DisplayNodeList::buildObjects(bool fromScratch) {
 			ensureActorAppearance(*a);
 		}
 
-		//  An insertion sort which has been clamped
-		//  to a limited number of items.
-		for (i = sortCount; i > 0;) {
-			if (dist >= distList[i - 1])
-				break;
-			i--;
-			distList[i + 1] = distList[i];
-			sortList[i + 1] = sortList[i];
-		}
-
-		if (i < maxDisplayed) {
-			distList[i] = dist;
-			sortList[i] = obj;
-
-			if (sortCount < maxDisplayed)
-				sortCount++;
-		}
+		insertByDisplayDistance(sortList, distList, sortCount, maxDisplayed, obj, dist);
 	}
 
 	//  Build display nodes for each of the objects.

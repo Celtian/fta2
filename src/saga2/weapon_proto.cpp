@@ -89,6 +89,10 @@ bool WeaponProto::isObjectBeingUsed(GameObject *obj) {
  * ==================================================================== */
 
 //  Place weapon into right hand
+static bool isTwoHandedWeapon(GameObject *weapon, ObjectID holder) {
+	return weapon != nullptr && weapon->proto()->isTwoHanded(holder);
+}
+
 bool MeleeWeaponProto::useAction(ObjectID dObj, ObjectID enactor) {
 	assert(isObject(dObj));
 	assert(isActor(enactor));
@@ -107,8 +111,8 @@ bool MeleeWeaponProto::useAction(ObjectID dObj, ObjectID enactor) {
 		leftHandObjectPtr =
 			a->_leftHandObject != Nothing ? GameObject::objectAddress(a->_leftHandObject) : nullptr;
 
-		if (dObjPtr->proto()->isTwoHanded(enactor) ||
-			(leftHandObjectPtr != nullptr && leftHandObjectPtr->proto()->isTwoHanded(enactor)))
+		const bool twoHanded = dObjPtr->proto()->isTwoHanded(enactor);
+		if (twoHanded || isTwoHandedWeapon(leftHandObjectPtr, enactor))
 			a->holdInLeftHand(Nothing);
 
 		a->holdInRightHand(dObj);
@@ -393,6 +397,12 @@ void BowProto::initiateAttack(ObjectID attacker, ObjectID target) {
 }
 
 //  Grab an arrow from the actor's inventory
+static bool earlierInventorySlot(const TilePoint &slot, const TilePoint &best) {
+	if (slot.u != best.u)
+		return slot.u < best.u;
+	return slot.v < best.v;
+}
+
 GameObject *BowProto::getProjectile(ObjectID weapon, ObjectID enactor) {
 	assert(isObject(weapon));
 	assert(isActor(enactor));
@@ -403,14 +413,13 @@ GameObject *BowProto::getProjectile(ObjectID weapon, ObjectID enactor) {
 	ContainerIterator iter(a);
 
 	while (iter.next(&obj) != Nothing) {
-		//  Look for objects which are arrows
-		if (obj->proto()->classType == protoClassArrow) {
-			TilePoint objSlot = obj->getLocation();
+		if (obj->proto()->classType != protoClassArrow)
+			continue;
 
-			if (objSlot.u < bestSlot.u || (objSlot.u == bestSlot.u && objSlot.v < bestSlot.v)) {
-				bestSlot = objSlot;
-				arrow = obj;
-			}
+		const TilePoint slot = obj->getLocation();
+		if (earlierInventorySlot(slot, bestSlot)) {
+			bestSlot = slot;
+			arrow = obj;
 		}
 	}
 

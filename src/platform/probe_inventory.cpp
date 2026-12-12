@@ -33,6 +33,89 @@ void inventoryWheel(int x, int y, float delta) {
     drainInventoryEvents();
 }
 namespace InventoryTest {
+void InventoryProbe::checkScrollPosition(const ContainerView& view, int expected) {
+    requireWide(view._scrollPosition == expected, "inventory wheel position mismatch");
+    ++wheelChecks;
+}
+
+void InventoryProbe::verifyWheelGuards(ContainerWindow* window, ContainerView& view,
+                                       const WheelPosition& position) {
+    const auto [gx, gy, x, y] = position;
+    const auto grid = view.getExtent();
+    vm->_mouseInfo->copyObject(item);
+    inventoryWheel(x, y, -1);
+    checkScrollPosition(view, 1);
+    vm->_mouseInfo->replaceObject();
+    inventoryWheel(x, y, 100);
+    checkScrollPosition(view, 0);
+    inventoryWheel(x, y, -0.5f);
+    mouse(10, 10, SDL_EVENT_MOUSE_MOTION);
+    drainInventoryEvents();
+    mouse(x, y, SDL_EVENT_MOUSE_MOTION);
+    drainInventoryEvents();
+    inventoryWheel(x, y, -0.5f);
+    checkScrollPosition(view, 0);
+    inventoryWheel(x, y, -0.5f);
+    checkScrollPosition(view, 1);
+    inventoryWheel(gx - 1, gy, -1);
+    checkScrollPosition(view, 1);
+    inventoryWheel(gx, gy - 1, -1);
+    checkScrollPosition(view, 1);
+    inventoryWheel(gx, gy, -1);
+    checkScrollPosition(view, 2);
+    inventoryWheel(gx, gy + grid.height - 1, -1);
+    checkScrollPosition(view, 3);
+    inventoryWheel(gx, gy + grid.height, -1);
+    checkScrollPosition(view, 3);
+    const int right = 30 + window->getExtent().width - 1;
+    inventoryWheel(right, gy, -1);
+    checkScrollPosition(view, 4);
+    inventoryWheel(right + 1, gy, 1);
+    checkScrollPosition(view, 4);
+    inventoryWheel(gx + grid.width, gy, 1);
+    checkScrollPosition(view, 4);
+    inventoryWheel(x, y, 100);
+    checkScrollPosition(view, 0);
+    vm->_cnm->_objToGet = item;
+    inventoryWheel(x, y, -1);
+    checkScrollPosition(view, 0);
+    vm->_cnm->_objToGet = nullptr;
+    mouse(x, y, SDL_EVENT_MOUSE_BUTTON_DOWN);
+    drainInventoryEvents();
+    inventoryWheel(x, y, -1);
+    checkScrollPosition(view, 0);
+    mouse(x, y, SDL_EVENT_MOUSE_BUTTON_UP);
+    drainInventoryEvents();
+
+}
+
+void InventoryProbe::verifyCoveredWheel(ContainerWindow* window, ContainerView& view,
+                                        const WheelPosition& position) {
+    // A second physical window owns the same screen pixels; only it scrolls.
+    auto cover = new ContainerNode(*vm->_cnm, bags[1]->thisID(), ContainerNode::kPhysicalType);
+    bags[1]->setFlags(kObjectOpen, kObjectOpen);
+    cover->show();
+    cover->getWindow()->setExtent(window->getExtent());
+    inventoryWheel(position.iconX, position.iconY, -1);
+    checkScrollPosition(view, 0);
+    requireWide(cover->getView()->_scrollPosition == 1, "covered inventory received wheel input");
+    ++wheelChecks;
+    delete cover;
+    bags[1]->setFlags(0, kObjectOpen);
+}
+
+void InventoryProbe::closeDecoration(ContainerWindow* window, int wide, int sidebar, int decoration) {
+    key(SDLK_ESCAPE);
+    drainInventoryEvents();
+    updateContainerWindows();
+    requireWide(
+        !vm->_cnm->find(bags[0]->thisID()),
+        String::format("Escape inventory %d/%d/%d: top=%p expected=%p held=%p modal=%p lock=%d",
+                       wide, sidebar, decoration, vm->_toolBase->topWindow(), window,
+                       vm->_mouseInfo->getObject(), ModalWindow::_current, lockUINest)
+            .c_str());
+}
+
 void InventoryProbe::verifyDecoration(int wide, int sidebar, int decoration) {
     bags[0]->proto()->appearanceType = decoration;
     auto node = new ContainerNode(*vm->_cnm, bags[0]->thisID(), ContainerNode::kPhysicalType);
@@ -45,10 +128,6 @@ void InventoryProbe::verifyDecoration(int wide, int sidebar, int decoration) {
     const auto grid = view.getExtent();
     const int gx = 30 + grid.x, gy = 65 + grid.y;
     const int x = gx + view._iconOrigin.x + 16, y = gy + view._iconOrigin.y + 16;
-    auto checkPosition = [&](int expected) {
-        requireWide(view._scrollPosition == expected, "inventory wheel position mismatch");
-        ++wheelChecks;
-    };
     auto parity = [&] {
         const auto before = region(gx, gy, 230, grid.height);
         reDrawScreen();
@@ -69,77 +148,24 @@ void InventoryProbe::verifyDecoration(int wide, int sidebar, int decoration) {
     mouse(x, y, SDL_EVENT_MOUSE_MOTION);
     drainInventoryEvents();
     inventoryWheel(x, y, -0.25f);
-    checkPosition(0);
+    checkScrollPosition(view, 0);
     inventoryWheel(x, y, -0.75f);
-    checkPosition(1);
+    checkScrollPosition(view, 1);
     parity();
     const auto secondRow = slot(0, 0);
     requireWide(first != secondRow, "slot number did not change after scrolling");
     ++placeholders;
     inventoryWheel(x, y, -100);
-    checkPosition(view._totalRows - view._visibleRows);
+    checkScrollPosition(view, view._totalRows - view._visibleRows);
     parity();
     inventoryWheel(x, y, 1);
-    checkPosition(view._totalRows - view._visibleRows - 1);
+    checkScrollPosition(view, view._totalRows - view._visibleRows - 1);
     inventoryWheel(x, y, 100);
-    checkPosition(0);
+    checkScrollPosition(view, 0);
     parity();
-    vm->_mouseInfo->copyObject(item);
-    inventoryWheel(x, y, -1);
-    checkPosition(1);
-    vm->_mouseInfo->replaceObject();
-    inventoryWheel(x, y, 100);
-    checkPosition(0);
-    inventoryWheel(x, y, -0.5f);
-    mouse(10, 10, SDL_EVENT_MOUSE_MOTION);
-    drainInventoryEvents();
-    mouse(x, y, SDL_EVENT_MOUSE_MOTION);
-    drainInventoryEvents();
-    inventoryWheel(x, y, -0.5f);
-    checkPosition(0);
-    inventoryWheel(x, y, -0.5f);
-    checkPosition(1);
-    inventoryWheel(gx - 1, gy, -1);
-    checkPosition(1);
-    inventoryWheel(gx, gy - 1, -1);
-    checkPosition(1);
-    inventoryWheel(gx, gy, -1);
-    checkPosition(2);
-    inventoryWheel(gx, gy + grid.height - 1, -1);
-    checkPosition(3);
-    inventoryWheel(gx, gy + grid.height, -1);
-    checkPosition(3);
-    const int right = 30 + window->getExtent().width - 1;
-    inventoryWheel(right, gy, -1);
-    checkPosition(4);
-    inventoryWheel(right + 1, gy, 1);
-    checkPosition(4);
-    inventoryWheel(gx + grid.width, gy, 1);
-    checkPosition(4);
-    inventoryWheel(x, y, 100);
-    checkPosition(0);
-    vm->_cnm->_objToGet = item;
-    inventoryWheel(x, y, -1);
-    checkPosition(0);
-    vm->_cnm->_objToGet = nullptr;
-    mouse(x, y, SDL_EVENT_MOUSE_BUTTON_DOWN);
-    drainInventoryEvents();
-    inventoryWheel(x, y, -1);
-    checkPosition(0);
-    mouse(x, y, SDL_EVENT_MOUSE_BUTTON_UP);
-    drainInventoryEvents();
+    verifyWheelGuards(window, view, {gx, gy, x, y});
 
-    // A second physical window owns the same screen pixels; only it scrolls.
-    auto cover = new ContainerNode(*vm->_cnm, bags[1]->thisID(), ContainerNode::kPhysicalType);
-    bags[1]->setFlags(kObjectOpen, kObjectOpen);
-    cover->show();
-    cover->getWindow()->setExtent(window->getExtent());
-    inventoryWheel(x, y, -1);
-    checkPosition(0);
-    requireWide(cover->getView()->_scrollPosition == 1, "covered inventory received wheel input");
-    ++wheelChecks;
-    delete cover;
-    bags[1]->setFlags(0, kObjectOpen);
+    verifyCoveredWheel(window, view, {gx, gy, x, y});
 
     // Occupied slots never retain their placeholder, even after a transfer back out.
     item->move(Location(TilePoint(0, 0, 1), bags[0]->thisID()));
@@ -165,22 +191,19 @@ void InventoryProbe::verifyDecoration(int wide, int sidebar, int decoration) {
     parity();
     g_platform->capture(
         output / String::format("inventory-%d-%d-%d.ppm", wide, sidebar, decoration).c_str());
-    key(SDLK_ESCAPE);
-    drainInventoryEvents();
-    updateContainerWindows();
-    requireWide(
-        !vm->_cnm->find(bags[0]->thisID()),
-        String::format("Escape inventory %d/%d/%d: top=%p expected=%p held=%p modal=%p lock=%d",
-                       wide, sidebar, decoration, vm->_toolBase->topWindow(), window,
-                       vm->_mouseInfo->getObject(), ModalWindow::_current, lockUINest)
-            .c_str());
+    closeDecoration(window, wide, sidebar, decoration);
 }
 void InventoryProbe::verifyClock(int wide, int sidebar, int sample) {
-    vm->_calendar->_days = sample == 2 ? 1 : 0;
-    vm->_calendar->_hour = sample == 0 ? 5 : (sample == 1 ? 23 : 0);
-    vm->_calendar->_frameInHour = sample == 0
-                                      ? CalendarTime::kFramesPerHour / 2
-                                      : (sample == 1 ? CalendarTime::kFramesPerHour - 1 : 0);
+    struct TimeSample {
+        int day, hour, frame;
+    };
+    constexpr TimeSample times[] = {{0, 5, CalendarTime::kFramesPerHour / 2},
+                                    {0, 23, CalendarTime::kFramesPerHour - 1},
+                                    {1, 0, 0}};
+    const auto [day, hour, frameInHour] = times[sample];
+    vm->_calendar->_days = day;
+    vm->_calendar->_hour = hour;
+    vm->_calendar->_frameInHour = frameInHour;
     drawMainDisplay();
     const auto clock = region(28, 28, 112, 12);
     requireWide(std::count(clock.begin(), clock.end(), byte(34)) > 0, "game clock not visible");
@@ -214,25 +237,72 @@ void InventoryProbe::verifyClock(int wide, int sidebar, int sample) {
                         String::format("clock-%d-%d-%d.ppm", wide, sidebar, sample).c_str());
     ++clocks;
 }
-void InventoryProbe::run() {
+void InventoryProbe::verifySaveAndLoad(int wide, int sidebar) {
     using namespace Saga2;
-    const bool originalClock = ConfMan.getBool("show_game_time");
-    const auto originalCalendar = *vm->_calendar;
-    int found = 0;
-    for (int id = 0; id < objectCount && found < 3; ++id) {
-        auto object = GameObject::objectAddress(id);
-        if (dynamic_cast<PhysicalContainerProto*>(object->proto()) && !object->isOpen() &&
-            !vm->_cnm->find(id))
+    auto saved =
+        new ContainerNode(*vm->_cnm, bags[0]->thisID(), ContainerNode::kPhysicalType);
+    bags[0]->setFlags(kObjectOpen, kObjectOpen);
+    saved->show();
+    saved->getWindow()->setExtent(Rect16(30, 65, 268, 320));
+    inventoryWheel(80, 176, -2);
+    requireWide(saved->getView()->_scrollPosition == 2, "save fixture did not scroll");
+    requireWide(vm->saveGameState(14, "Inventory UI checkpoint", false) == kNoError,
+                "cannot save clock fixture");
+    vm->_calendar->_hour = 12;
+    requireWide(vm->loadGameState(14) == kNoError && vm->_calendar->_hour == 0,
+                "loading did not restore game clock");
+    // Loading rebuilds the object pool; retain IDs across that ownership boundary.
+    for (size_t i = 0; i < bags.size(); ++i)
+        bags[i] = GameObject::objectAddress(bagIDs[i]);
+    item = GameObject::objectAddress(itemID);
+    updateContainerWindows();
+    saved = vm->_cnm->find(bags[0]->thisID(), ContainerNode::kPhysicalType);
+    requireWide(
+        saved && saved->getWindow() && saved->getView()->_scrollPosition == 0,
+        String::format("loaded physical window %d/%d: node=%p window=%p row=%d owner=%d "
+                       "actor=%u parent=%u",
+                       wide, sidebar, saved, saved ? saved->getWindow() : nullptr,
+                       saved && saved->getView() ? saved->getView()->_scrollPosition : -1,
+                       saved ? saved->getOwnerIndex() : -1, getCenterActorID(),
+                       bags[0]->IDParent())
+            .c_str());
+    delete saved;
+    bags[0]->setFlags(0, kObjectOpen);
+}
+
+static bool availablePhysicalContainer(GameObject* object, ObjectID id) {
+    if (!dynamic_cast<PhysicalContainerProto*>(object->proto()))
+        return false;
+    return !object->isOpen() && !g_vm->_cnm->find(id);
+}
+
+static GameObject* findInventoryItem() {
+    for (int id = 0; id < objectCount; ++id) {
+        auto* object = GameObject::objectAddress(id);
+        auto* prototype = object->proto();
+        if (dynamic_cast<InventoryProto*>(prototype) &&
+            !dynamic_cast<PhysicalContainerProto*>(prototype))
+            return object;
+    }
+    return nullptr;
+}
+
+void InventoryProbe::findFixtureObjects() {
+    size_t found = 0;
+    for (int id = 0; id < objectCount && found < bags.size(); ++id) {
+        auto* object = GameObject::objectAddress(id);
+        if (availablePhysicalContainer(object, id))
             bags[found++] = object;
     }
-    requireWide(found == 3, "inventory fixture needs three physical containers");
-    for (int id = 0; id < objectCount && !item; ++id) {
-        auto object = GameObject::objectAddress(id);
-        if (object->proto() && dynamic_cast<InventoryProto*>(object->proto()) &&
-            !dynamic_cast<PhysicalContainerProto*>(object->proto()))
-            item = object;
-    }
+    requireWide(found == bags.size(), "inventory fixture needs three physical containers");
+
+    if (!item)
+        item = findInventoryItem();
     requireWide(item != nullptr, "inventory fixture needs an inventory item");
+}
+
+void InventoryProbe::prepareFixture() {
+    findFixtureObjects();
     bagIDs = {bags[0]->thisID(), bags[1]->thisID(), bags[2]->thisID()};
     itemID = item->thisID();
     for (auto bag : bags) {
@@ -240,56 +310,39 @@ void InventoryProbe::run() {
             child->move(Location(TilePoint(0, 0, 0), getCenterActorID()));
         bag->move(Location(TilePoint(0, 0, 0), getCenterActorID()));
     }
+}
+
+void InventoryProbe::verifyLayout(int wide, int sidebar) {
+    ConfMan.setBool("widescreen", bool(wide));
+    ConfMan.setBool("alternate_sidebar", bool(sidebar));
+    ConfMan.setBool("show_game_time", false);
+    requestDisplayModeChange();
+    applyPendingDisplayMode();
+    for (int decoration = 0; decoration < 4; ++decoration) {
+        verifyDecoration(wide, sidebar, decoration);
+    }
+    for (int pregame = 0; pregame < 2; ++pregame) {
+        verifyOptions(wide, sidebar, pregame);
+    }
+    ConfMan.setBool("show_game_time", true);
+    requestDisplayModeChange();
+    applyPendingDisplayMode();
+    for (int sample = 0; sample < 3; ++sample) {
+        verifyClock(wide, sidebar, sample);
+    }
+    verifySaveAndLoad(wide, sidebar);
+}
+
+void InventoryProbe::run() {
+    using namespace Saga2;
+    const bool originalClock = ConfMan.getBool("show_game_time");
+    const auto originalCalendar = *vm->_calendar;
+    prepareFixture();
 
     const auto appearance = bags[0]->proto()->appearanceType;
     for (int wide = 0; wide < 2; ++wide) {
         for (int sidebar = 0; sidebar < 2; ++sidebar) {
-            ConfMan.setBool("widescreen", bool(wide));
-            ConfMan.setBool("alternate_sidebar", bool(sidebar));
-            ConfMan.setBool("show_game_time", false);
-            requestDisplayModeChange();
-            applyPendingDisplayMode();
-            for (int decoration = 0; decoration < 4; ++decoration) {
-                verifyDecoration(wide, sidebar, decoration);
-            }
-            for (int pregame = 0; pregame < 2; ++pregame) {
-                verifyOptions(wide, sidebar, pregame);
-            }
-            ConfMan.setBool("show_game_time", true);
-            requestDisplayModeChange();
-            applyPendingDisplayMode();
-            for (int sample = 0; sample < 3; ++sample) {
-                verifyClock(wide, sidebar, sample);
-            }
-            auto saved =
-                new ContainerNode(*vm->_cnm, bags[0]->thisID(), ContainerNode::kPhysicalType);
-            bags[0]->setFlags(kObjectOpen, kObjectOpen);
-            saved->show();
-            saved->getWindow()->setExtent(Rect16(30, 65, 268, 320));
-            inventoryWheel(80, 176, -2);
-            requireWide(saved->getView()->_scrollPosition == 2, "save fixture did not scroll");
-            requireWide(vm->saveGameState(14, "Inventory UI checkpoint", false) == kNoError,
-                        "cannot save clock fixture");
-            vm->_calendar->_hour = 12;
-            requireWide(vm->loadGameState(14) == kNoError && vm->_calendar->_hour == 0,
-                        "loading did not restore game clock");
-            // Loading rebuilds the object pool; retain IDs across that ownership boundary.
-            for (size_t i = 0; i < bags.size(); ++i)
-                bags[i] = GameObject::objectAddress(bagIDs[i]);
-            item = GameObject::objectAddress(itemID);
-            updateContainerWindows();
-            saved = vm->_cnm->find(bags[0]->thisID(), ContainerNode::kPhysicalType);
-            requireWide(
-                saved && saved->getWindow() && saved->getView()->_scrollPosition == 0,
-                String::format("loaded physical window %d/%d: node=%p window=%p row=%d owner=%d "
-                               "actor=%u parent=%u",
-                               wide, sidebar, saved, saved ? saved->getWindow() : nullptr,
-                               saved && saved->getView() ? saved->getView()->_scrollPosition : -1,
-                               saved ? saved->getOwnerIndex() : -1, getCenterActorID(),
-                               bags[0]->IDParent())
-                    .c_str());
-            delete saved;
-            bags[0]->setFlags(0, kObjectOpen);
+            verifyLayout(wide, sidebar);
             *vm->_calendar = originalCalendar;
         }
     }

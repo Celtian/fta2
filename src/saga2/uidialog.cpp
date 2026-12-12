@@ -1382,22 +1382,16 @@ int16 userDialog(const char *title, const char *msg, const char *bMsg1,
 	bMsg1 = Native::ui(bMsg1);
 	bMsg2 = Native::ui(bMsg2);
 	bMsg3 = Native::ui(bMsg3);
-	const   maxBtns = 3;
-	uint8   numBtns = 0;
-
-	char k1, k2, k3;
-
-	char btnMsg1[32];
-	char btnMsg2[32];
-	char btnMsg3[32];
-
-	if (bMsg1 && strlen(bMsg1)) numBtns++;
-	if (bMsg2 && strlen(bMsg2)) numBtns++;
-	if (bMsg3 && strlen(bMsg3)) numBtns++;
-
-	k1 = stripAccel(btnMsg1, bMsg1);
-	k2 = stripAccel(btnMsg2, bMsg2);
-	k3 = stripAccel(btnMsg3, bMsg3);
+	const char *labels[] = {bMsg1, bMsg2, bMsg3};
+	char captions[3][32];
+	char accelerators[3];
+	uint8 count = 0;
+	for (const char *label : labels) {
+		if (label && *label)
+			++count;
+	}
+	for (int i = 0; i < 3; ++i)
+		accelerators[i] = stripAccel(captions[i], labels[i]);
 
 
 	// make the text coloring object
@@ -1408,27 +1402,10 @@ int16 userDialog(const char *title, const char *msg, const char *bMsg1,
 	udrInfo.result  = -1;
 	udrInfo.running = true;
 
-	GfxCompButton *t;
-
-	// button one
-	if (numBtns >= 1) {
-		t = new GfxCompButton(*udWin, messageButtonRects[0],
-		                               udDialogPushImag, kNumBtnImages, btnMsg1, pal, 10, cmdDialogQuit);
-		t->accel = k1;
-	}
-
-	// button two
-	if (numBtns >= 2) {
-		t = new GfxCompButton(*udWin, messageButtonRects[1],
-		                               udDialogPushImag, kNumBtnImages, btnMsg2, pal, 11, cmdDialogQuit);
-		t->accel = k2;
-	}
-
-	// button three
-	if (numBtns >= 3) {
-		t = new GfxCompButton(*udWin, messageButtonRects[2],
-		                               udDialogPushImag, kNumBtnImages, btnMsg3, pal, 12, cmdDialogQuit);
-		t->accel = k3;
+	for (int i = 0; i < count; ++i) {
+		auto *button = new GfxCompButton(*udWin, messageButtonRects[i], udDialogPushImag,
+		                                 kNumBtnImages, captions[i], pal, 10 + i, cmdDialogQuit);
+		button->accel = accelerators[i];
 	}
 
 	// title for the box
@@ -1476,21 +1453,16 @@ int16 userDialog(const char *title, const char *msg, const char *bMsg1,
 	bMsg1 = Native::ui(bMsg1);
 	bMsg2 = Native::ui(bMsg2);
 	bMsg3 = Native::ui(bMsg3);
-	uint8   numBtns = 0;
-
-	char k1, k2, k3;
-
-	char btnMsg1[32];
-	char btnMsg2[32];
-	char btnMsg3[32];
-
-	if (bMsg1 && strlen(bMsg1)) numBtns++;
-	if (bMsg2 && strlen(bMsg2)) numBtns++;
-	if (bMsg3 && strlen(bMsg3)) numBtns++;
-
-	k1 = stripAccel(btnMsg1, bMsg1);
-	k2 = stripAccel(btnMsg2, bMsg2);
-	k3 = stripAccel(btnMsg3, bMsg3);
+	const char *labels[] = {bMsg1, bMsg2, bMsg3};
+	char captions[3][32];
+	char accelerators[3];
+	uint8 count = 0;
+	for (const char *label : labels) {
+		if (label && *label)
+			++count;
+	}
+	for (int i = 0; i < 3; ++i)
+		accelerators[i] = stripAccel(captions[i], labels[i]);
 
 
 	// make the text coloring object
@@ -1528,29 +1500,10 @@ int16 userDialog(const char *title, const char *msg, const char *bMsg1,
 	// create the window
 	win = new ModalWindow(messageWindowRect, 0, nullptr);
 
-	GfxCompButton *t;
-
-	// button one
-	if (numBtns >= 1) {
-		t = new GfxCompButton(*win, *messageButtonRects[0],
-		                               dialogPushImag, kNumBtnImages, btnMsg1, pal, 10, cmdDialogQuit);
-		t->_accelKey = k1;
-		if (numBtns == 1)
-			t->_accelKey = Native::ASCII_ESCAPE;
-	}
-
-	// button two
-	if (numBtns >= 2) {
-		t = new GfxCompButton(*win, *messageButtonRects[1],
-		                               dialogPushImag, kNumBtnImages, btnMsg2, pal, 11, cmdDialogQuit);
-		t->_accelKey = k2;
-	}
-
-	// button three
-	if (numBtns >= 3) {
-		t = new GfxCompButton(*win, *messageButtonRects[2],
-		                               dialogPushImag, kNumBtnImages, btnMsg3, pal, 12, cmdDialogQuit);
-		t->_accelKey = k3;
+	for (int i = 0; i < count; ++i) {
+		auto *button = new GfxCompButton(*win, *messageButtonRects[i], dialogPushImag,
+		                                 kNumBtnImages, captions[i], pal, 10 + i, cmdDialogQuit);
+		button->_accelKey = count == 1 ? Native::ASCII_ESCAPE : accelerators[i];
 	}
 
 	// title for the box

@@ -202,54 +202,34 @@ void gToolBase::notifyMouseLeave(gWindow *w, gPanel *pickPanel) {
 	_mousePanel->pointerMove(_msg);
 }
 
+static gWindow *windowAtPointer(Native::List<gWindow *> &windows, const Point16 &position) {
+	for (gWindow *window : windows) {
+		if (window->getExtent().ptInside(position) || window->isModal())
+			return window;
+	}
+	return nullptr;
+}
+
 bool gToolBase::updateMousePanel() {
-	gWindow *w;
-	gPanel *ctl, *pickPanel = nullptr;
-	//  If the point is within the window
-	Native::List<gWindow *>::iterator it;
-	for (it = _windowList.begin(); it != _windowList.end(); ++it) {
-		w = *it;
-		if (w->_extent.ptInside(_curMouseState.pos) || w->isModal()) {
-			//  Set up the pick position relative to the window
-
-			_pickPos.x = _curMouseState.pos.x - w->_extent.x;
-			_pickPos.y = _curMouseState.pos.y - w->_extent.y;
-
-			if ((ctl = w->hitTest(_pickPos)) != nullptr)
-				pickPanel = ctl;
-			else
-				pickPanel = w;
-
-			break;
-		}
-	}
-
-	if (it == _windowList.end()) {
+	gWindow *window = windowAtPointer(_windowList, _curMouseState.pos);
+	if (window == nullptr)
 		return false;
-	}
 
-	_mouseWindow = w;
+	_pickPos.x = _curMouseState.pos.x - window->_extent.x;
+	_pickPos.y = _curMouseState.pos.y - window->_extent.y;
+	gPanel *panel = window->hitTest(_pickPos);
+	if (panel == nullptr)
+		panel = window;
 
-	//  If the mouse is not over the control any more, tell it so.
+	_mouseWindow = window;
+	notifyMouseLeave(window, panel);
 
-	notifyMouseLeave(w, pickPanel);
-
-	//  If the mouse is over a new control, make that the current
-	//  mouse control.
-
-	if (pickPanel) {
-		setMsg(_msg, pickPanel); // set up gPanelMessage
-								 //			_msg._pickPos.x  = _pickPos.x - pickPanel->extent.x;
-								 //			_msg._pickPos.y  = _pickPos.y - pickPanel->extent.y;
-		_msg._leftButton = _curMouseState.left ? 1 : 0;
-		//			_msg._inPanel        = pickPanel->extent.ptInside(_pickPos);
-		_msg._pointerEnter = (_mousePanel == pickPanel) ? 0 : 1;
-		_msg._pointerLeave = 0;
-
-		_mousePanel = pickPanel;
-		_mousePanel->pointerMove(_msg);
-	} else
-		_mousePanel = nullptr;
+	setMsg(_msg, panel);
+	_msg._leftButton = _curMouseState.left ? 1 : 0;
+	_msg._pointerEnter = (_mousePanel == panel) ? 0 : 1;
+	_msg._pointerLeave = 0;
+	_mousePanel = panel;
+	panel->pointerMove(_msg);
 	return true;
 }
 

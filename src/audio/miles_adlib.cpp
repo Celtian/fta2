@@ -864,67 +864,30 @@ MidiDriver_Miles_AdLib::VoiceVolume MidiDriver_Miles_AdLib::voiceVolume(byte vir
 	return result;
 }
 
+static byte operatorLevel(byte level, uint16 volume, bool scale) {
+	uint16 amplitude = (~level) & 0x3F;
+	if (scale)
+		amplitude = (amplitude * volume) / 127;
+	return (level & 0xC0) | ((~amplitude) & 0x3F);
+}
+
 void MidiDriver_Miles_AdLib::updateVoiceLevel(byte virtualFmVoice,
-											  const InstrumentEntry *instrumentPtr,
-											  const VoiceVolume &volume) {
-	const byte physicalFmVoice = _virtualFmVoices[virtualFmVoice].physicalFmVoice;
-	const uint16 op1Reg = milesAdLibOperator1Register[physicalFmVoice];
-	const uint16 op2Reg = milesAdLibOperator2Register[physicalFmVoice];
-	// Volume (Level Key Scaling / Total Level)
-	byte reg40op1 = instrumentPtr->reg40op1;
-	byte reg40op2 = instrumentPtr->reg40op2;
-
-	uint16 volumeOp1 = (~reg40op1) & 0x3F;
-	uint16 volumeOp2 = (~reg40op2) & 0x3F;
-
+                                             const InstrumentEntry *instrument,
+                                             const VoiceVolume &volume) {
+	const byte physical = _virtualFmVoices[virtualFmVoice].physicalFmVoice;
+	const uint16 op1 = 0x40 + milesAdLibOperator1Register[physical];
+	const uint16 op2 = 0x40 + milesAdLibOperator2Register[physical];
+	const bool scaleOp1 = instrument->regC0 & 1;
 	if (_oplType != OPL::Config::kDualOpl2) {
-		if (instrumentPtr->regC0 & 1) {
-			// operator 2 enabled
-			// scale volume factor
-			volumeOp1 = (volumeOp1 * volume.composite) / 127;
-			// 2nd operator always scaled
-		}
-
-		volumeOp2 = (volumeOp2 * volume.composite) / 127;
-
-		volumeOp1 = (~volumeOp1) & 0x3F; // negate it, so we get the proper value for the register
-		volumeOp2 = (~volumeOp2) & 0x3F; // ditto
-		reg40op1 = (reg40op1 & 0xC0) | volumeOp1; // keep "scaling level" and merge in our volume
-		reg40op2 = (reg40op2 & 0xC0) | volumeOp2;
-
-		setRegister(0x40 + op1Reg, reg40op1);
-		setRegister(0x40 + op2Reg, reg40op2);
-	} else {
-		// For dual OPL2, separate register values are calculated for the
-		// left and right OPL2 chip.
-		uint8 volumeLeftOp1 = volumeOp1;
-		uint8 volumeRightOp1 = volumeOp1;
-
-		if (instrumentPtr->regC0 & 1) {
-			// operator 2 enabled
-			// scale volume factor
-			volumeLeftOp1 = (volumeLeftOp1 * volume.left) / 127;
-			volumeRightOp1 = (volumeRightOp1 * volume.right) / 127;
-			// 2nd operator always scaled
-		}
-
-		uint8 volumeLeftOp2 = (volumeOp2 * volume.left) / 127;
-		uint8 volumeRightOp2 = (volumeOp2 * volume.right) / 127;
-
-		volumeLeftOp1 =
-			(~volumeLeftOp1) & 0x3F; // negate it, so we get the proper value for the register
-		volumeRightOp1 = (~volumeRightOp1) & 0x3F;
-		volumeLeftOp2 = (~volumeLeftOp2) & 0x3F; // ditto
-		volumeRightOp2 = (~volumeRightOp2) & 0x3F;
-		uint8 reg40op1left =
-			(reg40op1 & 0xC0) | volumeLeftOp1; // keep "scaling level" and merge in our volume
-		uint8 reg40op1right = (reg40op1 & 0xC0) | volumeRightOp1;
-		uint8 reg40op2left = (reg40op2 & 0xC0) | volumeLeftOp2;
-		uint8 reg40op2right = (reg40op2 & 0xC0) | volumeRightOp2;
-
-		setRegisterStereo(0x40 + op1Reg, reg40op1left, reg40op1right);
-		setRegisterStereo(0x40 + op2Reg, reg40op2left, reg40op2right);
+		setRegister(op1, operatorLevel(instrument->reg40op1, volume.composite, scaleOp1));
+		setRegister(op2, operatorLevel(instrument->reg40op2, volume.composite, true));
+		return;
 	}
+
+	setRegisterStereo(op1, operatorLevel(instrument->reg40op1, volume.left, scaleOp1),
+	                  operatorLevel(instrument->reg40op1, volume.right, scaleOp1));
+	setRegisterStereo(op2, operatorLevel(instrument->reg40op2, volume.left, true),
+	                  operatorLevel(instrument->reg40op2, volume.right, true));
 }
 
 void MidiDriver_Miles_AdLib::updateVoicePitch(byte virtualFmVoice, bool keyOn,
