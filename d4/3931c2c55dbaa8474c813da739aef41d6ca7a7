@@ -1,0 +1,42 @@
+docs/validation.md
+  s_f3204f3227e3ae::t_63087824919b0f 7-36,40-44
+  s_f3204f3227e3ae::t_0b5fda17eea294 37-39
+third_party/README.md
+  s_f3204f3227e3ae::t_d7c2a8d10f6c3e 193-199
+src/platform/probe_mental_scroll.cpp
+  s_6fe693b207f525::t_f96a59e1d787ad 20-21,37,369,379
+  s_f3204f3227e3ae::t_0d703b1af85fa9 5-8,10-19,22-36,38-45,47-72,74-314,316-368,370-378,380-381,388,390-391,395
+docs/architecture.md
+  s_f3204f3227e3ae::t_121fdc23b91a03 83-87
+research/code-health-two-worst-round2-validation.json
+  s_f3204f3227e3ae::t_093a1024dae52e 105-112,123
+  s_f3204f3227e3ae::t_ed6dff79440248 1-104,124-1864,1880
+  s_f3204f3227e3ae::t_09a0c7c1c26481 1865-1879
+  s_f3204f3227e3ae::t_0b5fda17eea294 113-122
+src/audio/miles_adlib.cpp
+  s_f3204f3227e3ae::t_db8f3f6563e1ab 254,266,280-281,543-552,558-568,707-717,719-720,805-841,859-862
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d43931c2c55dbaa8474c813da739aef41d6ca7a7",
+  "prompts": {},
+  "sessions": {
+    "s_6fe693b207f525": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a242f1-1a66-7a23-ae68-c01fc5665b71",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Celtian <dominik.hladik@seznam.cz>"
+    },
+    "s_f3204f3227e3ae": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26b2a-683b-7072-b774-5b5d35e2a6c3",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Celtian <dominik.hladik@seznam.cz>"
+    }
+  }
+}
