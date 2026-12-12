@@ -88,7 +88,7 @@ void checkCreditsText(uint16 script, Language value) {
     }
 }
 
-unsigned documents(const Path& output, unsigned& screenshots) {
+static std::set<std::pair<uint16, int>> collectDocumentScripts() {
     using namespace Saga2;
     std::set<std::pair<uint16, int>> scripts;
     scripts.emplace(resImports->reserved[0], 0);
@@ -102,6 +102,24 @@ unsigned documents(const Path& output, unsigned& screenshots) {
         else if (dynamic_cast<ScrollProto*>(prototype))
             scripts.emplace(object->getExtra(), 1);
     }
+    return scripts;
+}
+
+static std::vector<byte> documentPixels(const Saga2::Rect16& box) {
+    auto* screen = g_platform->lockScreen();
+    std::vector<byte> result;
+    for (int y = box.y; y < box.y + box.height; ++y) {
+        auto* row =
+            static_cast<byte*>(screen->pixels) + y * screen->pitch + box.x;
+        result.insert(result.end(), row, row + box.width);
+    }
+    g_platform->unlockScreen();
+    return result;
+}
+
+unsigned documents(const Path& output, unsigned& screenshots) {
+    using namespace Saga2;
+    const auto scripts = collectDocumentScripts();
     unsigned pages = 0, redrawChecks = 0, wheelChecks = 0, multipageDocuments = 0;
     for (bool wide : {false, true})
         for (bool sidebar : {false, true}) {
@@ -128,17 +146,6 @@ unsigned documents(const Path& output, unsigned& screenshots) {
                     CDocument document(app, bookText, &Script10Font, 0);
                     require(document.open(), "cannot open document");
                     const auto box = document.getExtent();
-                    auto pixels = [&] {
-                        auto* screen = g_platform->lockScreen();
-                        std::vector<byte> result;
-                        for (int y = box.y; y < box.y + box.height; ++y) {
-                            auto* row =
-                                static_cast<byte*>(screen->pixels) + y * screen->pitch + box.x;
-                            result.insert(result.end(), row, row + box.width);
-                        }
-                        g_platform->unlockScreen();
-                        return result;
-                    };
                     std::vector<std::vector<byte>> cleanPages;
                     auto wheel = [&](float delta) {
                         Event event{};
@@ -161,9 +168,9 @@ unsigned documents(const Path& output, unsigned& screenshots) {
                     }
                     for (int page = 0; page < document.pageCount(); page += app.numPages) {
                         document.gotoPage(page);
-                        const auto incremental = pixels();
+                        const auto incremental = documentPixels(box);
                         static_cast<gWindow&>(document).draw();
-                        cleanPages.push_back(pixels());
+                        cleanPages.push_back(documentPixels(box));
                         if (incremental != cleanPages.back()) {
                             g_platform->capture(output / "document-redraw-clean.ppm");
                             throw std::runtime_error(
@@ -197,7 +204,7 @@ unsigned documents(const Path& output, unsigned& screenshots) {
                         }
                         require(document.currentPage() == spread * app.numPages,
                                 "document reverse navigation selected the wrong page");
-                        require(pixels() == cleanPages[spread],
+                        require(documentPixels(box) == cleanPages[spread],
                                 "document reverse navigation retained another page's pixels");
                         ++redrawChecks;
                     }
@@ -206,7 +213,7 @@ unsigned documents(const Path& output, unsigned& screenshots) {
                             wheel(page == 0 ? 1 : -1);
                             const int expected = std::min(page, int(document.pageCount()) - 1);
                             require(document.currentPage() == expected &&
-                                        pixels() == cleanPages[expected],
+                                        documentPixels(box) == cleanPages[expected],
                                     "document forward wheel retained another page's pixels");
                             ++redrawChecks;
                             if (!capturedPaging[appearance] && document.pageCount() > 1 && page < 2)

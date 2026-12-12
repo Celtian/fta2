@@ -474,6 +474,13 @@ static void hoverAttackTarget(GameObject *obj, Actor *a) {
 	}
 }
 
+static void hoverInventoryObject(GameObject *obj, Actor *a, bool interruptable) {
+	g_vm->_mouseInfo->setIntent(obj->isCarryable() ? GrabInfo::kIntPickUp : GrabInfo::kIntOpen);
+	g_vm->_mouseInfo->setDoable(
+		interruptable && a->inReach(obj->getLocation()) &&
+		(a->inRange(obj->getLocation(), 8) || lineOfSight(a, obj, kTerrainTransparent)));
+}
+
 static void evaluateHoverMouse(GameObject *obj, Actor *a, bool interruptable) {
 	//  Determine if mouse is pointing at an object
 	if (pickedObject == Nothing) {
@@ -496,10 +503,7 @@ static void evaluateHoverMouse(GameObject *obj, Actor *a, bool interruptable) {
 		g_vm->_mouseInfo->setIntent(!a->isDead() ? GrabInfo::kIntWalkTo : GrabInfo::kIntOpen);
 		walkToPos.set(obj->getLocation().u, obj->getLocation().v, obj->getLocation().z);
 	} else {
-		g_vm->_mouseInfo->setIntent(obj->isCarryable() ? GrabInfo::kIntPickUp : GrabInfo::kIntOpen);
-		g_vm->_mouseInfo->setDoable(
-			interruptable && a->inReach(obj->getLocation()) &&
-			(a->inRange(obj->getLocation(), 8) || lineOfSight(a, obj, kTerrainTransparent)));
+		hoverInventoryObject(obj, a, interruptable);
 	}
 }
 

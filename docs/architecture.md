@@ -85,6 +85,11 @@ save restoration and separates navigation, input guards, ability interaction,
 category switching and restoration checks. Miles circular voice allocation,
 priority collection and gain/panning stages retain their original ordering and
 integer-width conversions through explicit helpers.
+Tile-run clipping and forward/backward pixel scrolling keep their original bounds,
+copy directions and integer widths. Object-name lookup shares a typed array scan
+so world records retain their derived-class stride. Damage notification, hover
+intents, glyph advances, document collection and capture validation have explicit
+helpers; capture matrices retain their distinct panel dimensions.
 
 Script thread scheduling/persistence and actor-native script bridges are separate
 from opcode decoding and global call tables. Actor goals and automatic carried

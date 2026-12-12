@@ -56,17 +56,20 @@ struct ActorSpriteOrder {
 	int16 body = 0, left = -2, right = -2, count = 1;
 };
 
+static void placeLeftHandSprite(ActorSpriteOrder &order, int16 poseFlags) {
+	order.count++;
+	if (poseFlags & ActorPose::kLeftObjectInFront) {
+		order.left = 1;
+	} else {
+		order.left = 0;
+		order.body = 1;
+	}
+}
+
 static ActorSpriteOrder actorSpriteOrder(const Actor &actor, int16 poseFlags) {
 	ActorSpriteOrder order;
-	if (actor._leftHandObject != Nothing) {
-		order.count++;
-		if (poseFlags & ActorPose::kLeftObjectInFront) {
-			order.left = 1;
-		} else {
-			order.left = 0;
-			order.body = 1;
-		}
-	}
+	if (actor._leftHandObject != Nothing)
+		placeLeftHandSprite(order, poseFlags);
 	if (actor._rightHandObject == Nothing)
 		return order;
 	order.count++;

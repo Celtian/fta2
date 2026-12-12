@@ -251,10 +251,14 @@ def checksum_record(path):
     return f"{hasher.hexdigest()}  {path.name}\n"
 
 
+def is_runtime_asset(path):
+    return path.is_file() and not path.is_symlink()
+
+
 def validate_asset_names(paths, version, all_platforms):
     names = {path.name for path in paths}
     expected = runtime_names(version)
-    if not paths or names - expected or any(not path.is_file() or path.is_symlink() for path in paths):
+    if not paths or names - expected or any(not is_runtime_asset(path) for path in paths):
         raise ValueError("Release assets must contain only matching public runtime ZIPs")
     if all_platforms and names != expected:
         raise ValueError("Release requires Linux x64, Windows x64 and macOS universal ZIPs")

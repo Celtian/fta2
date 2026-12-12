@@ -150,15 +150,19 @@ def cpp_bytes(text: str, encoding: str = "cp1250") -> str:
     return '"' + "".join(f"\\{c:03o}" for c in text.encode(encoding)) + '"'
 
 
+def merge_catalog(entries: dict, path: Path) -> None:
+    language = json.loads(path.read_text(encoding="utf-8"))["language"]
+    for key, value in read_catalog(path).items():
+        qualified = language + ":" + key
+        if qualified in entries:
+            raise DataError(f"Duplicate localization key: {key}")
+        entries[qualified] = (value, ENCODINGS[language])
+
+
 def compile_catalog(paths: list[Path], output: Path) -> None:
     entries = {}
     for path in paths:
-        language = json.loads(path.read_text(encoding="utf-8"))["language"]
-        for key, value in read_catalog(path).items():
-            qualified = language + ":" + key
-            if qualified in entries:
-                raise DataError(f"Duplicate localization key: {key}")
-            entries[qualified] = (value, ENCODINGS[language])
+        merge_catalog(entries, path)
     lines = ["// Generated from UTF-8 translation catalogs; do not edit.",
              "static const CatalogEntry catalog[] = {"]
     for key, (value, encoding) in sorted(entries.items()):

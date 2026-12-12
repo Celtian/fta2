@@ -1143,11 +1143,10 @@ int16 scriptPickRandomLivingActor(int16 *args) {
 	                i;
 
 	for (i = 0; i < thisThread->_argCount; i++) {
-		if (isActor(args[i])) {
-			Actor       *a = (Actor *)GameObject::objectAddress(args[i]);
-
-			if (!a->isDead()) livingCount++;
-		}
+		if (!isActor(args[i]))
+			continue;
+		Actor *a = (Actor *)GameObject::objectAddress(args[i]);
+		if (!a->isDead()) livingCount++;
 	}
 
 	if (livingCount <= 0) return Nothing;
@@ -1155,14 +1154,13 @@ int16 scriptPickRandomLivingActor(int16 *args) {
 	livingCount = g_vm->_rnd->getRandomNumber(livingCount - 1);
 
 	for (i = 0; i < thisThread->_argCount; i++) {
-		if (isActor(args[i])) {
-			Actor       *a = (Actor *)GameObject::objectAddress(args[i]);
-
-			if (!a->isDead()) {
-				if (livingCount == 0) return args[i];
-				livingCount--;
-			}
-		}
+		if (!isActor(args[i]))
+			continue;
+		Actor *a = (Actor *)GameObject::objectAddress(args[i]);
+		if (a->isDead())
+			continue;
+		if (livingCount == 0) return args[i];
+		livingCount--;
 	}
 
 	return Nothing;

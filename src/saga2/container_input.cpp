@@ -391,6 +391,10 @@ static bool compatibleSwapMember(GameObject *item, const PhysicalSwap &swap,
 	return true;
 }
 
+static bool sameInventoryCell(const TilePoint &a, const TilePoint &b) {
+	return a.u == b.u && a.v == b.v;
+}
+
 static bool collectSwapStack(GameObject *container, const PhysicalSwap &swap,
 							 Native::Array<GameObject *> &destination) {
 	ContainerIterator children(container);
@@ -399,9 +403,9 @@ static bool collectSwapStack(GameObject *container, const PhysicalSwap &swap,
 		if (item == swap.source || (item->containmentSet() & ProtoObj::kIsEnchantment))
 			continue;
 		const auto slot = item->getLocation();
-		if (slot.u == swap.from.u && slot.v == swap.from.v)
+		if (sameInventoryCell(slot, swap.from))
 			return false;
-		if (slot.u != swap.to.u || slot.v != swap.to.v)
+		if (!sameInventoryCell(slot, swap.to))
 			continue;
 		if (!compatibleSwapMember(item, swap, slot))
 			return false;

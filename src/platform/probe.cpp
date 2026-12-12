@@ -316,15 +316,19 @@ struct SmokeProbe {
             throw std::runtime_error("M reset Speech Text or did not mute");
         HotKeysProbe::key(SDLK_M);
     }
-    void prepareSpeechFallback() {
-        auto vm = Saga2::g_vm;
-        if (vm->_speechText || ConfMan.getBool("music_mute"))
-            throw std::runtime_error("M reset Speech Text or did not unmute");
-        uint32 missing[] = {MKTAG('Z', '9', '9', '9'), 0}, empty[] = {0};
+    void verifyUnavailableVoiceRequests(uint32* missing) {
+        uint32 empty[] = {0};
         if (Saga2::sayVoiceAt(missing, Saga2::Point32(0, 0)) || Saga2::sayVoice(missing) ||
             Saga2::sayVoiceAt(empty, Saga2::Point32(0, 0)) ||
             Saga2::sayVoiceAt(nullptr, Saga2::Point32(0, 0)))
             throw std::runtime_error("Unavailable voice was reported as successful");
+    }
+    void prepareSpeechFallback() {
+        auto vm = Saga2::g_vm;
+        if (vm->_speechText || ConfMan.getBool("music_mute"))
+            throw std::runtime_error("M reset Speech Text or did not unmute");
+        uint32 missing[] = {MKTAG('Z', '9', '9', '9'), 0};
+        verifyUnavailableVoiceRequests(missing);
         vm->_speechVoice = true; // Missing resources must fail even with voice enabled.
         bool accepted = Saga2::sayVoiceAt(missing, Saga2::Point32(0, 0));
         vm->syncSoundSettings();
@@ -425,8 +429,11 @@ struct SmokeProbe {
         if (cursor)
             cursor->tick();
     }
+    bool readyToFinish() const {
+        return frame >= frames && speechChecked && map && map->done;
+    }
     void finishScenario() {
-        if (frame >= frames && speechChecked && map && map->done) {
+        if (readyToFinish()) {
             auto [music, effects] = g_platform->getMixer()->sampleCounts();
             std::ofstream audio(output / "audio.json");
             audio << "{\"music_nonzero_samples\":" << music

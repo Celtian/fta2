@@ -197,3 +197,11 @@ the original search/tie order, integer truncation, clipping, register updates an
 sample timing. No new upstream code or dependencies are imported. The native
 mental-inventory scrolling probe is divided into scoped category checks while
 retaining its existing assertions, case order, captures and checkpoint restore.
+
+The 2026-12-12 minimum-7.1 pass names Nuked OPL3 tremolo updates without changing
+timer/envelope order. Selected SAGA2 adapters share typed object/world name scans,
+damage notifications, glyph advances and pixel-scroll passes, and flatten tile,
+terrain, sprite/effect and hover routing. Original integer widths, world-record
+stride, copy/search/tie order, RNG calls and imported licence notices are retained.
+No additional upstream source or dependency version is imported. Native probes
+and Python tooling retain their original scenario and catalog traversal order.

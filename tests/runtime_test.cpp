@@ -37,43 +37,44 @@ struct MotionTaskTestAccess {
     }
 };
 } // namespace Saga2
+static void checkInventoryWheelAndClock() {
+    using namespace Saga2::InventoryUI;
+    float remainder = 0;
+    check(scrollRows(0, 4, 8, -0.25f, remainder) == 0 && remainder == -0.25f,
+          "Fractional inventory wheel input was lost");
+    check(scrollRows(0, 4, 8, -0.75f, remainder) == 1 && remainder == 0,
+          "One wheel notch must scroll one row");
+    check(scrollRows(1, 4, 8, -100, remainder) == 4 && remainder == 0,
+          "Inventory wheel exceeded its last row");
+    check(scrollRows(4, 4, 8, 1, remainder) == 3,
+          "Wheel reversal retained discarded steps at the limit");
+    check(scrollRows(3, 4, 8, 100, remainder) == 0,
+          "Inventory wheel exceeded its first row");
+    check(scrollRows(0, 4, 4, -1, remainder) == 0,
+          "Non-overflowing inventory must not scroll");
+    check(scrollRows(2, 4, 8, std::numeric_limits<float>::infinity(), remainder) == 2 &&
+              scrollRows(2, 4, 8, std::numeric_limits<float>::quiet_NaN(), remainder) == 2,
+          "Invalid wheel input changed the position");
+    check(scrollRows(0, 4, 8, -std::numeric_limits<float>::max(), remainder) == 4,
+          "Large wheel input overflowed");
+    check(slotNumber(0, 0, 4) == 1 && slotNumber(1, 0, 4) == 5 && slotNumber(7, 3, 4) == 32,
+          "Slot numbering must continue across all rows");
+    check(scrollRows(0, 4, 20, -100, remainder) == 16 &&
+              scrollRows(16, 4, 20, 1, remainder) == 15 && slotNumber(19, 3, 4) == 80,
+          "Mental inventory must retain its original twenty-row capacity");
+    constexpr unsigned frames = Saga2::CalendarTime::kFramesPerHour;
+    check(std::string(clockText(0, 5, 0, frames).data()) == "Day 1 05:00" &&
+              std::string(clockText(0, 5, frames / 2, frames).data()) == "Day 1 05:30" &&
+              std::string(clockText(0, 23, frames - 1, frames).data()) == "Day 1 23:59" &&
+              std::string(clockText(1, 0, 0, frames).data()) == "Day 2 00:00" &&
+              std::string(clockText(65535, 23, frames - 1, frames).data()) ==
+                  "Day 65536 23:59",
+          "Game calendar clock formatting failed");
+}
 static void mustFail(const std::function<void()>& fn) {
     bool failed = false;
     try {
-        {
-            using namespace Saga2::InventoryUI;
-            float remainder = 0;
-            check(scrollRows(0, 4, 8, -0.25f, remainder) == 0 && remainder == -0.25f,
-                  "Fractional inventory wheel input was lost");
-            check(scrollRows(0, 4, 8, -0.75f, remainder) == 1 && remainder == 0,
-                  "One wheel notch must scroll one row");
-            check(scrollRows(1, 4, 8, -100, remainder) == 4 && remainder == 0,
-                  "Inventory wheel exceeded its last row");
-            check(scrollRows(4, 4, 8, 1, remainder) == 3,
-                  "Wheel reversal retained discarded steps at the limit");
-            check(scrollRows(3, 4, 8, 100, remainder) == 0,
-                  "Inventory wheel exceeded its first row");
-            check(scrollRows(0, 4, 4, -1, remainder) == 0,
-                  "Non-overflowing inventory must not scroll");
-            check(scrollRows(2, 4, 8, std::numeric_limits<float>::infinity(), remainder) == 2 &&
-                      scrollRows(2, 4, 8, std::numeric_limits<float>::quiet_NaN(), remainder) == 2,
-                  "Invalid wheel input changed the position");
-            check(scrollRows(0, 4, 8, -std::numeric_limits<float>::max(), remainder) == 4,
-                  "Large wheel input overflowed");
-            check(slotNumber(0, 0, 4) == 1 && slotNumber(1, 0, 4) == 5 && slotNumber(7, 3, 4) == 32,
-                  "Slot numbering must continue across all rows");
-            check(scrollRows(0, 4, 20, -100, remainder) == 16 &&
-                      scrollRows(16, 4, 20, 1, remainder) == 15 && slotNumber(19, 3, 4) == 80,
-                  "Mental inventory must retain its original twenty-row capacity");
-            constexpr unsigned frames = Saga2::CalendarTime::kFramesPerHour;
-            check(std::string(clockText(0, 5, 0, frames).data()) == "Day 1 05:00" &&
-                      std::string(clockText(0, 5, frames / 2, frames).data()) == "Day 1 05:30" &&
-                      std::string(clockText(0, 23, frames - 1, frames).data()) == "Day 1 23:59" &&
-                      std::string(clockText(1, 0, 0, frames).data()) == "Day 2 00:00" &&
-                      std::string(clockText(65535, 23, frames - 1, frames).data()) ==
-                          "Day 65536 23:59",
-                  "Game calendar clock formatting failed");
-        }
+        checkInventoryWheelAndClock();
         fn();
     } catch (const std::runtime_error&) {
         failed = true;
@@ -388,25 +389,26 @@ static void checkWindowInputAndScaling(Platform& platform) {
     check(!platform.resizeGraphics(0, 480) && platform.getWidth() == 640,
           "Invalid resize discarded the working framebuffer");
 }
-static void checkEngineGraphics(Platform& platform) {
-    {
-        const byte spriteBytes[] = {1, 0, 1, 0, 0, 0, 0, 0, 0};
-        MemoryReadStream input(spriteBytes, sizeof(spriteBytes));
-        Saga2::Sprite sprite(&input);
-        Saga2::SpriteComponent part{};
-        part.sp = &sprite;
-        Saga2::gPort port;
-        port.setClip(Saga2::Rect16(0, 0, 640, 480));
-        for (const Saga2::Point16 destination :
-             {Saga2::Point16{-1, 0}, Saga2::Point16{640, 0}, Saga2::Point16{0, -1},
-              Saga2::Point16{0, 480}}) {
-            bool obscured = true;
-            Saga2::DrawCompositeMaskedSprite(
-                port, &part, 1, destination, Saga2::TilePoint{0, 0, 0},
-                Saga2::kSprFXTerrainMask | Saga2::kSprFXGhostIfObscured, &obscured);
-            check(!obscured, "Clipped sprite retained an undefined terrain-obscured result");
-        }
+static void checkClippedSprites() {
+    const byte spriteBytes[] = {1, 0, 1, 0, 0, 0, 0, 0, 0};
+    MemoryReadStream input(spriteBytes, sizeof(spriteBytes));
+    Saga2::Sprite sprite(&input);
+    Saga2::SpriteComponent part{};
+    part.sp = &sprite;
+    Saga2::gPort port;
+    port.setClip(Saga2::Rect16(0, 0, 640, 480));
+    for (const Saga2::Point16 destination :
+         {Saga2::Point16{-1, 0}, Saga2::Point16{640, 0}, Saga2::Point16{0, -1},
+          Saga2::Point16{0, 480}}) {
+        bool obscured = true;
+        Saga2::DrawCompositeMaskedSprite(
+            port, &part, 1, destination, Saga2::TilePoint{0, 0, 0},
+            Saga2::kSprFXTerrainMask | Saga2::kSprFXGhostIfObscured, &obscured);
+        check(!obscured, "Clipped sprite retained an undefined terrain-obscured result");
     }
+}
+static void checkEngineGraphics(Platform& platform) {
+    checkClippedSprites();
     Saga2::Saga2Engine engine;
     check(Saga2::MotionTaskTestAccess::repeatedRemoval(engine),
           "Repeated retirement changed its owner, RNG or deferred deletion queue");

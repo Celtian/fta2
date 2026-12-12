@@ -1,0 +1,2065 @@
+{
+  "date": "2026-12-12",
+  "baseline_commit": "d43931c2c55dbaa8474c813da739aef41d6ca7a7",
+  "purpose": "Raise every scored file under src/, tests/ and tools/ to Code Health 7.1 while preserving original behavior.",
+  "threshold": 7.1,
+  "threshold_passed": true,
+  "measurement": {
+    "tool": "CodeScene Code Health MCP 1.5.23",
+    "baseline_files": 346,
+    "baseline_scored": 285,
+    "final_files": 347,
+    "final_scored": 286,
+    "unscored_headers": 61,
+    "minimum_before": 7.01,
+    "minimum_after": 7.1,
+    "method": "Fresh full baseline and final scans; the final typed lookup and capture helper were rescored after correction, and the added regression file was measured separately. No rule, suppression or threshold changes."
+  },
+  "original_files": [
+    {
+      "path": "src/audio/nuked.cpp",
+      "before": 7.04,
+      "after": 7.14
+    },
+    {
+      "path": "src/platform/localization_documents_probe.cpp",
+      "before": 7.03,
+      "after": 7.12
+    },
+    {
+      "path": "src/platform/probe.cpp",
+      "before": 7.08,
+      "after": 7.87
+    },
+    {
+      "path": "src/platform/probe_carried_storage.cpp",
+      "before": 7.03,
+      "after": 7.14
+    },
+    {
+      "path": "src/platform/widescreen_options_probe.cpp",
+      "before": 7.08,
+      "after": 7.22
+    },
+    {
+      "path": "src/saga2/blitters.cpp",
+      "before": 7.02,
+      "after": 7.13
+    },
+    {
+      "path": "src/saga2/container_input.cpp",
+      "before": 7.08,
+      "after": 7.1
+    },
+    {
+      "path": "src/saga2/display_objects.cpp",
+      "before": 7.09,
+      "after": 7.22
+    },
+    {
+      "path": "src/saga2/dispnode.cpp",
+      "before": 7.06,
+      "after": 7.52
+    },
+    {
+      "path": "src/saga2/effects.cpp",
+      "before": 7.07,
+      "after": 7.77
+    },
+    {
+      "path": "src/saga2/gdraw.cpp",
+      "before": 7.09,
+      "after": 7.27
+    },
+    {
+      "path": "src/saga2/gtext.cpp",
+      "before": 7.03,
+      "after": 7.25
+    },
+    {
+      "path": "src/saga2/objects.cpp",
+      "before": 7.01,
+      "after": 7.12
+    },
+    {
+      "path": "src/saga2/sagafunc.cpp",
+      "before": 7.08,
+      "after": 7.46
+    },
+    {
+      "path": "src/saga2/terrain.cpp",
+      "before": 7.04,
+      "after": 7.14
+    },
+    {
+      "path": "src/saga2/tilemode.cpp",
+      "before": 7.09,
+      "after": 7.29
+    },
+    {
+      "path": "tests/runtime_test.cpp",
+      "before": 7.04,
+      "after": 7.12
+    },
+    {
+      "path": "tools/integration_widescreen.py",
+      "before": 7.05,
+      "after": 7.49
+    },
+    {
+      "path": "tools/localization.py",
+      "before": 7.09,
+      "after": 7.2
+    },
+    {
+      "path": "tools/release.py",
+      "before": 7.03,
+      "after": 7.13
+    }
+  ],
+  "new_files": [
+    {
+      "path": "tests/integration_widescreen_test.py",
+      "before": null,
+      "after": 9.38,
+      "new_file": true
+    }
+  ],
+  "changes": [
+    "Name the Nuked OPL3 tremolo update; retain envelope, vibrato and timer order.",
+    "Flatten tile-run clipping, typed object/world name scanning, script actor selection and effect-list routing; retain record stride, tie rules, RNG and traversal order.",
+    "Share damage notifications, carried-object hover setup, clipped glyph advance and forward/backward pixel-scroll passes; preserve integer widths and copy direction.",
+    "Separate standing-surface result selection and left-hand sprite placement without changing precedence or part order.",
+    "Separate document script collection and pixel snapshots, missing-voice checks, scenario completion and input handling; retain every original assertion, counter and capture.",
+    "Extract catalog merging and release-asset predicates, share inventory capture matrices with explicit dimensions, and separate runtime wheel/clock and clipped-sprite checks.",
+    "Add three data-free regression cases for all 24 spell-capture panel combinations, missing group captures and incorrect aspect ratio. Original validators pass the new regression; a lost-panel mutation fails it."
+  ],
+  "validation": {
+    "linux_release_build": "passed; CMake 3.31.8 and pinned SDL 3.4.18, console SDL build with dummy video/audio for integration",
+    "linux_release_public_tests": {
+      "passed": 13,
+      "total": 13,
+      "log": ".cache/codehealth-71/ctest-final.log"
+    },
+    "linux_asan_lsan_build": "passed; Debug engine instrumented with AddressSanitizer, shared SDL in Release",
+    "linux_asan_lsan_public_tests": {
+      "passed": 13,
+      "total": 13,
+      "leak_detection": true,
+      "log": ".cache/codehealth-71/ctest-asan-verified.log"
+    },
+    "sanitizer_execution": "ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 outside sandbox for process-thread inspection.",
+    "release_classic": {
+      "status": "passed",
+      "processes": 2,
+      "output": ".cache/codehealth-71/classic-verified",
+      "baseline_comparison": {
+        "images": 664,
+        "metadata": 44,
+        "saves": 34,
+        "chunks": 1052
+      }
+    },
+    "release_widescreen": {
+      "status": "passed",
+      "processes": 2,
+      "output": ".cache/codehealth-71/wide-verified",
+      "baseline_comparison": {
+        "images": 834,
+        "metadata": 46,
+        "saves": 44,
+        "chunks": 1362
+      }
+    },
+    "release_localization": {
+      "status": "passed",
+      "initial_languages": [
+        "en"
+      ],
+      "languages_exercised": [
+        "en",
+        "cs",
+        "es",
+        "fr"
+      ],
+      "voice_archive": false,
+      "output": ".cache/codehealth-71/localization-verified",
+      "baseline_comparison": {
+        "images": 731,
+        "metadata": 2,
+        "saves": 6,
+        "chunks": 190
+      },
+      "matching_png_payloads": 217,
+      "documents": {
+        "scripts": 185,
+        "page_spreads": 7828,
+        "redraw_comparisons": 23948,
+        "wheel_checks": 14200,
+        "multipage_documents": 1456
+      }
+    },
+    "reference": {
+      "revision": "1a3e816afd5ddc41cc2a5c51a5da292e6d61758c",
+      "incrementally_rebuilt": true,
+      "fresh_run": true,
+      "output": ".cache/codehealth-71/reference/output",
+      "release_comparisons": 2,
+      "per_comparison": {
+        "images": 2,
+        "simulation_checkpoints": 4,
+        "saves": 2,
+        "original_chunks_per_save": 30
+      },
+      "allowed_difference": "Existing complete 113-pixel About icon only.",
+      "asan_lsan_comparisons": 2
+    },
+    "focused_differential": {
+      "opl_four_channel_frames": 1200000,
+      "opl_sample_rates": [
+        32000,
+        48000,
+        49716
+      ],
+      "opl_stereo_extension": false,
+      "scroll_cases": 4000,
+      "tile_draw_mask_cases": 4000,
+      "text_draw_wrap_cases": 4000,
+      "typed_object_actor_world_name_cases": 8,
+      "result": "exact comparison with baseline implementations",
+      "asan_lsan_fixture": "passed with leak detection; full engine library instrumented",
+      "fixture": ".cache/codehealth-71/render-audio-differential.cpp",
+      "fixture_sha256": "af7b6cb831f6d54491ba70aa6e0c73981cf51a775b1ef15a65de9e9f6e15c1a3",
+      "name_fixture": ".cache/codehealth-71/name-lookup.cpp",
+      "name_fixture_sha256": "098b52ddab9d01cf168a5aedd4773c398544ecf0b22e7fce12daf60858f27734"
+    },
+    "original_files_verified_unchanged": 54,
+    "git_diff_check": "passed",
+    "corrected_validation_attempt": "Initial shared capture validation omitted the group dimension and failed on a missing spell filename. Explicit per-scenario dimensions and the new regression correct this; final integrations use fresh verified directories.",
+    "compiled_catalogs": {
+      "catalogs": 6,
+      "generated_cpp_identical": true,
+      "sha256": "1c6d51bb86db128ab7f8eb6f71294a38274d36df8f4478731f35297209dda86b"
+    },
+    "asan_lsan_localization": {
+      "status": "passed",
+      "initial_languages": [
+        "en"
+      ],
+      "languages_exercised": [
+        "en",
+        "cs",
+        "es",
+        "fr"
+      ],
+      "leak_detection": true,
+      "output": ".cache/codehealth-71/localization-asan-verified",
+      "release_comparison": {
+        "images": 731,
+        "metadata": 2,
+        "saves": 6,
+        "chunks": 190
+      },
+      "matching_png_payloads": 217
+    },
+    "asan_lsan_classic": {
+      "status": "passed",
+      "processes": 2,
+      "leak_detection": true,
+      "output": ".cache/codehealth-71/classic-asan-verified",
+      "release_comparison": {
+        "images": 664,
+        "metadata": 44,
+        "saves": 34,
+        "chunks": 1052
+      }
+    },
+    "asan_lsan_wide": {
+      "status": "passed",
+      "processes": 2,
+      "leak_detection": true,
+      "output": ".cache/codehealth-71/wide-asan-verified",
+      "release_comparison": {
+        "images": 834,
+        "metadata": 46,
+        "saves": 44,
+        "chunks": 1362
+      }
+    },
+    "baseline_totals": {
+      "images": 2229,
+      "metadata": 92,
+      "saves": 84,
+      "chunks": 2604,
+      "png_payloads": 217
+    }
+  },
+  "source_sha256": {
+    "src/audio/nuked.cpp": "b39c394a6faf4877ccc1e80c897b2d707f4126b5b20555fb96b17f8d202762a8",
+    "src/platform/localization_documents_probe.cpp": "9e96755bcc08ea756730e5319ff653d5d185ede23cb15e0e28390b25ec8b8fff",
+    "src/platform/probe.cpp": "372d72ddf14859e9e70dbc66bb6a080161bd64b6f686b9bc4d6ae5bface9664d",
+    "src/platform/probe_carried_storage.cpp": "a97dfac0c573c7d0f558da0c3cd6ed8c0029dcba02d4836638b036ec42d363a6",
+    "src/platform/widescreen_options_probe.cpp": "0a09190e65fddcd4984b37951748b751741b79859ab512e1a5cc0fd922503b40",
+    "src/saga2/blitters.cpp": "5e88b1d27f5f70e4aeedd8cc1e9fc520916740705c87191f724d722ef112e039",
+    "src/saga2/container_input.cpp": "4f210da6c2316d7795610c12543b37ca4118528bdddabf405abefd98917a76b7",
+    "src/saga2/display_objects.cpp": "502b6717f6230c638d0b7090bd5511f204779ec44cc8e214607c92d5ae184adb",
+    "src/saga2/dispnode.cpp": "365e5a1f01ce75cd1490a5869d57debb7c43e3efb9e60105a9535f78521ce3bf",
+    "src/saga2/effects.cpp": "dea3e0b60e3b4d7c52f71f9f41b2924379f621cff3c465d8d83aa28d54856f80",
+    "src/saga2/gdraw.cpp": "64ca59dafaca491d75d3a5837ed4f674d57fdf67842df476d88b541e8b99b50b",
+    "src/saga2/gtext.cpp": "8598626a56977454c829c41712931d392a7b1566d6a57ca7c9f91bdb4d66579d",
+    "src/saga2/objects.cpp": "9ae11d7608cadefd119ad103e833b6e70bd91374dc767a8bfdfcbb145c36dffb",
+    "src/saga2/sagafunc.cpp": "fd31e132b89f91b724c75deff5d306860b681737d538af3aa3b1b0096372fc85",
+    "src/saga2/terrain.cpp": "7592ee5c5540d781969fde33b5755256c1c2d78142fac7c69332e7bd36530912",
+    "src/saga2/tilemode.cpp": "36804ad39460ecc2317d650f865c354d3aaae73ab255ef28a8e9e6ab666b3e93",
+    "tests/runtime_test.cpp": "26c6e4dffbe40b6933a2cf751906f004bc8cf7333dfd253404814e0345d43d7d",
+    "tools/integration_widescreen.py": "aab929171433a21dc2d918ece2a3988c8f44d7fde23e2c4061a20014ddd7f628",
+    "tools/localization.py": "4222bc7ab0bffd9599bddc739c933e3d85805b681127a758d6e773a3c12d737d",
+    "tools/release.py": "61e11b2152297175f9307aa0fd5cd34d6e6091f70e14a37355c77e8fcf1d0aec",
+    "tests/integration_widescreen_test.py": "50acab4e7cbbf3bc00f107bc9ae671bc49e38a628215e3f0dde626e9798ff399",
+    "CMakeLists.txt": "df52cde60fb0c57f2f75f29be1e97165a61c42566819f2c781f6b51d59785d49"
+  },
+  "limitations": [
+    "Code Health is file-level; scores at 7.1 remain yellow and complex legacy methods remain.",
+    "No Windows/macOS build/runtime, hardware input/audio acceptance, full playthrough, real CD voice audit or new distribution packages were performed.",
+    "Localization starts from English while exercising all four languages; separate Czech/Spanish/French startup processes were not run.",
+    "Original data, save formats, dependency pins and scoring rules remain unchanged. Development-alpha status remains."
+  ],
+  "files": [
+    {
+      "path": "src/audio/midi.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/audio/midiparser.cpp",
+      "before": 7.78,
+      "after": 7.78
+    },
+    {
+      "path": "src/audio/midiparser.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/audio/midiparser_seek.cpp",
+      "before": 8.2,
+      "after": 8.2
+    },
+    {
+      "path": "src/audio/midiparser_xmidi.cpp",
+      "before": 7.74,
+      "after": 7.74
+    },
+    {
+      "path": "src/audio/miles_adlib.cpp",
+      "before": 7.52,
+      "after": 7.52
+    },
+    {
+      "path": "src/audio/miles_timbres.cpp",
+      "before": 9.09,
+      "after": 9.09
+    },
+    {
+      "path": "src/audio/miles_timbres.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/audio/nuked.cpp",
+      "before": 7.04,
+      "after": 7.14
+    },
+    {
+      "path": "src/audio/nuked.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/audio/nuked_envelope.cpp",
+      "before": 8.03,
+      "after": 8.03
+    },
+    {
+      "path": "src/audio/nuked_envelope.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/audio/nuked_wf_rom.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/main.cpp",
+      "before": 7.56,
+      "after": 7.56
+    },
+    {
+      "path": "src/platform/diagnostics.cpp",
+      "before": 8.06,
+      "after": 8.06
+    },
+    {
+      "path": "src/platform/diagnostics.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/platform/display_layout.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/platform/inventory_probe_internal.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/platform/localization.cpp",
+      "before": 8.24,
+      "after": 8.24
+    },
+    {
+      "path": "src/platform/localization.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/platform/localization_documents_probe.cpp",
+      "before": 7.03,
+      "after": 7.12
+    },
+    {
+      "path": "src/platform/localization_font.cpp",
+      "before": 8.02,
+      "after": 8.02
+    },
+    {
+      "path": "src/platform/localization_options_probe.cpp",
+      "before": 7.33,
+      "after": 7.33
+    },
+    {
+      "path": "src/platform/localization_probe.cpp",
+      "before": 7.94,
+      "after": 7.94
+    },
+    {
+      "path": "src/platform/localization_probe_internal.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/platform/probe.cpp",
+      "before": 7.08,
+      "after": 7.87
+    },
+    {
+      "path": "src/platform/probe.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/platform/probe_carried_storage.cpp",
+      "before": 7.03,
+      "after": 7.14
+    },
+    {
+      "path": "src/platform/probe_container_escape.cpp",
+      "before": 8.36,
+      "after": 8.36
+    },
+    {
+      "path": "src/platform/probe_container_owners.cpp",
+      "before": 7.6,
+      "after": 7.6
+    },
+    {
+      "path": "src/platform/probe_controls.cpp",
+      "before": 7.72,
+      "after": 7.72
+    },
+    {
+      "path": "src/platform/probe_documents.cpp",
+      "before": 7.26,
+      "after": 7.26
+    },
+    {
+      "path": "src/platform/probe_inventory.cpp",
+      "before": 7.58,
+      "after": 7.58
+    },
+    {
+      "path": "src/platform/probe_inventory_options.cpp",
+      "before": 9.06,
+      "after": 9.06
+    },
+    {
+      "path": "src/platform/probe_map_shortcut.cpp",
+      "before": 7.27,
+      "after": 7.27
+    },
+    {
+      "path": "src/platform/probe_mental_owners.cpp",
+      "before": 7.47,
+      "after": 7.47
+    },
+    {
+      "path": "src/platform/probe_mental_scroll.cpp",
+      "before": 8.2,
+      "after": 8.2
+    },
+    {
+      "path": "src/platform/probe_options.cpp",
+      "before": 8.25,
+      "after": 8.25
+    },
+    {
+      "path": "src/platform/probe_physical_order.cpp",
+      "before": 7.81,
+      "after": 7.81
+    },
+    {
+      "path": "src/platform/probe_sidebar.cpp",
+      "before": 7.72,
+      "after": 7.72
+    },
+    {
+      "path": "src/platform/probe_sidebar_mental.cpp",
+      "before": 7.74,
+      "after": 7.74
+    },
+    {
+      "path": "src/platform/probe_speech.cpp",
+      "before": 7.13,
+      "after": 7.13
+    },
+    {
+      "path": "src/platform/probe_spell_order.cpp",
+      "before": 7.18,
+      "after": 7.18
+    },
+    {
+      "path": "src/platform/resources.cpp",
+      "before": 7.75,
+      "after": 7.75
+    },
+    {
+      "path": "src/platform/resources.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/platform/runtime.cpp",
+      "before": 7.16,
+      "after": 7.16
+    },
+    {
+      "path": "src/platform/runtime.h",
+      "before": 9.68,
+      "after": 9.68
+    },
+    {
+      "path": "src/platform/runtime_input.cpp",
+      "before": 8.54,
+      "after": 8.54
+    },
+    {
+      "path": "src/platform/saves.cpp",
+      "before": 7.77,
+      "after": 7.77
+    },
+    {
+      "path": "src/platform/saves.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/platform/screenshots.cpp",
+      "before": 9.07,
+      "after": 9.07
+    },
+    {
+      "path": "src/platform/screenshots.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/platform/sidebar_probe_internal.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/platform/smoke_probe_internal.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/platform/startup.cpp",
+      "before": 8.86,
+      "after": 8.86
+    },
+    {
+      "path": "src/platform/startup.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/platform/widescreen_map_probe.cpp",
+      "before": 7.71,
+      "after": 7.71
+    },
+    {
+      "path": "src/platform/widescreen_options_probe.cpp",
+      "before": 7.08,
+      "after": 7.22
+    },
+    {
+      "path": "src/platform/widescreen_probe.cpp",
+      "before": 7.8,
+      "after": 7.8
+    },
+    {
+      "path": "src/platform/widescreen_probe_internal.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/platform/windows_launcher.cpp",
+      "before": 9.24,
+      "after": 9.24
+    },
+    {
+      "path": "src/saga2/actor.cpp",
+      "before": 7.39,
+      "after": 7.39
+    },
+    {
+      "path": "src/saga2/actor.h",
+      "before": 9.6,
+      "after": 9.6
+    },
+    {
+      "path": "src/saga2/actor_animation.cpp",
+      "before": 8.23,
+      "after": 8.23
+    },
+    {
+      "path": "src/saga2/actor_behavior.cpp",
+      "before": 7.43,
+      "after": 7.43
+    },
+    {
+      "path": "src/saga2/actor_goals.cpp",
+      "before": 8.03,
+      "after": 8.03
+    },
+    {
+      "path": "src/saga2/actor_inventory.cpp",
+      "before": 8.03,
+      "after": 8.03
+    },
+    {
+      "path": "src/saga2/actor_prototype.cpp",
+      "before": 7.18,
+      "after": 7.18
+    },
+    {
+      "path": "src/saga2/annoy.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/assign.cpp",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/assign.h",
+      "before": 9.38,
+      "after": 9.38
+    },
+    {
+      "path": "src/saga2/audio.cpp",
+      "before": 8.28,
+      "after": 8.28
+    },
+    {
+      "path": "src/saga2/audio.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/automap.cpp",
+      "before": 7.67,
+      "after": 7.67
+    },
+    {
+      "path": "src/saga2/automap.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/band.cpp",
+      "before": 9.68,
+      "after": 9.68
+    },
+    {
+      "path": "src/saga2/band.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/beegee.cpp",
+      "before": 7.23,
+      "after": 7.23
+    },
+    {
+      "path": "src/saga2/beegee.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/blitters.cpp",
+      "before": 7.02,
+      "after": 7.13
+    },
+    {
+      "path": "src/saga2/blitters.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/button.cpp",
+      "before": 7.9,
+      "after": 7.9
+    },
+    {
+      "path": "src/saga2/button.h",
+      "before": 9.68,
+      "after": 9.68
+    },
+    {
+      "path": "src/saga2/calendar.cpp",
+      "before": 9.07,
+      "after": 9.07
+    },
+    {
+      "path": "src/saga2/calendar.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/cmisc.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/code.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/combat.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/console.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/contain.cpp",
+      "before": 7.1,
+      "after": 7.1
+    },
+    {
+      "path": "src/saga2/contain.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/container_input.cpp",
+      "before": 7.08,
+      "after": 7.1
+    },
+    {
+      "path": "src/saga2/container_view.cpp",
+      "before": 8.58,
+      "after": 8.58
+    },
+    {
+      "path": "src/saga2/detection.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/dice.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/display.cpp",
+      "before": 8.65,
+      "after": 8.65
+    },
+    {
+      "path": "src/saga2/display.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/display_objects.cpp",
+      "before": 7.09,
+      "after": 7.22
+    },
+    {
+      "path": "src/saga2/dispnode.cpp",
+      "before": 7.06,
+      "after": 7.52
+    },
+    {
+      "path": "src/saga2/dispnode.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/document.cpp",
+      "before": 7.55,
+      "after": 7.55
+    },
+    {
+      "path": "src/saga2/document.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/effects.cpp",
+      "before": 7.07,
+      "after": 7.77
+    },
+    {
+      "path": "src/saga2/effects.h",
+      "before": 9.68,
+      "after": 9.68
+    },
+    {
+      "path": "src/saga2/enchant.cpp",
+      "before": 8.67,
+      "after": 8.67
+    },
+    {
+      "path": "src/saga2/enchant.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/floating.cpp",
+      "before": 8.54,
+      "after": 8.54
+    },
+    {
+      "path": "src/saga2/floating.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/fontlib.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/fta.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/gamemode.cpp",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/gamerate.h",
+      "before": 9.52,
+      "after": 9.52
+    },
+    {
+      "path": "src/saga2/gbevel.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/gblitter.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/gdraw.cpp",
+      "before": 7.09,
+      "after": 7.27
+    },
+    {
+      "path": "src/saga2/gdraw.h",
+      "before": 9.24,
+      "after": 9.24
+    },
+    {
+      "path": "src/saga2/gfx.cpp",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/gfx.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/gpointer.cpp",
+      "before": 9.38,
+      "after": 9.38
+    },
+    {
+      "path": "src/saga2/gpointer.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/grabinfo.cpp",
+      "before": 8.45,
+      "after": 8.45
+    },
+    {
+      "path": "src/saga2/grabinfo.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/grequest.cpp",
+      "before": 8.81,
+      "after": 8.81
+    },
+    {
+      "path": "src/saga2/grequest.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/gtext.cpp",
+      "before": 7.03,
+      "after": 7.25
+    },
+    {
+      "path": "src/saga2/gtext_glyphs.cpp",
+      "before": 9.09,
+      "after": 9.09
+    },
+    {
+      "path": "src/saga2/gtext_internal.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/gtextbox.cpp",
+      "before": 7.76,
+      "after": 7.76
+    },
+    {
+      "path": "src/saga2/gtextbox.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/gtextbox_edit.cpp",
+      "before": 7.68,
+      "after": 7.68
+    },
+    {
+      "path": "src/saga2/hresmgr.cpp",
+      "before": 9.68,
+      "after": 9.68
+    },
+    {
+      "path": "src/saga2/hresmgr.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/idtypes.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/imagcach.cpp",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/imagcach.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/input.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/interface_effects.cpp",
+      "before": 9.09,
+      "after": 9.09
+    },
+    {
+      "path": "src/saga2/interface_effects.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/interface_indicators.cpp",
+      "before": 7.17,
+      "after": 7.17
+    },
+    {
+      "path": "src/saga2/interface_input.cpp",
+      "before": 7.48,
+      "after": 7.48
+    },
+    {
+      "path": "src/saga2/interface_internal.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/interp.cpp",
+      "before": 7.48,
+      "after": 7.48
+    },
+    {
+      "path": "src/saga2/intrface.cpp",
+      "before": 8.45,
+      "after": 8.45
+    },
+    {
+      "path": "src/saga2/intrface.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/inventory_proto.cpp",
+      "before": 8.47,
+      "after": 8.47
+    },
+    {
+      "path": "src/saga2/inventory_ui.h",
+      "before": 9.68,
+      "after": 9.68
+    },
+    {
+      "path": "src/saga2/loadmsg.cpp",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/loadmsg.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/localize.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/magic.cpp",
+      "before": 7.45,
+      "after": 7.45
+    },
+    {
+      "path": "src/saga2/magic.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/main.cpp",
+      "before": 7.85,
+      "after": 7.85
+    },
+    {
+      "path": "src/saga2/mainmap.cpp",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/mainmap.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/mapfeatr.cpp",
+      "before": 8.2,
+      "after": 8.2
+    },
+    {
+      "path": "src/saga2/mapfeatr.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/messager.cpp",
+      "before": 9.68,
+      "after": 9.68
+    },
+    {
+      "path": "src/saga2/messager.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/mission.cpp",
+      "before": 9.09,
+      "after": 9.09
+    },
+    {
+      "path": "src/saga2/mission.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/modal.cpp",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/modal.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/motion.cpp",
+      "before": 7.35,
+      "after": 7.35
+    },
+    {
+      "path": "src/saga2/motion.h",
+      "before": 9.09,
+      "after": 9.09
+    },
+    {
+      "path": "src/saga2/motion_archive.cpp",
+      "before": 7.73,
+      "after": 7.73
+    },
+    {
+      "path": "src/saga2/motion_attack.cpp",
+      "before": 7.19,
+      "after": 7.19
+    },
+    {
+      "path": "src/saga2/motion_ballistics.cpp",
+      "before": 7.48,
+      "after": 7.48
+    },
+    {
+      "path": "src/saga2/motion_commands.cpp",
+      "before": 7.21,
+      "after": 7.21
+    },
+    {
+      "path": "src/saga2/motion_defense.cpp",
+      "before": 7.53,
+      "after": 7.53
+    },
+    {
+      "path": "src/saga2/motion_fall.cpp",
+      "before": 8.8,
+      "after": 8.8
+    },
+    {
+      "path": "src/saga2/motion_internal.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/motion_ladder.cpp",
+      "before": 8.26,
+      "after": 8.26
+    },
+    {
+      "path": "src/saga2/motion_restore.cpp",
+      "before": 8.45,
+      "after": 8.45
+    },
+    {
+      "path": "src/saga2/motion_terrain.cpp",
+      "before": 8.07,
+      "after": 8.07
+    },
+    {
+      "path": "src/saga2/motion_walk.cpp",
+      "before": 7.32,
+      "after": 7.32
+    },
+    {
+      "path": "src/saga2/motion_walk_internal.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/motion_walk_step.cpp",
+      "before": 8.0,
+      "after": 8.0
+    },
+    {
+      "path": "src/saga2/mouseimg.cpp",
+      "before": 8.67,
+      "after": 8.67
+    },
+    {
+      "path": "src/saga2/mouseimg.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/msgbox.cpp",
+      "before": 9.24,
+      "after": 9.24
+    },
+    {
+      "path": "src/saga2/msgbox.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/music.cpp",
+      "before": 9.84,
+      "after": 9.84
+    },
+    {
+      "path": "src/saga2/music.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/object_actions.cpp",
+      "before": 8.03,
+      "after": 8.03
+    },
+    {
+      "path": "src/saga2/object_inventory.cpp",
+      "before": 7.32,
+      "after": 7.32
+    },
+    {
+      "path": "src/saga2/object_iterators.cpp",
+      "before": 7.43,
+      "after": 7.43
+    },
+    {
+      "path": "src/saga2/object_sensors.cpp",
+      "before": 8.54,
+      "after": 8.54
+    },
+    {
+      "path": "src/saga2/object_simulation.cpp",
+      "before": 8.22,
+      "after": 8.22
+    },
+    {
+      "path": "src/saga2/object_view.cpp",
+      "before": 7.43,
+      "after": 7.43
+    },
+    {
+      "path": "src/saga2/object_world.cpp",
+      "before": 7.18,
+      "after": 7.18
+    },
+    {
+      "path": "src/saga2/objects.cpp",
+      "before": 7.01,
+      "after": 7.12
+    },
+    {
+      "path": "src/saga2/objects.h",
+      "before": 9.68,
+      "after": 9.68
+    },
+    {
+      "path": "src/saga2/objproto.cpp",
+      "before": 8.95,
+      "after": 8.95
+    },
+    {
+      "path": "src/saga2/objproto.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/oncall.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/palette.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/panel.cpp",
+      "before": 8.95,
+      "after": 8.95
+    },
+    {
+      "path": "src/saga2/panel.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/panel_input.cpp",
+      "before": 7.22,
+      "after": 7.22
+    },
+    {
+      "path": "src/saga2/panel_keyboard.cpp",
+      "before": 9.68,
+      "after": 9.68
+    },
+    {
+      "path": "src/saga2/path.cpp",
+      "before": 7.25,
+      "after": 7.25
+    },
+    {
+      "path": "src/saga2/path_check.cpp",
+      "before": 8.22,
+      "after": 8.22
+    },
+    {
+      "path": "src/saga2/path_nearby.cpp",
+      "before": 7.9,
+      "after": 7.9
+    },
+    {
+      "path": "src/saga2/path_nearby_internal.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/path_terrain.cpp",
+      "before": 7.64,
+      "after": 7.64
+    },
+    {
+      "path": "src/saga2/path_terrain.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/patrol.cpp",
+      "before": 8.67,
+      "after": 8.67
+    },
+    {
+      "path": "src/saga2/patrol.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/placard.cpp",
+      "before": 8.54,
+      "after": 8.54
+    },
+    {
+      "path": "src/saga2/player.cpp",
+      "before": 7.31,
+      "after": 7.31
+    },
+    {
+      "path": "src/saga2/player.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/playmode.cpp",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/priqueue.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/program.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/property.cpp",
+      "before": 8.95,
+      "after": 8.95
+    },
+    {
+      "path": "src/saga2/property.h",
+      "before": 9.38,
+      "after": 9.38
+    },
+    {
+      "path": "src/saga2/pt2angle.cpp",
+      "before": 9.84,
+      "after": 9.84
+    },
+    {
+      "path": "src/saga2/rect.cpp",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/rect.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/saga2.cpp",
+      "before": 8.67,
+      "after": 8.67
+    },
+    {
+      "path": "src/saga2/saga2.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/sagafunc.cpp",
+      "before": 7.08,
+      "after": 7.46
+    },
+    {
+      "path": "src/saga2/saveload.cpp",
+      "before": 7.86,
+      "after": 7.86
+    },
+    {
+      "path": "src/saga2/saveload.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/script.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/script_actor.cpp",
+      "before": 7.66,
+      "after": 7.66
+    },
+    {
+      "path": "src/saga2/script_actor.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/script_internal.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/script_objects.cpp",
+      "before": 9.68,
+      "after": 9.68
+    },
+    {
+      "path": "src/saga2/script_objects.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/script_opcodes.cpp",
+      "before": 7.82,
+      "after": 7.82
+    },
+    {
+      "path": "src/saga2/script_threads.cpp",
+      "before": 9.53,
+      "after": 9.53
+    },
+    {
+      "path": "src/saga2/sensor.cpp",
+      "before": 7.12,
+      "after": 7.12
+    },
+    {
+      "path": "src/saga2/sensor.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/setup.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/shorten.cpp",
+      "before": 7.29,
+      "after": 7.29
+    },
+    {
+      "path": "src/saga2/shorten.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/speech.cpp",
+      "before": 7.37,
+      "after": 7.37
+    },
+    {
+      "path": "src/saga2/speech.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/spelcast.cpp",
+      "before": 7.38,
+      "after": 7.38
+    },
+    {
+      "path": "src/saga2/speldata.cpp",
+      "before": 9.84,
+      "after": 9.84
+    },
+    {
+      "path": "src/saga2/speldefs.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/speldraw.cpp",
+      "before": 9.68,
+      "after": 9.68
+    },
+    {
+      "path": "src/saga2/spell_collision.cpp",
+      "before": 7.66,
+      "after": 7.66
+    },
+    {
+      "path": "src/saga2/spell_effects.cpp",
+      "before": 9.38,
+      "after": 9.38
+    },
+    {
+      "path": "src/saga2/spellbuk.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/spellini.cpp",
+      "before": 8.54,
+      "after": 8.54
+    },
+    {
+      "path": "src/saga2/spellio.cpp",
+      "before": 8.76,
+      "after": 8.76
+    },
+    {
+      "path": "src/saga2/spellio.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/spellloc.cpp",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/spells.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/spellsiz.cpp",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/spellspr.cpp",
+      "before": 9.47,
+      "after": 9.47
+    },
+    {
+      "path": "src/saga2/spellsta.cpp",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/spelshow.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/spelvals.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/sprite.cpp",
+      "before": 7.34,
+      "after": 7.34
+    },
+    {
+      "path": "src/saga2/sprite.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/stimtype.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/tagnoise.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/target.cpp",
+      "before": 7.55,
+      "after": 7.55
+    },
+    {
+      "path": "src/saga2/target.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/task.cpp",
+      "before": 9.03,
+      "after": 9.03
+    },
+    {
+      "path": "src/saga2/task.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/task_band.cpp",
+      "before": 8.54,
+      "after": 8.54
+    },
+    {
+      "path": "src/saga2/task_hunt.cpp",
+      "before": 7.14,
+      "after": 7.14
+    },
+    {
+      "path": "src/saga2/task_internal.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/task_navigation.cpp",
+      "before": 7.35,
+      "after": 7.35
+    },
+    {
+      "path": "src/saga2/tcoords.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/terrain.cpp",
+      "before": 7.04,
+      "after": 7.14
+    },
+    {
+      "path": "src/saga2/terrain.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/terrain_trace.cpp",
+      "before": 9.09,
+      "after": 9.09
+    },
+    {
+      "path": "src/saga2/terrain_volume.cpp",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/terrain_volume.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/tile.cpp",
+      "before": 7.32,
+      "after": 7.32
+    },
+    {
+      "path": "src/saga2/tile.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/tile_active.cpp",
+      "before": 7.39,
+      "after": 7.39
+    },
+    {
+      "path": "src/saga2/tile_internal.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/tile_keys.cpp",
+      "before": 8.76,
+      "after": 8.76
+    },
+    {
+      "path": "src/saga2/tile_pick.cpp",
+      "before": 7.3,
+      "after": 7.3
+    },
+    {
+      "path": "src/saga2/tile_platform.cpp",
+      "before": 7.27,
+      "after": 7.27
+    },
+    {
+      "path": "src/saga2/tile_render.cpp",
+      "before": 7.31,
+      "after": 7.31
+    },
+    {
+      "path": "src/saga2/tile_resources.cpp",
+      "before": 7.98,
+      "after": 7.98
+    },
+    {
+      "path": "src/saga2/tile_surface.cpp",
+      "before": 7.66,
+      "after": 7.66
+    },
+    {
+      "path": "src/saga2/tileline.cpp",
+      "before": 9.68,
+      "after": 9.68
+    },
+    {
+      "path": "src/saga2/tileline.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/tileload.cpp",
+      "before": 8.6,
+      "after": 8.6
+    },
+    {
+      "path": "src/saga2/tileload.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/tilemode.cpp",
+      "before": 7.09,
+      "after": 7.29
+    },
+    {
+      "path": "src/saga2/tilemode.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/tilevect.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/timers.cpp",
+      "before": 9.84,
+      "after": 9.84
+    },
+    {
+      "path": "src/saga2/timers.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/tower.cpp",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/tower.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/towerfta.cpp",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/towerfta.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/towerwin.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/transit.cpp",
+      "before": 9.53,
+      "after": 9.53
+    },
+    {
+      "path": "src/saga2/transit.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/tromode.cpp",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/tromode.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/uidialog.cpp",
+      "before": 7.34,
+      "after": 7.34
+    },
+    {
+      "path": "src/saga2/uidialog.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/uimetrcs.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/uitext.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/vbacksav.cpp",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/vbacksav.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/vdraw.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/version.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/video.cpp",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/videobox.cpp",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/videobox.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/vpage.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "src/saga2/vpal.cpp",
+      "before": 9.68,
+      "after": 9.68
+    },
+    {
+      "path": "src/saga2/vpal.h",
+      "before": null,
+      "after": null
+    },
+    {
+      "path": "src/saga2/vwdraw.cpp",
+      "before": 9.68,
+      "after": 9.68
+    },
+    {
+      "path": "src/saga2/weapon_proto.cpp",
+      "before": 7.32,
+      "after": 7.32
+    },
+    {
+      "path": "src/saga2/weapons.cpp",
+      "before": 9.43,
+      "after": 9.43
+    },
+    {
+      "path": "src/saga2/weapons.h",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "tests/data_test.py",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "tests/diagnostics_test.cpp",
+      "before": 9.29,
+      "after": 9.29
+    },
+    {
+      "path": "tests/diagnostics_test.py",
+      "before": 9.39,
+      "after": 9.39
+    },
+    {
+      "path": "tests/integration_widescreen_test.py",
+      "before": null,
+      "after": 9.38,
+      "new_file": true
+    },
+    {
+      "path": "tests/localization_test.cpp",
+      "before": 8.1,
+      "after": 8.1
+    },
+    {
+      "path": "tests/localization_test.py",
+      "before": 9.24,
+      "after": 9.24
+    },
+    {
+      "path": "tests/package_test.py",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "tests/reference_compare_test.py",
+      "before": 9.53,
+      "after": 9.53
+    },
+    {
+      "path": "tests/release_test.py",
+      "before": 10.0,
+      "after": 10.0
+    },
+    {
+      "path": "tests/runtime_test.cpp",
+      "before": 7.04,
+      "after": 7.12
+    },
+    {
+      "path": "tests/screenshots_test.cpp",
+      "before": 8.83,
+      "after": 8.83
+    },
+    {
+      "path": "tests/voice_test.cpp",
+      "before": 9.63,
+      "after": 9.63
+    },
+    {
+      "path": "tools/compare_reference.py",
+      "before": 9.02,
+      "after": 9.02
+    },
+    {
+      "path": "tools/fta2_data.py",
+      "before": 7.2,
+      "after": 7.2
+    },
+    {
+      "path": "tools/integration_diagnostics.py",
+      "before": 9.07,
+      "after": 9.07
+    },
+    {
+      "path": "tools/integration_localization.py",
+      "before": 9.31,
+      "after": 9.31
+    },
+    {
+      "path": "tools/integration_test.py",
+      "before": 8.83,
+      "after": 8.83
+    },
+    {
+      "path": "tools/integration_voices.py",
+      "before": 9.38,
+      "after": 9.38
+    },
+    {
+      "path": "tools/integration_widescreen.py",
+      "before": 7.05,
+      "after": 7.49
+    },
+    {
+      "path": "tools/localization.py",
+      "before": 7.09,
+      "after": 7.2
+    },
+    {
+      "path": "tools/make_app_icon.cpp",
+      "before": 9.52,
+      "after": 9.52
+    },
+    {
+      "path": "tools/package_complete.py",
+      "before": 8.65,
+      "after": 8.65
+    },
+    {
+      "path": "tools/package_release.py",
+      "before": 7.24,
+      "after": 7.24
+    },
+    {
+      "path": "tools/package_voices.py",
+      "before": 9.09,
+      "after": 9.09
+    },
+    {
+      "path": "tools/reference.py",
+      "before": 9.43,
+      "after": 9.43
+    },
+    {
+      "path": "tools/release.py",
+      "before": 7.03,
+      "after": 7.13
+    },
+    {
+      "path": "tools/release_data.py",
+      "before": 9.25,
+      "after": 9.25
+    }
+  ]
+}

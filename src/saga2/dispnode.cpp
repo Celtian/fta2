@@ -210,6 +210,11 @@ static void releaseDistantAppearance(GameObject *obj, int16 loadDist) {
 	}
 }
 
+static void ensureActorAppearance(Actor &actor) {
+	if (actor._appearance == nullptr)
+		actor._appearance = LoadActorAppearance(actor._appearanceID, kSprStandBank);
+}
+
 void DisplayNodeList::buildObjects(bool fromScratch) {
 	GameObject      *sortList[kMaxWideDisplayed + 1];
 	int16           distList[kMaxWideDisplayed + 1];
@@ -259,9 +264,7 @@ void DisplayNodeList::buildObjects(bool fromScratch) {
 			//  If actor is newly entered to the arena
 			//  (appearance == NULL), then load the
 			//  actor's appearance.
-			if (a->_appearance == nullptr) {
-				a->_appearance = LoadActorAppearance(a->_appearanceID, kSprStandBank);
-			}
+			ensureActorAppearance(*a);
 		}
 
 		//  An insertion sort which has been clamped
@@ -346,31 +349,31 @@ void DisplayNode::updateObject(const int32 deltaTime) {
 //-----------------------------------------------------------------------
 //	Draw sprites for normal objects
 void DisplayNodeList::buildEffects(bool) {
-	if (_count) {
-		for (int i = 0; i < _count; i++) {
-			DisplayNode *dn = DisplayNodeList::_head;
+	if (!_count)
+		return;
+	for (int i = 0; i < _count; i++) {
+		DisplayNode *dn = DisplayNodeList::_head;
 
-			if (_displayList[i]._efx->isHidden() || _displayList[i]._efx->isDead())
-				continue;
-			// make sure it knows it's not a real object
-			_displayList[i]._type = kNodeTypeEffect;
+		if (_displayList[i]._efx->isHidden() || _displayList[i]._efx->isDead())
+			continue;
+		// make sure it knows it's not a real object
+		_displayList[i]._type = kNodeTypeEffect;
 
-			_displayList[i]._sortDepth = _displayList[i]._efx->_screenCoords.y + _displayList[i]._efx->_current.z / 2;
-			if (dn) {
-				int32 sd = _displayList[i]._sortDepth;
-				while (dn->_nextDisplayed && dn->_nextDisplayed->_sortDepth <= sd)
-					dn = dn->_nextDisplayed;
-			}
-
-			if (dn == DisplayNodeList::_head) {
-				_displayList[i]._nextDisplayed = DisplayNodeList::_head;
-				DisplayNodeList::_head = &_displayList[i];
-			} else {
-				_displayList[i]._nextDisplayed = dn->_nextDisplayed;
-				dn->_nextDisplayed = &_displayList[i];
-			}
-
+		_displayList[i]._sortDepth = _displayList[i]._efx->_screenCoords.y + _displayList[i]._efx->_current.z / 2;
+		if (dn) {
+			int32 sd = _displayList[i]._sortDepth;
+			while (dn->_nextDisplayed && dn->_nextDisplayed->_sortDepth <= sd)
+				dn = dn->_nextDisplayed;
 		}
+
+		if (dn == DisplayNodeList::_head) {
+			_displayList[i]._nextDisplayed = DisplayNodeList::_head;
+			DisplayNodeList::_head = &_displayList[i];
+		} else {
+			_displayList[i]._nextDisplayed = dn->_nextDisplayed;
+			dn->_nextDisplayed = &_displayList[i];
+		}
+
 	}
 }
 

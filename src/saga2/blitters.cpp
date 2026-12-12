@@ -215,20 +215,19 @@ static void drawTileRun(const gPixelMap &target, TileRun run, bool mask) {
 	}
 
 	colDiff = map->_size.x - col;
-	if (colDiff > 0) {
-		int countDiff = fgRunCount - count;
-		if (colDiff > countDiff)
-			colDiff = countDiff;
-
-		if (colDiff > 0) {
-			byte *dst = (byte *)(drawPointer + count);
-			if (mask)
-				memset(dst, 0, colDiff);
-			else
-				memcpy(dst, (readPointer + count), colDiff);
-			col += colDiff;
-		}
-	}
+	if (colDiff <= 0)
+		return;
+	int countDiff = fgRunCount - count;
+	if (colDiff > countDiff)
+		colDiff = countDiff;
+	if (colDiff <= 0)
+		return;
+	byte *dst = drawPointer + count;
+	if (mask)
+		memset(dst, 0, colDiff);
+	else
+		memcpy(dst, readPointer + count, colDiff);
+	col += colDiff;
 }
 
 void drawTile(gPixelMap *map, int32 x, int32 y, int32 height, uint8 *srcData, bool mask) {

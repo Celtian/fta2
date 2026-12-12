@@ -74,6 +74,11 @@ int16 ProtoDamage::getRelevantStat(effectDamageTypes dt, Actor *a) {
 // ------------------------------------------------------------------
 // Cause damage to something _based on a damage proto-effect
 
+static void notifyOffensiveDamage(Actor *caster, SpellTarget *target, int8 dice) {
+	if (dice > 0 && target->getObject() && isActor(target->getObject()))
+		offensiveNotification(caster, (Actor *)target->getObject());
+}
+
 void ProtoDamage::implement(GameObject *cst, SpellTarget *trg, int8 deltaDamage) {
 	int8 totalDice;
 	int8 totalBase;
@@ -81,8 +86,7 @@ void ProtoDamage::implement(GameObject *cst, SpellTarget *trg, int8 deltaDamage)
 		Actor *a = (Actor *) cst;
 		totalDice = _dice + _skillDice * getRelevantStat(_type, a);
 		totalBase = _base + _skillBase * getRelevantStat(_type, a);
-		if (totalDice > 0 && trg->getObject() && isActor(trg->getObject()))
-			offensiveNotification(a, (Actor *) trg->getObject());
+		notifyOffensiveDamage(a, trg, totalDice);
 	} else {
 		totalDice = _dice;
 		totalBase = _base;
@@ -90,8 +94,7 @@ void ProtoDamage::implement(GameObject *cst, SpellTarget *trg, int8 deltaDamage)
 		if (pID != Nothing) {
 			Actor *p = (Actor *) GameObject::objectAddress(pID);
 			assert(isActor(p));
-			if (totalDice > 0 && trg->getObject() && isActor(trg->getObject()))
-				offensiveNotification(p, (Actor *) trg->getObject());
+			notifyOffensiveDamage(p, trg, totalDice);
 		}
 	}
 
@@ -166,8 +169,7 @@ void ProtoDrainage::implement(GameObject *cst, SpellTarget *trg, int8) {
 	if (isActor(cst)) {
 		ac = (Actor *) cst;
 		totalDice = _dice + _skillDice * ac->getStats()->spellcraft;
-		if (totalDice > 0 && trg->getObject() && isActor(trg->getObject()))
-			offensiveNotification(ac, (Actor *) trg->getObject());
+		notifyOffensiveDamage(ac, trg, totalDice);
 	} else {
 		ac = nullptr;
 		totalDice = _dice + 6;
@@ -175,8 +177,7 @@ void ProtoDrainage::implement(GameObject *cst, SpellTarget *trg, int8) {
 		if (pID != Nothing) {
 			Actor *p = (Actor *) GameObject::objectAddress(pID);
 			assert(isActor(p));
-			if (totalDice > 0 && trg->getObject() && isActor(trg->getObject()))
-				offensiveNotification(p, (Actor *) trg->getObject());
+			notifyOffensiveDamage(p, trg, totalDice);
 		}
 	}
 	int8 totalDamage = diceRoll(totalDice, 6, 0, 0);

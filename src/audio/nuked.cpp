@@ -1022,6 +1022,19 @@ static void OPL3_AdvanceEnvelopeTimer(opl3_chip *chip)
     }
 }
 
+static void OPL3_UpdateTremolo(opl3_chip *chip)
+{
+    if (chip->tremolopos < 105)
+    {
+        chip->tremolo = chip->tremolopos >> chip->tremoloshift;
+    }
+    else
+    {
+        chip->tremolo = (210 - chip->tremolopos) >> chip->tremoloshift;
+    }
+    chip->tremolo_dirty = 0;
+}
+
 static void OPL3_AdvanceTimers(opl3_chip *chip)
 {
     uint8_t update_tremolo;
@@ -1037,15 +1050,7 @@ static void OPL3_AdvanceTimers(opl3_chip *chip)
     }
     if (update_tremolo)
     {
-        if (chip->tremolopos < 105)
-        {
-            chip->tremolo = chip->tremolopos >> chip->tremoloshift;
-        }
-        else
-        {
-            chip->tremolo = (210 - chip->tremolopos) >> chip->tremoloshift;
-        }
-        chip->tremolo_dirty = 0;
+        OPL3_UpdateTremolo(chip);
     }
 
     if ((chip->timer & 0x3ff) == 0x3ff)

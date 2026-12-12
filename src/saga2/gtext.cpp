@@ -244,6 +244,10 @@ void gPort::applyTextStyles(gPixelMap &tempMap, int16 &xoff, int16 &yoff, int &x
 	}
 }
 
+static int16 clippedGlyphWidth(const gFont &font, uint8 character, int16 spacing) {
+	return font.charKern[character] + font.charSpace[character] + spacing;
+}
+
 int16 gPort::drawClippedString(
     const char      *s,                     // string to draw
     int16           len,                    // length of string
@@ -268,15 +272,13 @@ int16 gPort::drawClippedString(
 
 		if (drawchar == '_' && underbar) {
 			drawchar = (uint8)s[1];
-			charwidth   = _font->charKern[drawchar]
-			              + _font->charSpace[drawchar] + _textSpacing;
+			charwidth = clippedGlyphWidth(*_font, drawchar, _textSpacing);
 
 			if (xpos + charwidth >= _clip.x)
 				break;
 			s++;
 		} else {
-			charwidth   = _font->charKern[drawchar]
-			              + _font->charSpace[drawchar] + _textSpacing;
+			charwidth = clippedGlyphWidth(*_font, drawchar, _textSpacing);
 			if (xpos + charwidth >= _clip.x)
 				break;
 		}
@@ -715,18 +717,16 @@ int32 GTextWrap(gFont *font, char *mark, uint16 &count, uint16 width, int16 styl
 		aTextIndex = nTextIndex + 1;
 	}
 
-	if (atext == text) {
-		// current text has no spaces AND doesn't fit
-
-		count = strlen(text);
-		while (--count) {
-			pixlen = TextWidth(font, text, count, styles);
-			if (pixlen <= width)
-				return count;
-		}
-	} else {
+	if (atext != text) {
 		count = aTextIndex - 1;
 		return count + 1;
+	}
+	// The current text has no spaces and does not fit.
+	count = strlen(text);
+	while (--count) {
+		pixlen = TextWidth(font, text, count, styles);
+		if (pixlen <= width)
+			return count;
 	}
 
 	return -1;

@@ -65,6 +65,14 @@ def validate_mental_scrolling(output):
     return result
 
 
+def validate_inventory_captures(output, prefix, dimensions):
+    for (wide, width), *indices in product(((0, 640), (1, 854)), *dimensions):
+        suffix = "-".join(str(index) for index in (wide, *indices))
+        image = (output / f"{prefix}-{suffix}.ppm").read_bytes()
+        checked_capture_header(image, width)
+
+
+
 def validate_spell_ordering(output):
     """Check original spell identities, drag gestures and save persistence."""
     result = json.loads((output / "spell-order.json").read_text())
@@ -72,9 +80,7 @@ def validate_spell_ordering(output):
                       "moves": 96, "swaps": 24, "cancels": 288, "wheel_checks": 168,
                       "redraw_checks": 264, "click_checks": 72, "save_load_checks": 24,
                       "captures": 24, "fixture_restored": True}
-    for (wide, width), sidebar, group, brother in product(((0, 640), (1, 854)), range(2), range(2), range(3)):
-        image = (output / f"spell-order-{wide}-{sidebar}-{group}-{brother}.ppm").read_bytes()
-        header = checked_capture_header(image, width)
+    validate_inventory_captures(output, "spell-order", (range(2), range(2), range(3)))
     return result
 
 
@@ -85,9 +91,7 @@ def validate_physical_ordering(output):
                       "priority_checks": 72, "guard_checks": 60,
                       "redraw_checks": 60, "save_load_checks": 12,
                       "fixture_restored": True}
-    for (wide, width), sidebar, brother in product(((0, 640), (1, 854)), range(2), range(3)):
-        image = (output / f"physical-order-{wide}-{sidebar}-{brother}.ppm").read_bytes()
-        header = checked_capture_header(image, width)
+    validate_inventory_captures(output, "physical-order", (range(2), range(3)))
     return result
 
 
@@ -98,9 +102,7 @@ def validate_carried_storage(output):
                       "guard_checks": 96, "script_checks": 48,
                       "ui_transfer_checks": 36, "redraw_checks": 24,
                       "save_load_checks": 12, "fixture_restored": True}
-    for (wide, width), sidebar, brother in product(((0, 640), (1, 854)), range(2), range(3)):
-        image = (output / f"carried-storage-{wide}-{sidebar}-{brother}.ppm").read_bytes()
-        header = checked_capture_header(image, width)
+    validate_inventory_captures(output, "carried-storage", (range(2), range(3)))
     return result
 
 

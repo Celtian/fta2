@@ -358,21 +358,14 @@ class SurfaceSelection {
 		}
 	}
 	int16 result(StandingTileInfo *tile, uint8 *platform) const {
-		if (highest.surfaceTile) {
-			if (tile)
-				*tile = highest;
-			if (platform)
-				*platform = highPlatform;
-			return highHeight;
-		}
-		if (lowest.surfaceTile) {
-			if (tile)
-				*tile = lowest;
-			if (platform)
-				*platform = lowPlatform;
-			return lowHeight;
-		}
-		return clearStandingSurface(tile, platform);
+		if (!highest.surfaceTile && !lowest.surfaceTile)
+			return clearStandingSurface(tile, platform);
+		const bool useHigh = highest.surfaceTile != nullptr;
+		if (tile)
+			*tile = useHigh ? highest : lowest;
+		if (platform)
+			*platform = useHigh ? highPlatform : lowPlatform;
+		return useHigh ? highHeight : lowHeight;
 	}
 };
 

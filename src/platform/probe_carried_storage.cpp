@@ -62,6 +62,12 @@ class ReceiveScriptFixture {
     }
 };
 
+static void handleStorageMouse(Event& event, uint32& timestamp) {
+    if (event.type == EVENT_LBUTTONDOWN)
+        timestamp += 400;
+    Saga2::g_vm->_toolBase->handleMouse(event, timestamp);
+}
+
 static void drainStorageEvents(uint32& timestamp) {
     using namespace Saga2;
     auto vm = g_vm;
@@ -74,9 +80,7 @@ static void drainStorageEvents(uint32& timestamp) {
             vm->_toolBase->handleKeyStroke(event);
         else if (event.type == EVENT_MOUSEMOVE || event.type == EVENT_LBUTTONDOWN ||
                  event.type == EVENT_LBUTTONUP) {
-            if (event.type == EVENT_LBUTTONDOWN)
-                timestamp += 400;
-            vm->_toolBase->handleMouse(event, timestamp);
+            handleStorageMouse(event, timestamp);
         }
     }
 }

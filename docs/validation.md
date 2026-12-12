@@ -4,6 +4,46 @@ The result is a standalone C++20 engine using SDL 3.4.18. It was built and run o
 
 The reference is a separate SAGA2 build at revision `1a3e816afd5ddc41cc2a5c51a5da292e6d61758c`, modified only by the supplied reference patches. Successful startup with DOS resources was verified before separating the engine. The missing `FTA2WIN.EXE` dependency was resolved by extracting the actual DOS resources.
 
+## Code Health minimum 7.1 (2026-12-12)
+
+A fresh baseline scan identifies 20 files below 7.1. All now meet the target,
+without scoring suppressions, threshold changes or dependency upgrades. The final
+measurement covers 347 C++, header and Python files under `src/`, `tests/` and
+`tools/`: 286 have numeric scores and 61 headers are unscored. The minimum rises
+from **7.01 to 7.10**. The new data-free capture regression scores 9.38. Full
+measurements and evidence are in [the minimum-7.1 record](../research/code-health-7.1-validation.json).
+
+Focused helpers retain tile clipping, pixel-copy direction and integer widths,
+typed world-record stride, glyph advances, surface precedence, sprite order,
+damage notifications, actor-selection RNG calls and OPL timer ordering. Native
+probes and Python tooling retain their original cases and traversal order. An
+initial shared capture validator omitted the spell panel dimension; integration
+caught the missing filename. Explicit dimensions and three public regressions now
+require all 24 captures and reject missing panels and incorrect aspect ratios.
+
+Linux Release and ASan/LSan builds pass all 13 public tests. Both classic and both
+widescreen Release processes, plus an English-startup localization process that
+exercises all four languages, match the original build: 2,229 image/raw outputs,
+92 metadata files, 2,604 chunks across 84 saves and 217 PNG payloads are identical.
+The localization case retains 185 script/appearance pairs, 7,828 document spreads,
+23,948 redraw comparisons and 14,200 wheel checks. Both classic processes match
+a freshly run, incrementally rebuilt pinned reference in two images, four
+simulation checkpoints and all 30 original chunks in each of two saves, allowing
+only the existing 113-pixel About icon. All 54 original files remain unchanged.
+
+Focused comparisons also match 1.2 million four-channel OPL frames, 4,000 pixel
+scrolls, 4,000 tile draw/mask cases, 4,000 text draw/wrap cases and eight typed
+object/actor/world name cases. The rendering/audio fixture passes ASan/LSan with
+leak detection enabled. Six compiled localization catalogs are byte-identical.
+Both classic and both widescreen ASan/LSan processes, plus English-startup
+localization, pass with leak detection enabled outside the sandbox. They match
+all Release captures, metadata and saves, including the 217 PNG payloads. Both
+classic sanitizer processes also pass the same pinned-reference comparisons.
+
+Windows/macOS, hardware input/audio acceptance, a real CD voice audit, separate
+non-English startup processes, distribution packaging and a full playthrough were
+not performed. Scores at 7.1 remain yellow; development-alpha status is unchanged.
+
 ## Two lowest Code Health files, second pass (2026-12-12)
 
 A fresh 346-file CodeScene scan again returns 285 numeric scores and 61 unscored

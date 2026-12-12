@@ -393,23 +393,24 @@ static bool hasNameIndex(GameObject &object, uint16 index) {
 		   (object.proto() && object.proto()->nameIndex == index);
 }
 
-int32 GameObject::nameIndexToID(uint16 ind) {
-	for (int i = 0; i < objectCount; ++i) {
-		if (hasNameIndex(objectList[i], ind))
-			return objectList[i].thisID();
+template<class Object>
+static int32 findObjectNameIndex(Object *list, int count, uint16 index) {
+	for (int i = 0; i < count; ++i) {
+		if (hasNameIndex(list[i], index))
+			return list[i].thisID();
 	}
+	return -1;
+}
 
+int32 GameObject::nameIndexToID(uint16 ind) {
+	const int32 object = findObjectNameIndex(objectList, objectCount, ind);
+	if (object >= 0)
+		return object;
 	for (int i = 0; i < kActorCount; ++i) {
 		if (hasNameIndex(*g_vm->_act->_actorList[i], ind))
 			return g_vm->_act->_actorList[i]->thisID();
 	}
-
-	for (int i = 0; i < worldCount; ++i) {
-		if (hasNameIndex(worldList[i], ind))
-			return worldList[i].thisID();
-	}
-
-	return -1;
+	return findObjectNameIndex(worldList, worldCount, ind);
 }
 
 static void appendMatchingName(GameObject &object, const Native::String &name,

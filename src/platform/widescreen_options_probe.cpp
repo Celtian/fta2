@@ -268,6 +268,20 @@ void WidescreenProbe::beginOptionsModal(Saga2::gWindow* dialog) {
     modalPhase = 1;
 }
 
+static void captureOptionsCheckbox(const Path& output, bool pregame, bool selected,
+                                   int& optionsCaptures) {
+    const std::string capture =
+        std::string("options-") +
+        (activeDisplayMode == DisplayMode::Widescreen ? "wide-" : "classic-") +
+        (pregame ? "pregame-" : "game-") + (selected ? "checked" : "unchecked");
+    const int captureBit = 1 << ((activeDisplayMode == DisplayMode::Widescreen ? 4 : 0) +
+                                 (pregame ? 2 : 0) + (selected ? 1 : 0));
+    if (!(optionsCaptures & captureBit)) {
+        g_platform->capture(output / (capture + ".ppm"));
+        optionsCaptures |= captureBit;
+    }
+}
+
 void WidescreenProbe::checkOptionsCheckbox(Saga2::gWindow* dialog) {
     const auto r = dialog->getExtent();
     const bool selected = checkboxClicks % 2 ? requested : !requested;
@@ -285,16 +299,7 @@ void WidescreenProbe::checkOptionsCheckbox(Saga2::gWindow* dialog) {
                     "checkbox retained pixels from the other state");
     requireWide(labelPixels == region(r.x + 235, r.y + 137, 95, 17),
                 "checkbox redraw changed its label");
-    const std::string capture =
-        std::string("options-") +
-        (activeDisplayMode == DisplayMode::Widescreen ? "wide-" : "classic-") +
-        (pregameMenu ? "pregame-" : "game-") + (selected ? "checked" : "unchecked");
-    const int captureBit = 1 << ((activeDisplayMode == DisplayMode::Widescreen ? 4 : 0) +
-                                 (pregameMenu ? 2 : 0) + (selected ? 1 : 0));
-    if (!(optionsCaptures & captureBit)) {
-        g_platform->capture(output / (capture + ".ppm"));
-        optionsCaptures |= captureBit;
-    }
+    captureOptionsCheckbox(output, pregameMenu, selected, optionsCaptures);
     if (checkboxClicks < 5) {
         // Exercise right, bottom and bottom-right pixels as real SDL clicks.
         const Point points[] = {{231, 145}, {223, 153}, {231, 153}, {223, 145}};

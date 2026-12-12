@@ -755,6 +755,32 @@ void gPort::bltPixelMask(
 *
 **********************************************************************
 */
+struct PixelScrollRows {
+	uint8 *src_ptr, *dst_ptr;
+	uint16 w, h, mod;
+};
+
+static void scrollRowsForward(PixelScrollRows rows) {
+	auto [src_ptr, dst_ptr, w, h, mod] = rows;
+	while (h--) {
+		for (int w1 = w; w1 > 0; w1--)
+			*dst_ptr++ = *src_ptr++;
+		src_ptr += mod;
+		dst_ptr += mod;
+	}
+}
+
+static void scrollRowsBackward(PixelScrollRows rows) {
+	auto [src_ptr, dst_ptr, w, h, mod] = rows;
+	while (h--) {
+		for (int w1 = w; w1 > 0; w1--)
+			*--dst_ptr = *--src_ptr;
+		src_ptr -= mod;
+		dst_ptr -= mod;
+	}
+}
+
+
 void gPort::scrollPixels(
     const Rect16    r,                          // area to scroll
     int             dx,                         // amount to scroll by
@@ -797,24 +823,14 @@ void gPort::scrollPixels(
 
 		mod -= w;
 
-		while (h--) {
-			for (int w1 = w; w1 > 0; w1--)
-				*dst_ptr++ = *src_ptr++;
-			src_ptr += mod;
-			dst_ptr += mod;
-		}
+		scrollRowsForward({src_ptr, dst_ptr, w, h, mod});
 	} else {
 		src_ptr = _baseRow + (src.y + h - 1) * mod + src.x + w;
 		dst_ptr = _baseRow + (dst.y + h - 1) * mod + dst.x + w;
 
 		mod -= w;
 
-		while (h--) {
-			for (int w1 = w; w1 > 0; w1--)
-				*--dst_ptr = *--src_ptr;
-			src_ptr -= mod;
-			dst_ptr -= mod;
-		}
+		scrollRowsBackward({src_ptr, dst_ptr, w, h, mod});
 	}
 }
 
