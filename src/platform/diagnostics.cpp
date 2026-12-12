@@ -138,7 +138,7 @@ void fatalRecord(const char* reason, uintptr_t code, uintptr_t address) {
 
 #ifdef _WIN32
 BOOL CALLBACK dumpCallback(void* parameter, MINIDUMP_CALLBACK_INPUT* input,
-                           MINIDUMP_CALLBACK_OUTPUT*) {
+                           MINIDUMP_CALLBACK_OUTPUT* output) {
     // DbgHelp cannot reliably capture the thread executing MiniDumpWriteDump.
     // Exclude only that worker; retain the faulting thread and its saved context.
     switch (input->CallbackType) {
@@ -149,8 +149,12 @@ BOOL CALLBACK dumpCallback(void* parameter, MINIDUMP_CALLBACK_INPUT* input,
     case ThreadCallback:
     case ThreadExCallback:
         return TRUE;
+    case ReadMemoryFailureCallback:
+        // Keep the dump and exception context when a memory range cannot be read.
+        output->Status = S_OK;
+        return TRUE;
     default:
-        // No extra memory, custom I/O or ignored read failures.
+        // No extra memory or custom I/O.
         return FALSE;
     }
 }
