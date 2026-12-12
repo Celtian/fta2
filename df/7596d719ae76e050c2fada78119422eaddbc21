@@ -1,0 +1,91 @@
+src/platform/probe_documents.cpp
+  s_204ce49c423d75::t_d8a119d689ed75 179-218
+  s_204ce49c423d75::t_c5ec7893069f6e 256-265,267-310
+src/saga2/panel_input.cpp
+  s_204ce49c423d75::t_0e9bfb42a5ca16 259-261
+  s_204ce49c423d75::t_e4eb406e70d0a4 266-267,273-276,278-280,323-332,366
+src/saga2/shorten.cpp
+  s_204ce49c423d75::t_7a6d8954f8cc1a 237
+  s_204ce49c423d75::t_0e9bfb42a5ca16 234-236,238-239,267
+src/saga2/objects.cpp
+  s_204ce49c423d75::t_86bc694c3a1838 642-647,666
+tools/package_release.py
+  s_204ce49c423d75::t_95580f3b847d61 10
+  s_204ce49c423d75::t_d43b5fde17157b 6
+src/saga2/display_objects.cpp
+  s_204ce49c423d75::t_0e9bfb42a5ca16 229,473-482,548
+  s_204ce49c423d75::t_692c2f8003b7e6 227-228,230,356-360,549-551
+src/platform/smoke_probe_internal.h
+  s_204ce49c423d75::t_d8a119d689ed75 98,138
+third_party/README.md
+  s_204ce49c423d75::t_c5ec7893069f6e 213-219
+src/audio/nuked.cpp
+  s_204ce49c423d75::t_0e9bfb42a5ca16 916-921,924-925
+tools/localization.py
+  s_204ce49c423d75::t_68ac7c62b9162f 233-255,273,277
+src/platform/probe_carried_storage.cpp
+  s_204ce49c423d75::t_d8a119d689ed75 159-244,246-250,252-261,263-291,296-299,301,304-311,314-323,325-328,330-333,335-382,397-400,404-418,422-425,429-433,437,441-442,445-446,448-454,456-471,475
+  s_204ce49c423d75::t_c5ec7893069f6e 474
+  s_204ce49c423d75::t_f8ed8f0c720bbc 245,251,262,292-295,300,302-303,312-313,324,329,334,383-396,401-403,419-421,426-428,434-436,438-440,443-444,447,455
+src/saga2/tile_platform.cpp
+  s_204ce49c423d75::t_d8a119d689ed75 554-556
+tools/fta2_data.py
+  s_204ce49c423d75::t_68ac7c62b9162f 62-74,88
+src/saga2/path.cpp
+  s_204ce49c423d75::t_0e9bfb42a5ca16 1208-1209
+src/saga2/sensor.cpp
+  s_204ce49c423d75::t_4191fe14251872 414-418,458,520
+src/saga2/interface_indicators.cpp
+  s_204ce49c423d75::t_86bc694c3a1838 72-74,80
+tools/release.py
+  s_204ce49c423d75::t_68ac7c62b9162f 79,86-94
+src/platform/probe_map_shortcut.cpp
+  s_204ce49c423d75::t_d8a119d689ed75 214-235,278
+src/saga2/gdraw.cpp
+  s_204ce49c423d75::t_d8a119d689ed75 170-183
+  s_204ce49c423d75::t_88a789b714b93f 585-593,595-600
+src/saga2/tilemode.cpp
+  s_204ce49c423d75::t_4191fe14251872 363-367,395
+src/saga2/object_world.cpp
+  s_204ce49c423d75::t_d8a119d689ed75 778-796,844-845
+src/saga2/motion_commands.cpp
+  s_6fe693b207f525::t_2918ef919e505e 127
+  s_204ce49c423d75::t_4191fe14251872 125-126,145,147,149-150,152-154
+  s_204ce49c423d75::t_67d5c7feb29fb0 129,131,133-134,136-137,139-140,142-143
+CMakeLists.txt
+  s_204ce49c423d75::t_015ed1c3def648 34
+src/platform/widescreen_button_probe.cpp
+  s_204ce49c423d75::t_4608e86117f6c9 1-174
+src/saga2/beegee.cpp
+  s_204ce49c423d75::t_70f1cd31df248d 200-215,237,240
+src/saga2/gtext_wrap.cpp
+  s_204ce49c423d75::t_0a9f71e8631f1d 1-124
+src/saga2/panel.h
+  s_204ce49c423d75::t_f685e63745ebba 512
+tools/package_layout.py
+  s_204ce49c423d75::t_8c343a82fac88c 1-77
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "df7596d719ae76e050c2fada78119422eaddbc21",
+  "prompts": {},
+  "sessions": {
+    "s_204ce49c423d75": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26b72-a135-7f70-a6a0-da783efa4a85",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Celtian <dominik.hladik@seznam.cz>"
+    },
+    "s_6fe693b207f525": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a242f1-1a66-7a23-ae68-c01fc5665b71",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Celtian <dominik.hladik@seznam.cz>"
+    }
+  }
+}
