@@ -149,6 +149,18 @@ void MidiParser::activeNote(byte channel, byte note, bool active) {
 	}
 }
 
+MidiParser::HangingSelection MidiParser::reuseHangingNote(NoteTimer &timer, uint32 timeLeft,
+												   bool recycle) {
+	if (timer.timeLeft && timer.timeLeft < timeLeft && recycle)
+		return {nullptr, true};
+	if (timer.timeLeft) {
+		if (recycle)
+			sendToDriver(0x80 | timer.channel, timer.note, 0);
+		--_hangingNotesCount;
+	}
+	return {&timer, false};
+}
+
 MidiParser::HangingSelection MidiParser::selectHangingNote(byte channel, byte note, uint32 timeLeft,
 														   bool recycle) {
 	NoteTimer *best = nullptr;
@@ -160,15 +172,7 @@ MidiParser::HangingSelection MidiParser::selectHangingNote(byte channel, byte no
 				best = ptr;
 			continue;
 		}
-		if (ptr->timeLeft && ptr->timeLeft < timeLeft && recycle)
-			return {nullptr, true};
-		best = ptr;
-		if (ptr->timeLeft) {
-			if (recycle)
-				sendToDriver(0x80 | channel, note, 0);
-			--_hangingNotesCount;
-		}
-		break;
+		return reuseHangingNote(*ptr, timeLeft, recycle);
 	}
 
 	return {best, false};
@@ -272,26 +276,29 @@ bool MidiParser::processTimedEvent(EventInfo &info, uint32 endTime, uint32 event
 	return true;
 }
 
+bool MidiParser::pastLoopEnd(uint32 eventTick, uint32 eventTime, uint32 endTime) const {
+	const uint32 endTick =
+		(endTime - _position._lastEventTime) / _psecPerTick + _position._lastEventTick;
+	const bool pastTick =
+		_loopEndPoint != 0xFFFFFFFF && eventTick > _loopEndPoint && endTick > _loopEndPoint;
+	const bool pastTime = eventTime > _loopEndPointMs && endTime > _loopEndPointMs;
+	return pastTick || pastTime;
+}
+
 bool MidiParser::loopBeforeEvent(uint32 eventTick, uint32 eventTime, uint32 endTime) {
 	if (_loopStartPoint == 0xFFFFFFFF && _loopStartPointMs != 0xFFFFFFFF &&
 		eventTime >= _loopStartPointMs) {
 		_loopStartPoint = eventTick;
 	}
 
-	if (_loopStartPoint != 0xFFFFFFFF && _loopEndPoint != 0) {
-		uint32 endTick =
-			(endTime - _position._lastEventTime) / _psecPerTick + _position._lastEventTick;
+	if (_loopStartPoint == 0xFFFFFFFF || _loopEndPoint == 0)
+		return false;
+	if (!pastLoopEnd(eventTick, eventTime, endTime))
+		return false;
 
-		if ((_loopEndPoint != 0xFFFFFFFF && eventTick > _loopEndPoint && endTick > _loopEndPoint) ||
-			(eventTime > _loopEndPointMs && endTime > _loopEndPointMs)) {
-			// Loop
-			jumpToTick(_loopStartPoint);
-			_abortParse = true;
-			return true;
-		}
-	}
-
-	return false;
+	jumpToTick(_loopStartPoint);
+	_abortParse = true;
+	return true;
 }
 
 void MidiParser::finishTimer(uint32 endTime, bool loopEvent) {
@@ -466,11 +473,9 @@ bool MidiParser::processMetaEvent(const EventInfo &info, bool fireEvents) {
 		// Do not send End of Track to driver when there are
 		// still subtracks playing
 		sendEventToDriver = false;
-	} else if (info.ext.type == 0x51) {
-		if (info.length >= 3) {
-			setTempo(info.ext.data[0] << 16 | info.ext.data[1] << 8 | info.ext.data[2]);
-		}
 	}
+	if (info.ext.type == 0x51 && info.length >= 3)
+		setTempo(info.ext.data[0] << 16 | info.ext.data[1] << 8 | info.ext.data[2]);
 	if (fireEvents && sendEventToDriver)
 		sendMetaEventToDriver(info.ext.type, info.ext.data, (uint16)info.length);
 	return true;
@@ -490,28 +495,33 @@ bool MidiParser::processEvent(const EventInfo &info, bool fireEvents) {
 }
 
 
-void MidiParser::allNotesOff() {
-	if (!_driver)
-		return;
-
-	int i, j;
-
+void MidiParser::stopActiveNotes() {
 	// Turn off all active notes
-	for (i = 0; i < 128; ++i) {
-		for (j = 0; j < 16; ++j) {
+	for (int i = 0; i < 128; ++i) {
+		for (int j = 0; j < 16; ++j) {
 			if (_activeNotes[i] & (1 << j)) {
 				sendToDriver(0x80 | j, i, 0);
 			}
 		}
 	}
+}
 
+void MidiParser::stopHangingNotes() {
 	// Turn off all hanging notes
-	for (i = 0; i < ARRAYSIZE(_hangingNotes); i++) {
+	for (int i = 0; i < ARRAYSIZE(_hangingNotes); i++) {
 		if (_hangingNotes[i].timeLeft) {
 			sendToDriver(0x80 | _hangingNotes[i].channel, _hangingNotes[i].note, 0);
 			_hangingNotes[i].timeLeft = 0;
 		}
 	}
+}
+
+void MidiParser::allNotesOff() {
+	if (!_driver)
+		return;
+
+	stopActiveNotes();
+	stopHangingNotes();
 	_hangingNotesCount = 0;
 
 	if (!_disableAllNotesOffMidiEvents) {

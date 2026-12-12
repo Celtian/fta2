@@ -355,6 +355,7 @@ class MidiParser {
 protected:
 bool seekToTick(uint32 tick, bool fireEvents, bool dontSendNoteOn);
 void restoreTracking(const Tracker &position, EventInfo *event, const EventInfo *subtracks);
+bool pastLoopEnd(uint32 eventTick, uint32 eventTime, uint32 endTime) const;
 bool loopBeforeEvent(uint32 eventTick, uint32 eventTime, uint32 endTime);
 void finishTrack(const EventInfo &info, bool fireEvents);
 bool processMetaEvent(const EventInfo &info, bool fireEvents);
@@ -446,6 +447,9 @@ protected:
 		NoteTimer *slot;
 		bool keepExisting;
 	};
+	HangingSelection reuseHangingNote(NoteTimer &timer, uint32 timeLeft, bool recycle);
+	void stopActiveNotes();
+	void stopHangingNotes();
 	HangingSelection selectHangingNote(byte channel, byte note, uint32 timeLeft, bool recycle);
 	void hangingNote(byte channel, byte note, uint32 ticksLeft, bool recycle = true);
 	void hangAllActiveNotes();

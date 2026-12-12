@@ -4,6 +4,37 @@ The result is a standalone C++20 engine using SDL 3.4.18. It was built and run o
 
 The reference is a separate SAGA2 build at revision `1a3e816afd5ddc41cc2a5c51a5da292e6d61758c`, modified only by the supplied reference patches. Successful startup with DOS resources was verified before separating the engine. The missing `FTA2WIN.EXE` dependency was resolved by extracting the actual DOS resources.
 
+## Two lowest Code Health files (2026-12-12)
+
+A fresh CodeScene scan covers all 346 tracked C++, header and Python files in
+`src/`, `tests/` and `tools/`: 285 have numeric scores and 61 headers are unscored.
+The two lowest files, `src/audio/midiparser.cpp` and `src/saga2/shorten.cpp`, both
+started at 7.00. Focused helper extraction raises them to **7.78** and **7.29**;
+the supporting MIDI header remains 10.00. The repository minimum becomes 7.01.
+Rules, thresholds, dependency pins and serialized layouts are unchanged. See
+[the complete measurement and validation record](../research/code-health-two-worst-validation.json).
+
+MIDI note reuse, ordered note shutdown and loop-boundary checks have explicit
+helpers. Shorten header validation and residual decoding are separate steps,
+with one bit reader retained across header and audio blocks. Direct comparisons
+against the original implementations match 6,000 MIDI and 24,414 Shorten cases,
+including truncated and corrupted streams. The same fixture and both changed
+implementation units pass ASan/UBSan with identical results; the remaining engine
+library is Release and leak detection is disabled.
+
+Linux Release and all 12 public tests pass. Both classic integration processes
+pass for the original and changed code: all 664 image/raw captures, 44 metadata
+files and 1,052 chunks across 34 saves are byte-identical. Both changed processes
+match a rebuilt and freshly run pinned reference in two images, four simulation
+checkpoints and all 30 original chunks in each of two saves, allowing only the
+existing 113-pixel About icon. All 54 original files remain unchanged.
+
+This environment uses SDL's console build with dummy video/audio for integration.
+Windows/macOS, hardware audio, a real CD voice archive audit, separate widescreen
+and localization scenarios, full-engine sanitizers and a full playthrough were
+not run. Some complex methods remain and both selected files still have yellow
+Code Health scores. Development-alpha status remains.
+
 ## Kwarrel position investigation (2026-12-04)
 
 Evidence is recorded in [`research/kwarrel-validation.json`](../research/kwarrel-validation.json).

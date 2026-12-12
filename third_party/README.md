@@ -183,3 +183,10 @@ Version 0.1.48 extends the presentation service to Spanish/French, with separate
 Community Edition 0.0.1 includes one explicitly requested gameplay preview in `assets/gameplay.png` for the README. It is an unscaled 854 × 480 engine capture showing original game artwork; that artwork retains its original copyright and is not covered by the engine GPL. The preview is included in corresponding sources, not installed as a loose runtime asset. All other extracted screenshots/resources remain private development output. No new upstream code or dependency is imported by the version reset and release automation.
 
 Community Edition 0.0.1 adds arrow-key viewport scrolling to the imported AutoMap UI, preserving its original diagonal keys and draw-time map bounds. The UI dispatcher no longer applies character case conversion to special key codes. MSVC engine compilation enables `/bigobj` for the generated localization catalog. No additional upstream code, dependencies or original artwork is imported.
+
+The 2026-12-12 Code Health refactoring separates MIDI hanging-note reuse, active
+and timed note shutdown, and loop-boundary checks in `midiparser.cpp`. Shorten
+header validation and residual decoding have named helpers in `shorten.cpp`.
+Event order, tracker arithmetic, bit-reader state, predictor history and PCM
+conversion retain the pinned algorithms. No new upstream code or dependencies
+are imported; original licence notices remain in place.

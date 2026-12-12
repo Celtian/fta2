@@ -100,6 +100,23 @@ void configureFixedPredictor(std::array<int32, kMaxHistory> &coefficients, unsig
 		coefficients[2] = 1;
 }
 
+void decodeResiduals(RiceReader &reader, std::vector<int32> &data, const PredictorBlock &block,
+					 const std::array<int32, kMaxHistory> &coefficients, unsigned order) {
+	const auto [command, version, maxLpc, wrap, blockSize, energy, center] = block;
+	for (unsigned i = 0; i < blockSize; ++i) {
+		int64 value = 0;
+		if (command != 8) {
+			int64 prediction = command == 7 ? (version >= 2 ? 32 : 0) : (order ? 0 : center);
+			for (unsigned j = 0; j < order; ++j)
+				prediction += int64(coefficients[j]) * data[wrap + i - j - 1];
+			if (command == 7)
+				prediction >>= 5;
+			value = int64(reader.signedRice(energy)) + prediction;
+		}
+		data[wrap + i] = checkedSample(value);
+	}
+}
+
 void decodePredictor(RiceReader &reader, std::vector<int32> &data, const PredictorBlock &block) {
 	const auto [command, version, maxLpc, wrap, blockSize, energy, center] = block;
 	unsigned order = command <= 3 ? command : 0;
@@ -114,18 +131,7 @@ void decodePredictor(RiceReader &reader, std::vector<int32> &data, const Predict
 	} else if (order) {
 		configureFixedPredictor(coefficients, order);
 	}
-	for (unsigned i = 0; i < blockSize; ++i) {
-		int64 value = 0;
-		if (command != 8) {
-			int64 prediction = command == 7 ? (version >= 2 ? 32 : 0) : (order ? 0 : center);
-			for (unsigned j = 0; j < order; ++j)
-				prediction += int64(coefficients[j]) * data[wrap + i - j - 1];
-			if (command == 7)
-				prediction >>= 5;
-			value = int64(reader.signedRice(energy)) + prediction;
-		}
-		data[wrap + i] = checkedSample(value);
-	}
+	decodeResiduals(reader, data, block, coefficients, order);
 	if (command == 7)
 		for (unsigned i = 0; i < blockSize; ++i)
 			data[wrap + i] = checkedSample(int64(data[wrap + i]) + center);
@@ -214,13 +220,24 @@ unsigned readBlockSize(RiceReader &reader, unsigned blockSize, unsigned version,
 	return next;
 }
 
-std::vector<byte> decode(Native::ReadStream& stream, byte& flags) {
+struct ShortenHeader {
+    unsigned version;
+    bool wide, unsignedPcm;
+    unsigned channels, blockSize, maxLpc, meanCount;
+};
+
+bool validDimensions(unsigned blockSize, unsigned maxLpc, unsigned meanCount, unsigned skip) {
+    return blockSize && blockSize <= kMaxBlock && maxLpc <= kMaxHistory &&
+           meanCount <= kMaxHistory && skip <= 1024 * 1024;
+}
+
+ShortenHeader readHeader(Native::ReadStream& stream, RiceReader& reader, byte& flags,
+                         std::vector<byte>& output) {
     byte header[5];
     if (stream.read(header, sizeof(header)) != sizeof(header) || memcmp(header, "ajkg", 4) != 0 ||
         header[4] > 3)
         throw std::runtime_error("Unsupported Shorten header");
     const unsigned version = header[4];
-    RiceReader reader(stream);
     const unsigned type = reader.integer(4, version);
     if (type < 1 || type > 6)
         throw std::runtime_error("Unsupported Shorten PCM type");
@@ -234,18 +251,24 @@ std::vector<byte> decode(Native::ReadStream& stream, byte& flags) {
     if (channels == 2)
         flags |= Audio::FLAG_STEREO;
     unsigned blockSize = 256, maxLpc = 0, meanCount = 0;
-    std::vector<byte> output;
     if (version) {
         blockSize = reader.integer(8, version);
         maxLpc = reader.integer(2, version);
         meanCount = reader.integer(0, version);
         const unsigned skip = reader.integer(1, version);
-        if (!blockSize || blockSize > kMaxBlock || maxLpc > kMaxHistory ||
-            meanCount > kMaxHistory || skip > 1024 * 1024)
+        if (!validDimensions(blockSize, maxLpc, meanCount, skip))
             throw std::runtime_error("Invalid Shorten buffer dimensions");
         for (unsigned i = 0; i < skip; ++i)
 			appendDecodedByte(output, byte(reader.integer(7, version)));
 	}
+    return {version, wide, unsignedPcm, channels, blockSize, maxLpc, meanCount};
+}
+
+std::vector<byte> decode(Native::ReadStream& stream, byte& flags) {
+    std::vector<byte> output;
+    RiceReader reader(stream);
+    auto [version, wide, unsignedPcm, channels, blockSize, maxLpc, meanCount] =
+        readHeader(stream, reader, flags, output);
 	const unsigned wrap = std::max(3u, maxLpc);
     const int32 initialOffset = unsignedPcm ? (wide ? 32768 : 128) : 0;
     std::array<std::vector<int32>, 2> buffer, offsets;
