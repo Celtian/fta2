@@ -1,0 +1,71 @@
+src/platform/probe_spell_order.cpp
+  s_877031583dfafc::t_7ed5d4bfcadbad 60-61,63-71,73-75
+src/saga2/contain.cpp
+  s_877031583dfafc::t_7ed5d4bfcadbad 836-843,845,848-853
+src/saga2/interface_indicators.cpp
+  s_6fe693b207f525::t_c572aa023dedc7 797-801
+  s_877031583dfafc::t_8198a1e83ab148 792-796,864-865
+tools/release.py
+  s_6fe693b207f525::t_7b6ef688658230 106-107,109-110,112-113
+  s_877031583dfafc::t_2d7dfc2f9864d6 105,108,111,123,186-194,212
+src/platform/runtime.cpp
+  s_877031583dfafc::t_7ed5d4bfcadbad 522
+src/saga2/container_input.cpp
+  s_877031583dfafc::t_7ed5d4bfcadbad 463
+  s_877031583dfafc::t_14fb5d4529c017 58-62,69-70,450,452
+src/platform/probe_speech.cpp
+  s_6fe693b207f525::t_f96a59e1d787ad 104,108,110-111
+  s_877031583dfafc::t_3639e967d1538a 1,102-103,105-107,109,170-172
+src/saga2/sensor.cpp
+  s_877031583dfafc::t_7ed5d4bfcadbad 151-152,154,156-162,164-166,168,170-171
+third_party/README.md
+  s_877031583dfafc::t_95ded0d481ffae 208-212
+src/saga2/objects.cpp
+  s_877031583dfafc::t_4fc755caa53312 1176
+  s_877031583dfafc::t_34e8e9ee0d3f99 1143-1152,1164-1166
+  s_877031583dfafc::t_d6fa3d57af71fc 1172-1175,1177-1178
+src/audio/nuked.cpp
+  s_877031583dfafc::t_277c08cc6811e6 427,436-458,460-469
+src/platform/localization_documents_probe.cpp
+  s_877031583dfafc::t_c138a6ff6e54ab 120-130,170
+src/platform/probe_carried_storage.cpp
+  s_877031583dfafc::t_12ffb11e949130 79-80,82-85,87-89,94-137,173,287,436-437
+src/saga2/actor_prototype.cpp
+  s_877031583dfafc::t_8b3659347684e9 298,300-301,303-306,308
+src/saga2/blitters.cpp
+  s_877031583dfafc::t_10e530dbc65d40 237,259-274,276
+src/saga2/motion_attack.cpp
+  s_877031583dfafc::t_3cf040568d7504 368-370,372-373,375-388,399,401-402,404-409,411-415,417-419,422-423,425-439,442,444-447,449-455
+src/saga2/object_world.cpp
+  s_877031583dfafc::t_642b283697bdbb 302-303,306-307,310-311
+src/saga2/task_hunt.cpp
+  s_877031583dfafc::t_35790b063e5cbb 149-152,154-157,159,161-163,897-903,905-908,1272-1276,1278-1284,1286-1287,1289-1290,1292-1294
+src/saga2/terrain.cpp
+  s_877031583dfafc::t_3001198608335b 167-175,208-213
+tests/runtime_test.cpp
+  s_877031583dfafc::t_6e7103f677175e 42-47,49-65,67-77,79,122-256,265,286,349-350,360-361,364-367,376-378,382-384,394
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6c1bb60cead07a00cfc6e4bb44844c35ec937b4e",
+  "prompts": {},
+  "sessions": {
+    "s_6fe693b207f525": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a242f1-1a66-7a23-ae68-c01fc5665b71",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Celtian <dominik.hladik@seznam.cz>"
+    },
+    "s_877031583dfafc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26b5d-3522-7fb0-b665-40604bdf6de8",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Celtian <dominik.hladik@seznam.cz>"
+    }
+  }
+}
