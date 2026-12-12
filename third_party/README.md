@@ -190,3 +190,10 @@ header validation and residual decoding have named helpers in `shorten.cpp`.
 Event order, tracker arithmetic, bit-reader state, predictor history and PCM
 conversion retain the pinned algorithms. No new upstream code or dependencies
 are imported; original licence notices remain in place.
+
+A second 2026-12-12 pass separates circular physical-voice allocation, priority
+collection, source/user gain and dual-OPL2 panning in `miles_adlib.cpp`. It keeps
+the original search/tie order, integer truncation, clipping, register updates and
+sample timing. No new upstream code or dependencies are imported. The native
+mental-inventory scrolling probe is divided into scoped category checks while
+retaining its existing assertions, case order, captures and checkpoint restore.

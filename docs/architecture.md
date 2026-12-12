@@ -80,6 +80,11 @@ rays have their own implementation units. Shared line stepping, glyph runs and
 visible-platform collection preserve the original integer widths and draw order.
 Localized Options, widescreen modal and mental-sidebar scenarios use private
 fixtures with the same case enumeration, assertions, counters and captures.
+The mental-scroll scenario scopes each category's object/window references before
+save restoration and separates navigation, input guards, ability interaction,
+category switching and restoration checks. Miles circular voice allocation,
+priority collection and gain/panning stages retain their original ordering and
+integer-width conversions through explicit helpers.
 
 Script thread scheduling/persistence and actor-native script bridges are separate
 from opcode decoding and global call tables. Actor goals and automatic carried

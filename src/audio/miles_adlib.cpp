@@ -251,6 +251,7 @@ private:
 
 	int16 searchFreeVirtualFmVoiceChannel();
 	int16 searchFreePhysicalFmVoiceChannel();
+	int16 searchCircularPhysicalFmVoiceChannel();
 
 	void noteOn(byte midiChannel, byte note, byte velocity);
 	void noteOff(byte midiChannel, byte note);
@@ -262,6 +263,7 @@ private:
 		byte voicedVoice;
 	};
 	VoicePriorityPair findPriorityPair(const uint16 *priorities);
+	uint16 collectVoicePriorities(uint16 *priorities);
 	void prioritySort();
 	uint16 calculateVoicePriority(byte virtualFmVoice);
 	void allChannelNotesOff(byte midiChannel);
@@ -275,6 +277,8 @@ private:
 		uint16 composite = 0;
 		uint8 left = 0, right = 0;
 	};
+	uint16 scaleSourceVolume(uint16 volume) const;
+	void panDualOpl2Volume(VoiceVolume &volume, byte midiChannel) const;
 	VoiceVolume voiceVolume(byte virtualFmVoice);
 	void updateVoiceLevel(byte virtualFmVoice, const InstrumentEntry *instrument,
 						  const VoiceVolume &volume);
@@ -536,26 +540,28 @@ int16 MidiDriver_Miles_AdLib::searchFreeVirtualFmVoiceChannel() {
 	return -1;
 }
 
+int16 MidiDriver_Miles_AdLib::searchCircularPhysicalFmVoiceChannel() {
+	// Remembers the last physical FM voice and searches from that spot.
+	byte physicalFmVoice = circularPhysicalAssignmentFmVoice;
+	for (byte count = 0; count < _modePhysicalFmVoicesCount; count++) {
+		physicalFmVoice++;
+		if (physicalFmVoice >= _modePhysicalFmVoicesCount)
+			physicalFmVoice = 0;
+		if (!_physicalFmVoices[physicalFmVoice].inUse) {
+			circularPhysicalAssignmentFmVoice = physicalFmVoice;
+			return physicalFmVoice;
+		}
+	}
+	return -1;
+}
+
 int16 MidiDriver_Miles_AdLib::searchFreePhysicalFmVoiceChannel() {
-	if (!circularPhysicalAssignment) {
-		// Older assign logic
-		for (byte physicalFmVoice = 0; physicalFmVoice < _modePhysicalFmVoicesCount; physicalFmVoice++) {
-			if (!_physicalFmVoices[physicalFmVoice].inUse)
-				return physicalFmVoice;
-		}
-	} else {
-		// Newer one
-		// Remembers last physical FM-voice and searches from that spot
-		byte physicalFmVoice = circularPhysicalAssignmentFmVoice;
-		for (byte physicalFmVoiceCount = 0; physicalFmVoiceCount < _modePhysicalFmVoicesCount; physicalFmVoiceCount++) {
-			physicalFmVoice++;
-			if (physicalFmVoice >= _modePhysicalFmVoicesCount)
-				physicalFmVoice = 0;
-			if (!_physicalFmVoices[physicalFmVoice].inUse) {
-				circularPhysicalAssignmentFmVoice = physicalFmVoice;
-				return physicalFmVoice;
-			}
-		}
+	if (circularPhysicalAssignment)
+		return searchCircularPhysicalFmVoiceChannel();
+	// Older drivers always search from the first physical voice.
+	for (byte voice = 0; voice < _modePhysicalFmVoicesCount; voice++) {
+		if (!_physicalFmVoices[voice].inUse)
+			return voice;
 	}
 	return -1;
 }
@@ -698,26 +704,21 @@ MidiDriver_Miles_AdLib::findPriorityPair(const uint16 *virtualPriorities) {
 			voicedLowestFmVoice};
 }
 
-void MidiDriver_Miles_AdLib::prioritySort() {
-	byte virtualFmVoice = 0;
-	uint16 virtualPriority = 0;
-	uint16 virtualPriorities[MILES_ADLIB_VIRTUAL_FMVOICES_COUNT_MAX];
-	uint16 virtualFmVoicesCount = 0;
-	byte midiChannel = 0;
-
-	ARRAYCLEAR(virtualPriorities);
-
-	// warning("prioritysort");
-
-	// First calculate priorities for all virtual FM voices, that are in use
-	for (virtualFmVoice = 0; virtualFmVoice < _modeVirtualFmVoicesCount; virtualFmVoice++) {
-		if (_virtualFmVoices[virtualFmVoice].inUse) {
-			virtualFmVoicesCount++;
-
-			virtualPriority = calculateVoicePriority(virtualFmVoice);
-			virtualPriorities[virtualFmVoice] = virtualPriority;
-		}
+uint16 MidiDriver_Miles_AdLib::collectVoicePriorities(uint16 *priorities) {
+	uint16 count = 0;
+	for (byte voice = 0; voice < _modeVirtualFmVoicesCount; voice++) {
+		if (!_virtualFmVoices[voice].inUse)
+			continue;
+		++count;
+		priorities[voice] = calculateVoicePriority(voice);
 	}
+	return count;
+}
+
+void MidiDriver_Miles_AdLib::prioritySort() {
+	uint16 virtualPriorities[MILES_ADLIB_VIRTUAL_FMVOICES_COUNT_MAX]{};
+	uint16 virtualFmVoicesCount = collectVoicePriorities(virtualPriorities);
+	byte midiChannel = 0;
 
 	//
 	while (virtualFmVoicesCount) {
@@ -801,6 +802,43 @@ void MidiDriver_Miles_AdLib::releaseSustain(byte midiChannel) {
 	}
 }
 
+uint16 MidiDriver_Miles_AdLib::scaleSourceVolume(uint16 volume) const {
+	// Scale by source volume.
+	volume = volume * _sources[0].volume / _sources[0].neutralVolume;
+	if (_userVolumeScaling) {
+		if (_userMute) {
+			volume = 0;
+		} else {
+			// Scale by user volume.
+			uint16 userVolume = (_sources[0].type == SOURCE_TYPE_SFX
+									 ? _userSfxVolume
+									 : _userMusicVolume); // Treat SOURCE_TYPE_UNDEFINED as music
+			volume = (volume * userVolume) >> 8;
+		}
+	}
+	// Source volume scaling might clip volume, so reduce to maximum.
+	volume = MIN(volume, (uint16)0x7F);
+
+	return volume;
+}
+
+void MidiDriver_Miles_AdLib::panDualOpl2Volume(VoiceVolume &result, byte midiChannel) const {
+	// For dual OPL2, Miles pans the notes by playing the same note on
+	// the left and right OPL2 chips at different volume levels.
+	// Calculate the volume for each chip based on the panning value.
+	result.left =
+		(milesAdLibPanningVolumeLookUpTable[_midiChannels[midiChannel].currentPanning] *
+		 result.composite) >>
+		7;
+	if (result.left)
+		result.left++; // round up in case result wasn't 0
+	uint8 invertedPanning = 0 - (_midiChannels[midiChannel].currentPanning - 127);
+	result.right =
+		(milesAdLibPanningVolumeLookUpTable[invertedPanning] * result.composite) >> 7;
+	if (result.right)
+		result.right++; // round up in case result wasn't 0
+}
+
 MidiDriver_Miles_AdLib::VoiceVolume MidiDriver_Miles_AdLib::voiceVolume(byte virtualFmVoice) {
 	const byte midiChannel = _virtualFmVoices[virtualFmVoice].actualMidiChannel;
 	VoiceVolume result;
@@ -818,38 +856,10 @@ MidiDriver_Miles_AdLib::VoiceVolume MidiDriver_Miles_AdLib::voiceVolume(byte vir
 	if (result.composite)
 		result.composite++; // round up in case result wasn't 0
 
-	// Scale by source volume.
-	result.composite = result.composite * _sources[0].volume / _sources[0].neutralVolume;
-	if (_userVolumeScaling) {
-		if (_userMute) {
-			result.composite = 0;
-		} else {
-			// Scale by user volume.
-			uint16 userVolume = (_sources[0].type == SOURCE_TYPE_SFX
-									 ? _userSfxVolume
-									 : _userMusicVolume); // Treat SOURCE_TYPE_UNDEFINED as music
-			result.composite = (result.composite * userVolume) >> 8;
-		}
-	}
-	// Source volume scaling might clip volume, so reduce to maximum.
-	result.composite = MIN(result.composite, (uint16)0x7F);
+	result.composite = scaleSourceVolume(result.composite);
 
-	if (_oplType == OPL::Config::kDualOpl2) {
-		// For dual OPL2, Miles pans the notes by playing the same note on
-		// the left and right OPL2 chips at different volume levels.
-		// Calculate the volume for each chip based on the panning value.
-		result.left =
-			(milesAdLibPanningVolumeLookUpTable[_midiChannels[midiChannel].currentPanning] *
-			 result.composite) >>
-			7;
-		if (result.left)
-			result.left++; // round up in case result wasn't 0
-		uint8 invertedPanning = 0 - (_midiChannels[midiChannel].currentPanning - 127);
-		result.right =
-			(milesAdLibPanningVolumeLookUpTable[invertedPanning] * result.composite) >> 7;
-		if (result.right)
-			result.right++; // round up in case result wasn't 0
-	}
+	if (_oplType == OPL::Config::kDualOpl2)
+		panDualOpl2Volume(result, midiChannel);
 
 	return result;
 }

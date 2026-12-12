@@ -4,6 +4,44 @@ The result is a standalone C++20 engine using SDL 3.4.18. It was built and run o
 
 The reference is a separate SAGA2 build at revision `1a3e816afd5ddc41cc2a5c51a5da292e6d61758c`, modified only by the supplied reference patches. Successful startup with DOS resources was verified before separating the engine. The missing `FTA2WIN.EXE` dependency was resolved by extracting the actual DOS resources.
 
+## Two lowest Code Health files, second pass (2026-12-12)
+
+A fresh 346-file CodeScene scan again returns 285 numeric scores and 61 unscored
+headers. Three files tie at the minimum of 7.01; ascending path order selects
+`src/audio/miles_adlib.cpp` and `src/platform/probe_mental_scroll.cpp`. Helper
+extraction raises them to **7.52** and **8.20**, respectively. `objects.cpp` remains
+at 7.01. No rules, suppressions, thresholds or dependency pins changed. Full
+measurements are in [the second-pass record](../research/code-health-two-worst-round2-validation.json).
+
+Miles circular allocation, priority collection, gain and dual-OPL2 panning retain
+their integer arithmetic and update order. Mental-scroll category fixtures end
+before loading rebuilds object/window pools; all 26 original assertion sites,
+messages, scenario ordering, counters and captures remain. Each widescreen process
+still checks all 72 category combinations, 1,680 wheel assertions, 216 placeholders,
+504 redraws, 216 category paths, 72 ability interactions and 24 save/load cases.
+
+Linux Release and all 12 public tests pass. Both classic and both widescreen
+processes pass for the original and changed code. All 1,498 image/raw outputs,
+90 metadata files and 2,414 chunks across 78 saves are byte-identical. Both classic
+processes also match a freshly run, incrementally rebuilt pinned reference in
+two images, four simulation checkpoints and all 30 original chunks in each of two
+saves, allowing only the existing 113-pixel About icon. All 54 original files
+remain unchanged.
+
+A synthetic Miles comparison matches 1,572,864 stereo frames, 12,288 physical
+allocation cases and 12,288 priority-pair cases across OPL3/dual OPL2/OPL2,
+Miles 2/3 and both allocation modes. The instrumented driver/fixture passes
+ASan/UBSan/LSan with identical output and leak detection enabled outside the
+sandbox, after sandbox thread inspection failed under ptrace. The complete Debug
+engine builds with ASan and passes all 12 public tests with leak detection enabled.
+Both complete widescreen sanitizer processes pass with leak detection enabled and
+match all 834 Release image/raw outputs, 46 metadata files and 1,362 chunks in
+44 saves exactly.
+
+Windows/macOS, hardware audio, a real CD voice archive audit, separate localization
+integration and a full playthrough were not performed. Both selected files remain
+in the yellow score range; development-alpha status is unchanged.
+
 ## Two lowest Code Health files (2026-12-12)
 
 A fresh CodeScene scan covers all 346 tracked C++, header and Python files in
