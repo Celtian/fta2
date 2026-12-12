@@ -1,0 +1,19 @@
+src/platform/diagnostics.cpp
+  s_877031583dfafc::t_9004e2ac5a8b38 141,152-155,157
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3d583651b83f6fb6d9890d0d5ae88a438445d072",
+  "prompts": {},
+  "sessions": {
+    "s_877031583dfafc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26b5d-3522-7fb0-b665-40604bdf6de8",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Celtian <dominik.hladik@seznam.cz>"
+    }
+  }
+}
