@@ -1020,51 +1020,21 @@ GameObject *Actor::offensiveObject() {
 //	Returns pointers to this actor's readied primary defensive object
 //	and optionally their scondary defensive object
 
+static GameObject *equippedBlockingObject(ObjectID id) {
+	if (id == Nothing)
+		return nullptr;
+	assert(isObject(id));
+	GameObject *object = GameObject::objectAddress(id);
+	return object->proto()->canBlock() ? object : nullptr;
+}
+
 void Actor::defensiveObject(GameObject **priPtr, GameObject **secPtr) {
 	assert(priPtr != nullptr);
-
-	GameObject      *leftHandObjPtr,
-	                *rightHandObjPtr,
-	                *primary = nullptr,
-	                 *secondary = nullptr;
-
-	//  Get a pointer to the left hand object
-	leftHandObjPtr =    _leftHandObject != Nothing
-	                    ? (assert(isObject(_leftHandObject))
-	                       ,   GameObject::objectAddress(_leftHandObject))
-	                    :   nullptr;
-
-	//  Get a pointer to the right hand object
-	rightHandObjPtr =   _rightHandObject != Nothing
-	                    ? (assert(isObject(_rightHandObject))
-	                       ,   GameObject::objectAddress(_rightHandObject))
-	                    :   nullptr;
-
-	if (leftHandObjPtr != nullptr) {
-		GameObject      **rightHandObjDest;
-
-		if (leftHandObjPtr->proto()->canBlock()) {
-			//  Left hand object is primary.  Right hand object may be
-			//  secondary
-			primary = leftHandObjPtr;
-			rightHandObjDest = &secondary;
-		} else
-			//  Right hand object may be primary
-			rightHandObjDest = &primary;
-
-		if (rightHandObjPtr != nullptr && rightHandObjPtr->proto()->canBlock())
-			//  Right hand object is defensive
-			*rightHandObjDest = rightHandObjPtr;
-	} else {
-		if (rightHandObjPtr != nullptr && rightHandObjPtr->proto()->canBlock())
-			//  Right hand object is primary defensive object
-			primary = rightHandObjPtr;
-	}
-
-	//  Return the primary pointer
-	*priPtr = primary;
-	//  Return the secondary pointer
-	if (secPtr != nullptr) *secPtr = secondary;
+	GameObject *left = equippedBlockingObject(_leftHandObject);
+	GameObject *right = equippedBlockingObject(_rightHandObject);
+	*priPtr = left != nullptr ? left : right;
+	if (secPtr != nullptr)
+		*secPtr = left != nullptr ? right : nullptr;
 }
 
 //-----------------------------------------------------------------------

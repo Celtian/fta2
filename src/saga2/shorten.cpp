@@ -269,6 +269,19 @@ ShortenHeader readHeader(Native::ReadStream& stream, RiceReader& reader, byte& f
     return {version, wide, unsignedPcm, channels, blockSize, maxLpc, meanCount};
 }
 
+unsigned readSampleShift(RiceReader& reader) {
+    const unsigned shift = reader.rice(2);
+    if (shift > 32)
+        throw std::runtime_error("Invalid Shorten sample shift");
+    return shift;
+}
+
+void resizeSampleBlocks(std::array<std::vector<int32>, 2>& buffer, unsigned channels,
+                        unsigned capacity) {
+    for (unsigned channel = 0; channel < channels; ++channel)
+        buffer[channel].resize(capacity);
+}
+
 std::vector<byte> decode(Native::ReadStream& stream, byte& flags) {
     std::vector<byte> output;
     RiceReader reader(stream);
@@ -277,35 +290,30 @@ std::vector<byte> decode(Native::ReadStream& stream, byte& flags) {
 	const unsigned wrap = std::max(3u, maxLpc);
     const int32 initialOffset = unsignedPcm ? (wide ? 32768 : 128) : 0;
     std::array<std::vector<int32>, 2> buffer, offsets;
-    for (unsigned channel = 0; channel < channels; ++channel) {
-        buffer[channel].resize(wrap + blockSize);
+    resizeSampleBlocks(buffer, channels, wrap + blockSize);
+    for (unsigned channel = 0; channel < channels; ++channel)
         offsets[channel].assign(std::max(1u, meanCount), initialOffset);
-    }
     unsigned channel = 0, shift = 0;
     for (;;) {
         const unsigned command = reader.rice(2);
-        if (command == 4) { // Quit.
+        switch (command) {
+        case 4: // Quit.
             if (channel || output.empty())
                 throw std::runtime_error("Incomplete Shorten audio block");
             return output;
-        }
-        if (command == 5) { // Block size.
-			const unsigned next = readBlockSize(reader, blockSize, version, channel);
-			blockSize = next;
-            for (unsigned c = 0; c < channels; ++c)
-                buffer[c].resize(wrap + blockSize);
+        case 5: // Block size.
+            blockSize = readBlockSize(reader, blockSize, version, channel);
+            resizeSampleBlocks(buffer, channels, wrap + blockSize);
             continue;
-        }
-        if (command == 6) { // Bit shift.
-            shift = reader.rice(2);
-            if (shift > 32)
-                throw std::runtime_error("Invalid Shorten sample shift");
+        case 6: // Bit shift.
+            shift = readSampleShift(reader);
             continue;
+        case 9: // Verbatim bytes in raw SAGA2 streams.
+            readVerbatimBytes(reader, output);
+            continue;
+        default:
+            break;
         }
-        if (command == 9) { // Verbatim bytes (raw SAGA2 streams have no WAV header).
-			readVerbatimBytes(reader, output);
-			continue;
-		}
         if (command > 8)
             throw std::runtime_error("Unknown Shorten command");
 		const int energy = residualEnergy(reader, command, version);

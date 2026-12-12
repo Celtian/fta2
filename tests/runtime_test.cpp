@@ -158,7 +158,7 @@ static void checkWheelAt(Platform& platform, SDL_Window* window, float gameX, fl
     check(!platform.pollEvent(nativeEvent), "Unexpected event after wheel input");
 }
 
-static void checkKeyboardShortcuts(Platform& platform, SDL_Window* window) {
+static void checkSelectionKeys(Platform& platform, SDL_Window* window) {
     Event nativeEvent;
     while (platform.pollEvent(nativeEvent)) {
     }
@@ -202,6 +202,10 @@ static void checkKeyboardShortcuts(Platform& platform, SDL_Window* window) {
     check(SDL_PushEvent(&focusLost), "Cannot inject focus loss");
     check(platform.pollEvent(nativeEvent) && nativeEvent.type == EVENT_FOCUSLOST,
           "Focus loss must reach the UI so active spell drags can be cancelled");
+}
+
+static void checkMapShortcuts(Platform& platform, SDL_Window* window) {
+    Event nativeEvent;
     struct MapShortcut {
         SDL_Keymod modifiers;
         int flags;
@@ -230,6 +234,10 @@ static void checkKeyboardShortcuts(Platform& platform, SDL_Window* window) {
     }
     SDL_SetModState(SDL_KMOD_NONE);
     check(!platform.pollEvent(nativeEvent), "Unexpected event after map shortcut input");
+}
+
+static void checkFullscreenShortcuts(Platform& platform, SDL_Window* window) {
+    Event nativeEvent;
     for (auto key : {SDLK_RETURN, SDLK_KP_ENTER}) {
         for (bool repeat : {false, true}) {
             SDL_Event shortcut{};
@@ -254,12 +262,7 @@ static void checkKeyboardShortcuts(Platform& platform, SDL_Window* window) {
     check(!platform.pollEvent(nativeEvent), "Repeated Alt+Enter reached the game");
 }
 
-static void checkWindowInputAndScaling(Platform& platform) {
-    int count = 0;
-    auto windows = SDL_GetWindows(&count);
-    check(count > 0, "Window handle");
-    auto window = windows[0];
-    SDL_free(windows);
+static void checkAutomaticAndManualWindowSizes(Platform& platform, SDL_Window* window) {
     Event nativeEvent;
     check(SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN, "Fullscreen startup");
     checkWheelAt(platform, window, 320, 240);
@@ -339,32 +342,10 @@ static void checkWindowInputAndScaling(Platform& platform) {
     check(platform.resizeGraphics(854, 480), "Manual size when widening again");
     checkSize(900, 650);
     check(platform.resizeGraphics(640, 480), "Restore classic test framebuffer");
-    check(SDL_SetWindowFullscreen(window, false), "Leave fullscreen");
-    SDL_SyncWindow(window);
-    SDL_SetWindowSize(window, 640, 480);
-    SDL_SyncWindow(window);
-    SDL_PumpEvents();
-    auto point = platform.windowToGame(320, 240);
-    check(point.x == 320 && point.y == 240, "Mouse 1:1 mapping");
-    checkWheelAt(platform, window, 320, 240);
-    checkKeyboardShortcuts(platform, window);
-    check(SDL_SetWindowFullscreen(window, false), "Leave fullscreen after shortcuts");
-    SDL_SyncWindow(window);
-    SDL_SetWindowSize(window, 1280, 720);
-    SDL_SyncWindow(window);
-    SDL_PumpEvents();
-    point = platform.windowToGame(160, 0);
-    check(point.x == 0 && point.y == 0, "Letterbox left edge");
-    point = platform.windowToGame(1120, 720);
-    check(point.x == 640 && point.y == 480, "Letterbox right edge");
-    checkWheelAt(platform, window, 0, 0);
-    checkWheelAt(platform, window, 320, 240);
-    auto classic = DisplayLayout::forMode(DisplayMode::Classic);
-    auto wide = DisplayLayout::forMode(DisplayMode::Widescreen);
-    check(classic.screenWidth == 640 && classic.mapWidth == 440, "Classic layout width");
-    check(wide.screenWidth == 854 && wide.mapWidth == 654, "Widescreen layout width");
-    check(wide.mapHeight == classic.mapHeight, "Widescreen changed the map height");
-    check(wide.screenWidth - wide.mapX - wide.mapWidth == 180, "Widescreen sidebar width");
+}
+
+static void checkRepeatedFramebufferResizes(Platform& platform, SDL_Window* window) {
+    Event nativeEvent;
     Saga2::Renderer backgrounds;
     const auto windowID = SDL_GetWindowID(window);
     for (int cycle = 0; cycle < 6; ++cycle) {
@@ -398,11 +379,49 @@ static void checkWindowInputAndScaling(Platform& platform) {
         backgrounds.saveBackBuffer(Saga2::kBeforeOpeningMenu);
         check(platform.resizeGraphics(640, 480), "Resize to classic");
         backgrounds.popSavedBackBuffer(Saga2::kBeforeOpeningMenu);
-        point = platform.windowToGame(160, 0);
+        const auto point = platform.windowToGame(160, 0);
         check(point.x == 0 && point.y == 0, "Classic letterbox after framebuffer resize");
     }
     check(!platform.resizeGraphics(0, 480) && platform.getWidth() == 640,
           "Invalid resize discarded the working framebuffer");
+}
+
+static void checkWindowInputAndScaling(Platform& platform) {
+    int count = 0;
+    auto windows = SDL_GetWindows(&count);
+    check(count > 0, "Window handle");
+    auto window = windows[0];
+    SDL_free(windows);
+    checkAutomaticAndManualWindowSizes(platform, window);
+    check(SDL_SetWindowFullscreen(window, false), "Leave fullscreen");
+    SDL_SyncWindow(window);
+    SDL_SetWindowSize(window, 640, 480);
+    SDL_SyncWindow(window);
+    SDL_PumpEvents();
+    auto point = platform.windowToGame(320, 240);
+    check(point.x == 320 && point.y == 240, "Mouse 1:1 mapping");
+    checkWheelAt(platform, window, 320, 240);
+    checkSelectionKeys(platform, window);
+    checkMapShortcuts(platform, window);
+    checkFullscreenShortcuts(platform, window);
+    check(SDL_SetWindowFullscreen(window, false), "Leave fullscreen after shortcuts");
+    SDL_SyncWindow(window);
+    SDL_SetWindowSize(window, 1280, 720);
+    SDL_SyncWindow(window);
+    SDL_PumpEvents();
+    point = platform.windowToGame(160, 0);
+    check(point.x == 0 && point.y == 0, "Letterbox left edge");
+    point = platform.windowToGame(1120, 720);
+    check(point.x == 640 && point.y == 480, "Letterbox right edge");
+    checkWheelAt(platform, window, 0, 0);
+    checkWheelAt(platform, window, 320, 240);
+    auto classic = DisplayLayout::forMode(DisplayMode::Classic);
+    auto wide = DisplayLayout::forMode(DisplayMode::Widescreen);
+    check(classic.screenWidth == 640 && classic.mapWidth == 440, "Classic layout width");
+    check(wide.screenWidth == 854 && wide.mapWidth == 654, "Widescreen layout width");
+    check(wide.mapHeight == classic.mapHeight, "Widescreen changed the map height");
+    check(wide.screenWidth - wide.mapX - wide.mapWidth == 180, "Widescreen sidebar width");
+    checkRepeatedFramebufferResizes(platform, window);
 }
 static void checkClippedSprites() {
     const byte spriteBytes[] = {1, 0, 1, 0, 0, 0, 0, 0, 0};

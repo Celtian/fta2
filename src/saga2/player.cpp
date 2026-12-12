@@ -177,6 +177,22 @@ void PlayerActor::stdAttribUpdate(uint8 &stat, uint8 baseStat, int16 index) {
 	}
 }
 
+static int manaLevelBump(int base) {
+	if (base >= 100)
+		return 40;
+	if (base >= 40)
+		return 20;
+	return 10;
+}
+
+static int manaRecoveryRate(int base, int effective) {
+	if (base >= 120)
+		return 3;
+	if (base >= 80 || (base >= 40 && effective % 3 == 0))
+		return 2;
+	return 1;
+}
+
 void PlayerActor::manaUpdate() {
 	const   int kNumManas        = 6;
 	const   int minMana         = 0;
@@ -202,62 +218,24 @@ void PlayerActor::manaUpdate() {
 	                                &_baseStats.violetMana
 	                              };
 
-	uint16  diff;
-
-	// do each mana type
 	for (int16 i = 0; i < kNumManas; i++) {
-		int     levelBump;
-		int     recRate;
+		int16 &base = *baseMana[i];
+		int16 &effective = *effectiveMana[i];
+		if (base <= 0)
+			base = 1;
+		if (effective >= base)
+			continue;
 
-		// if baseMana has gone to zero, force it to 1
-		if (*baseMana[i] <= 0) *baseMana[i] = 1;
+		const int levelBump = manaLevelBump(base);
+		const uint16 previous = effective;
+		effective += manaRecoveryRate(base, effective);
+		effective = clamp(minMana, effective, base);
+		const uint16 recovered = effective - previous;
 
-		//  Make mana harder to increase as it goes up.
-		if (*baseMana[i] >= 100) levelBump = 40;
-		else if (*baseMana[i] >= 40) levelBump = 20;
-		else levelBump = 10;
-
-		// is their current mana less than their maximum
-		if (*effectiveMana[i] < *baseMana[i]) {
-			diff = *effectiveMana[i];
-
-			recRate = 1;
-			if (*baseMana[i] >= 120)     recRate = 3;
-			else if (*baseMana[i] >= 80)      recRate = 2;
-			else if (*baseMana[i] >= 40) {
-				//  This effectively causes recRate to be 1.5, i.e.
-				//  hald of the time its 1 and the other half its 2.
-				if (*effectiveMana[i] % 3 == 0) recRate = 2;
-			}
-
-			// recover mana at specified rate
-			*effectiveMana[i] = clamp(minMana,
-			                            *effectiveMana[i] += recRate,
-			                            *baseMana[i]);
-
-			// get the difference between the manas
-			diff = *effectiveMana[i] - diff;
-
-
-			// find out if we're recovering from below one third
-			if (*effectiveMana[i] < *baseMana[i] / 3) {
-				// add the diff
-//	Deleted at request of Client.
-//				_manaMemory[i] -= diff;
-			} else {
-				_manaMemory[i] += diff;
-			}
-
-
-			// if we bumped passed the ( +/- ) levelBump mark
-			// decrement the base mana
-			*baseMana[i] += (_manaMemory[i] / levelBump);
-
-			// get the fraction back to memory
-			_manaMemory[i] = _manaMemory[i] % levelBump;
-
-			//WriteStatusF( 4, " mana: %d", *effectiveMana[i] );
-		}
+		if (effective >= base / 3)
+			_manaMemory[i] += recovered;
+		base += _manaMemory[i] / levelBump;
+		_manaMemory[i] %= levelBump;
 	}
 }
 

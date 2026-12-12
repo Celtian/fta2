@@ -1065,6 +1065,31 @@ static APPFUNC(cmdLanguage) {
 	}
 }
 
+static void applyDeferredOptionsLoad() {
+	reDrawScreen();
+
+	disableUserControls();
+	cleanupGameState();
+
+	fadeDown();
+
+	if (deferredLoadID == 999)
+		loadRestartGame();
+	else
+		loadSavedGameState(deferredLoadID);
+	if (GameMode::_newmodeFlag)
+		GameMode::update();
+	updateActiveRegions();
+	//displayUpdate();
+	enableUserControls();
+	updateMainDisplay();
+	drawMainDisplay();
+	enablePaletteChanges();
+	updateAllUserControls();
+	fadeUp();
+	reDrawScreen();
+}
+
 int16 OptionsDialog(bool disableSaveResume) {
 	// Save back buffer before opening the dialog
 	g_vm->_renderer->saveBackBuffer(kBeforeOpeningMenu);
@@ -1249,29 +1274,7 @@ int16 OptionsDialog(bool disableSaveResume) {
 	// replace the damaged area
 
 	if (deferredLoadFlag) {
-		reDrawScreen();
-
-		disableUserControls();
-		cleanupGameState();
-
-		fadeDown();
-
-		if (deferredLoadID == 999)
-			loadRestartGame();
-		else {
-			loadSavedGameState(deferredLoadID);
-		}
-		if (GameMode::_newmodeFlag)
-			GameMode::update();
-		updateActiveRegions();
-		//displayUpdate();
-		enableUserControls();
-		updateMainDisplay();
-		drawMainDisplay();
-		enablePaletteChanges();
-		updateAllUserControls();
-		fadeUp();
-		reDrawScreen();
+		applyDeferredOptionsLoad();
 	} else {
 		if (deferredSaveFlag) {
 #ifdef IMMEDIATE_SAVE

@@ -217,3 +217,9 @@ The minimum-7.3 pass moves `GTextWrap` from the imported `gtext.cpp` to
 sprite picking, sector updates, and rendering. The Nuked OPL3 silent-slot
 predicate and the Shorten header skip loop use named helpers with the original
 evaluation and read order.
+
+The minimum-7.4 pass factors tile traversal, actor appearance loading, spell
+target geometry, navigation checks, dialogue layout and Shorten command
+dispatch in the local SAGA2 port. The routines retain their original traversal
+order, draw order, RNG calls and save layouts. The upstream revision and
+licence notices are retained.

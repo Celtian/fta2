@@ -390,26 +390,21 @@ bool ActiveItem::acceptLockToggle(ActiveItem *ins, ObjectID enactor, uint8 keyCo
 		}
 	}
 
-	switch (ins->builtInBehavior()) {
-
-	case kBuiltInDoor:
-		if (keyCode == ins->lockType()) {
-			playTAGNoise(ins, UNLOCK_RIGHT_KEY);
-			if (ins->isLocked())
-				ins->setLocked(false);
-			else {
-				if (ins->getInstanceState(getMapNum()) == 0)
-					ins->setLocked(true);
-				else
-					return false;
-			}
-		} else {
-			playTAGNoise(ins, UNLOCK_WRONG_KEY);
-			return false;
-		}
-		break;
+	if (ins->builtInBehavior() != kBuiltInDoor)
+		return true;
+	if (keyCode != ins->lockType()) {
+		playTAGNoise(ins, UNLOCK_WRONG_KEY);
+		return false;
 	}
+	playTAGNoise(ins, UNLOCK_RIGHT_KEY);
+	if (ins->isLocked()) {
+		ins->setLocked(false);
+		return true;
+	}
+	if (ins->getInstanceState(getMapNum()) != 0)
+		return false;
 
+	ins->setLocked(true);
 	return true;
 }
 

@@ -274,21 +274,17 @@ bool MeleeWeaponProto::useSlotAvailable(GameObject *obj, Actor *a) {
 	assert(isObject(obj) && obj->proto() == this);
 	assert(isActor(a));
 
-	if (a->_rightHandObject == Nothing) {
-		if (a->_leftHandObject != Nothing) {
-			assert(isObject(a->_leftHandObject));
-
-			GameObject *leftHandObjectPtr;
-
-			leftHandObjectPtr = GameObject::objectAddress(a->_leftHandObject);
-			return !isTwoHanded(a->thisID()) &&
-				   !leftHandObjectPtr->proto()->isTwoHanded(a->thisID());
-		}
-		return true;
+	if (a->_rightHandObject != Nothing) {
+		assert(isObject(a->_rightHandObject));
+		return false;
 	}
-	assert(isObject(a->_rightHandObject));
+	if (a->_leftHandObject == Nothing)
+		return true;
 
-	return false;
+	assert(isObject(a->_leftHandObject));
+	auto *left = GameObject::objectAddress(a->_leftHandObject);
+	const ObjectID actor = a->thisID();
+	return !isTwoHanded(actor) && !left->proto()->isTwoHanded(actor);
 }
 
 /* ==================================================================== *
@@ -313,19 +309,21 @@ uint8 BludgeoningWeaponProto::getSkillValue(ObjectID enactor) {
 // ------------------------------------------------------------------------
 //	Cause the user's associated skill to grow
 
-void BludgeoningWeaponProto::applySkillGrowth(ObjectID enactor, uint8 points) {
+static void advanceMeleeSkill(ObjectID enactor, uint8 points, ActorSkillID skill) {
 	assert(isActor(enactor));
 
 	PlayerActorID playerID;
+	if (!actorIDToPlayerID(enactor, playerID))
+		return;
 
-	if (actorIDToPlayerID(enactor, playerID)) {
-		PlayerActor *player = getPlayerActorAddress(playerID);
+	PlayerActor *player = getPlayerActorAddress(playerID);
+	player->skillAdvance(skill, points);
+	if (g_vm->_rnd->getRandomNumber(1))
+		player->skillAdvance(kSkillIDBrawn, points);
+}
 
-		player->skillAdvance(kSkillIDBludgeon, points);
-
-		if (g_vm->_rnd->getRandomNumber(1))
-			player->skillAdvance(kSkillIDBrawn, points);
-	}
+void BludgeoningWeaponProto::applySkillGrowth(ObjectID enactor, uint8 points) {
+	advanceMeleeSkill(enactor, points, kSkillIDBludgeon);
 }
 
 /* ==================================================================== *
@@ -351,18 +349,7 @@ uint8 SlashingWeaponProto::getSkillValue(ObjectID enactor) {
 //	Cause the user's associated skill to grow
 
 void SlashingWeaponProto::applySkillGrowth(ObjectID enactor, uint8 points) {
-	assert(isActor(enactor));
-
-	PlayerActorID playerID;
-
-	if (actorIDToPlayerID(enactor, playerID)) {
-		PlayerActor *player = getPlayerActorAddress(playerID);
-
-		player->skillAdvance(kSkillIDSwordcraft, points);
-
-		if (g_vm->_rnd->getRandomNumber(1))
-			player->skillAdvance(kSkillIDBrawn, points);
-	}
+	advanceMeleeSkill(enactor, points, kSkillIDSwordcraft);
 }
 
 /* ==================================================================== *
@@ -529,6 +516,12 @@ bool WeaponWandProto::useSlotAvailable(GameObject *obj, Actor *a) {
 //-----------------------------------------------------------------------
 //	Rate this weapon's goodness for a specified attack situation
 
+static bool hasWandSpellCharge(GameObject &weapon, ObjectID spell) {
+	auto *prototype = static_cast<SkillProto *>(GameObject::protoAddress(spell));
+	SpellStuff &spellInfo = spellBook[prototype->getSpellID()];
+	return weapon.hasCharge(static_cast<ActorManaID>(spellInfo.getManaType()), spellInfo.getManaAmt());
+}
+
 uint8 WeaponWandProto::weaponRating(ObjectID weaponID_, ObjectID wielderID, ObjectID targetID) {
 	assert(isObject(weaponID_) || isActor(weaponID_));
 	assert(isActor(wielderID));
@@ -547,15 +540,8 @@ uint8 WeaponWandProto::weaponRating(ObjectID weaponID_, ObjectID wielderID, Obje
 	int16 dist = (target->getLocation() - wielder->getLocation()).quickHDistance();
 	uint8 rating = 0;
 
-	if (weapon->IDChild() != Nothing) {
-		SkillProto *spellProto = (SkillProto *)GameObject::protoAddress(weapon->IDChild());
-		SpellStuff *spellStuff = &spellBook[spellProto->getSpellID()];
-		ActorManaID manaType = (ActorManaID)spellStuff->getManaType();
-		uint16 manaAmount = spellStuff->getManaAmt();
-
-		if (!weapon->hasCharge(manaType, manaAmount))
-			return 0;
-	} else
+	const ObjectID spell = weapon->IDChild();
+	if (spell == Nothing || !hasWandSpellCharge(*weapon, spell))
 		return 0;
 
 	if (dist < maximumRange && !wielder->inReach(target->getLocation()))

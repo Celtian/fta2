@@ -388,82 +388,48 @@ TaskResult GotoTask::evaluate() {
 
 //----------------------------------------------------------------------
 
+static bool sameHorizontalTile(const TilePoint &first, const TilePoint &second) {
+	return (first.u >> kTileUVShift) == (second.u >> kTileUVShift) &&
+	       (first.v >> kTileUVShift) == (second.v >> kTileUVShift);
+}
+
 TaskResult GotoTask::update() {
-	//  Check to see if we have reached the target
-	{
-		TaskResult  result = evaluate();
-		if (result != kTaskNotDone) return result;
-	}
+	const TaskResult result = evaluate();
+	if (result != kTaskNotDone)
+		return result;
 
-	Actor *const   a = _stack->getActor();
-	//  Compute the immediate destination based upon whether or not the
-	//  actor has a line of sight to the target.
-	TilePoint       immediateDest = lineOfSight()
-	                                ?   destination()
-	                                :   intermediateDest();
-
-	//  If we have a destination, walk there, else wander
-	if (immediateDest != Nowhere) {
-		//  If wandering, cut it out
-		if (_wander != nullptr) {
-			delete _wander;
-			_wander = nullptr;
-		}
-
-		//  Determine if there is already a motion task, and if so,
-		//  whether or not it needs to be modified.
-		MotionTask  *actorMotion = a->_moveTask;
-		TilePoint   actorLoc = a->getLocation();
-
-		if (actorMotion != nullptr && actorMotion->isWalkToDest()) {
-			bool        runState = run();
-			TilePoint   motionTarget = actorMotion->getTarget();
-
-			if ((actorLoc.u >> kTileUVShift)
-			        == (immediateDest.u >> kTileUVShift)
-			        && (actorLoc.v >> kTileUVShift)
-			        == (immediateDest.v >> kTileUVShift)) {
-				if (motionTarget != immediateDest
-				        ||  runState != _prevRunState)
-					actorMotion->changeDirectTarget(
-					    immediateDest,
-					    _prevRunState = runState);
-			} else {
-				if ((motionTarget.u >> kTileUVShift)
-				        != (immediateDest.u >> kTileUVShift)
-				        || (motionTarget.v >> kTileUVShift)
-				        != (immediateDest.v >> kTileUVShift)
-				        ||  ABS(motionTarget.z - immediateDest.z) > 16
-				        ||  runState != _prevRunState)
-					actorMotion->changeTarget(
-					    immediateDest,
-					    _prevRunState = runState);
-			}
-		} else {
-			if ((actorLoc.u >> kTileUVShift)
-			        == (immediateDest.u >> kTileUVShift)
-			        && (actorLoc.v >> kTileUVShift)
-			        == (immediateDest.v >> kTileUVShift)) {
-				MotionTask::walkToDirect(
-				    *a,
-				    immediateDest,
-				    _prevRunState = run());
-			} else
-				MotionTask::walkTo(*a, immediateDest, _prevRunState = run());
-		}
-	} else {
-		//  If wandering, update the wander task else set up a new
-		//  wander task
-		if (_wander != nullptr)
-			 _wander->update();
-		else {
+	Actor *actor = _stack->getActor();
+	const TilePoint destinationPoint = lineOfSight() ? destination() : intermediateDest();
+	if (destinationPoint == Nowhere) {
+		if (_wander == nullptr)
 			_wander = new WanderTask(_stack);
-			if (_wander != nullptr)  _wander->update();
-		}
-
+		if (_wander != nullptr)
+			_wander->update();
 		return kTaskNotDone;
 	}
 
+	delete _wander;
+	_wander = nullptr;
+	MotionTask *motion = actor->_moveTask;
+	const bool direct = sameHorizontalTile(actor->getLocation(), destinationPoint);
+	if (motion == nullptr || !motion->isWalkToDest()) {
+		if (direct)
+			MotionTask::walkToDirect(*actor, destinationPoint, _prevRunState = run());
+		else
+			MotionTask::walkTo(*actor, destinationPoint, _prevRunState = run());
+		return kTaskNotDone;
+	}
+
+	const bool runState = run();
+	const TilePoint target = motion->getTarget();
+	const bool changedRunState = runState != _prevRunState;
+	if (direct) {
+		if (target != destinationPoint || changedRunState)
+			motion->changeDirectTarget(destinationPoint, _prevRunState = runState);
+	} else if (!sameHorizontalTile(target, destinationPoint) ||
+	           ABS(target.z - destinationPoint.z) > 16 || changedRunState) {
+		motion->changeTarget(destinationPoint, _prevRunState = runState);
+	}
 	return kTaskNotDone;
 }
 

@@ -207,9 +207,28 @@ void SpellStuff::appendTargets(ObjectIterator &it) {
 	}
 }
 
+struct DirectedSpellArea {
+	TilePoint base;
+	TilePoint forward;
+	TilePoint side;
+};
+
+static DirectedSpellArea directedSpellArea(GameObject *caster, SpellTarget &target,
+                                           int16 length, int16 width) {
+	TilePoint forward = target.getPoint() - caster->getWorldLocation();
+	while (forward.magnitude() == 0)
+		forward = randomVector(TilePoint(-1, -1, 0), TilePoint(1, 1, 0));
+	setMagnitude(forward, length);
+	TilePoint side = rightVector(forward, 0);
+	setMagnitude(side, width / 2);
+	const TilePoint base = caster->getWorldLocation() +
+	                       (isActor(caster) ? forward / 32 : TilePoint(0, 0, 0));
+	return {base, forward, side};
+}
+
 void SpellStuff::buildTargetList(GameObject *caster, SpellTarget &trg) {
 	int16 radius = _size;
-	TilePoint tVect, orth, tBase;
+	TilePoint tVect, orth;
 	show(caster, trg);
 	switch (_shape) {
 	case keAreaInvisible:
@@ -232,30 +251,12 @@ void SpellStuff::buildTargetList(GameObject *caster, SpellTarget &trg) {
 		break;
 	}
 
-	case keAreaBolt: {
-		tVect = trg.getPoint() - caster->getWorldLocation();
-		while (tVect.magnitude() == 0) {
-			tVect = randomVector(TilePoint(-1, -1, 0), TilePoint(1, 1, 0));
-		}
-		setMagnitude(tVect, kBoltSpellLength);
-		orth = rightVector(tVect, 0);
-		setMagnitude(orth, kBoltSpellWidth / 2);
-		tBase = caster->getWorldLocation() + (isActor(caster) ? (tVect / 32) : TilePoint(0, 0, 0));
-		RectangularObjectIterator   it(currentWorld, tBase - orth, tVect, orth * 2);
-		appendTargets(it);
-		break;
-	}
-
+	case keAreaBolt:
 	case keAreaBeam: {
-		tVect = trg.getPoint() - caster->getWorldLocation();
-		while (tVect.magnitude() == 0) {
-			tVect = randomVector(TilePoint(-1, -1, 0), TilePoint(1, 1, 0));
-		}
-		setMagnitude(tVect, kBeamSpellLength);
-		orth = rightVector(tVect, 0);
-		setMagnitude(orth, kBeamSpellWidth / 2);
-		tBase = caster->getWorldLocation() + (isActor(caster) ? (tVect / 32) : TilePoint(0, 0, 0));
-		RectangularObjectIterator   it(currentWorld, tBase - orth, tVect, orth * 2);
+		const bool bolt = _shape == keAreaBolt;
+		const auto area = directedSpellArea(caster, trg, bolt ? kBoltSpellLength : kBeamSpellLength,
+		                                    bolt ? kBoltSpellWidth : kBeamSpellWidth);
+		RectangularObjectIterator it(currentWorld, area.base - area.side, area.forward, area.side * 2);
 		appendTargets(it);
 		break;
 	}
@@ -278,29 +279,13 @@ void SpellStuff::buildTargetList(GameObject *caster, SpellTarget &trg) {
 		appendTargets(it);
 		break;
 	}
-	case keAreaCone: {
-		tVect = trg.getPoint() - caster->getWorldLocation();
-		while (tVect.magnitude() == 0) {
-			tVect = randomVector(TilePoint(-1, -1, 0), TilePoint(1, 1, 0));
-		}
-		setMagnitude(tVect, kConeSpellLength);
-		orth = rightVector(tVect, 0);
-		setMagnitude(orth, kConeSpellWidth / 2);
-		tBase = caster->getWorldLocation() + (isActor(caster) ? (tVect / 32) : TilePoint(0, 0, 0));
-		TriangularObjectIterator    it(currentWorld, tBase, tBase + tVect - orth, tBase + tVect + orth);
-		appendTargets(it);
-		break;
-	}
+	case keAreaCone:
 	case keAreaWave: {
-		tVect = trg.getPoint() - caster->getWorldLocation();
-		while (tVect.magnitude() == 0) {
-			tVect = randomVector(TilePoint(-1, -1, 0), TilePoint(1, 1, 0));
-		}
-		setMagnitude(tVect, kWaveSpellLength);
-		orth = rightVector(tVect, 0);
-		setMagnitude(orth, kWaveSpellWidth / 2);
-		tBase = caster->getWorldLocation() + (isActor(caster) ? (tVect / 32) : TilePoint(0, 0, 0));
-		TriangularObjectIterator    it(currentWorld, tBase, tBase + tVect - orth, tBase + tVect + orth);
+		const bool cone = _shape == keAreaCone;
+		const auto area = directedSpellArea(caster, trg, cone ? kConeSpellLength : kWaveSpellLength,
+		                                    cone ? kConeSpellWidth : kWaveSpellWidth);
+		TriangularObjectIterator it(currentWorld, area.base, area.base + area.forward - area.side,
+		                             area.base + area.forward + area.side);
 		appendTargets(it);
 		break;
 	}

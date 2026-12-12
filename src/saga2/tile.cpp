@@ -479,6 +479,25 @@ static RoofTile roofAboveTile(MetaTile *meta, const RoofQuery &query, const Tile
 	return {tileRoofID, tilePlatNum};
 }
 
+static bool roofAboveRegion(MetaTile *meta, const RoofQuery &query, const TileRegion &region, RoofTile &best) {
+	const auto &origin = query.origin;
+	const int16 minU = MAX(region.min.u - origin.u, 0);
+	const int16 minV = MAX(region.min.v - origin.v, 0);
+	const int16 maxU = MIN(region.max.u - origin.u, (int)kPlatformWidth);
+	const int16 maxV = MIN(region.max.v - origin.v, (int)kPlatformWidth);
+
+	for (int u = minU; u < maxU; u++) {
+		for (int v = minV; v < maxV; v++) {
+			const auto roof = roofAboveTile(meta, query, TilePoint(u, v, 0));
+			if (roof.id == 0)
+				return false;
+			if (roof.platform > best.platform)
+				best = roof;
+		}
+	}
+	return true;
+}
+
 uint16 objRoofID(GameObject *obj, int16 objMapNum, const TilePoint &objCoords) {
 	WorldMapData    *objMap = &mapList[objMapNum];
 
@@ -521,43 +540,14 @@ uint16 objRoofID(GameObject *obj, int16 objMapNum, const TilePoint &objCoords) {
 
 			if (meta == nullptr) continue;
 
-			TilePoint       origin;
-			TileRegion      relTileReg;
-			int16           tileU, tileV;
-
-			origin.u = metaU << kPlatShift;
-			origin.v = metaV << kPlatShift;
-
-			//  Compute the tile _region relative to the origin of this
-			//  meta tile clipped to this meta tile _region
-			relTileReg.min.u = MAX(objTileReg.min.u - origin.u, 0);
-			relTileReg.min.v = MAX(objTileReg.min.v - origin.v, 0);
-			relTileReg.max.u = MIN(objTileReg.max.u - origin.u, (int)kPlatformWidth);
-			relTileReg.max.v = MIN(objTileReg.max.v - origin.v, (int)kPlatformWidth);
-
-			for (tileU = relTileReg.min.u;
-			        tileU < relTileReg.max.u;
-			        tileU++) {
-				for (tileV = relTileReg.min.v;
-				        tileV < relTileReg.max.v;
-				        tileV++) {
-					uint16          tileRoofID = 0;
-					int             i,
-					                tilePlatNum = -1;
-
-					const auto roof = roofAboveTile(meta, {objMapNum, objHeight, origin},
-													TilePoint(tileU, tileV, 0));
-					tileRoofID = roof.id;
-					tilePlatNum = roof.platform;
-
-					if (tileRoofID != 0) {
-						if (tilePlatNum > objRoofPlatNum) {
-							objRoofID = tileRoofID;
-							objRoofPlatNum = tilePlatNum;
-						}
-					} else
-						return 0;
-				}
+			const RoofQuery query{objMapNum, objHeight,
+			                      TilePoint(metaU << kPlatShift, metaV << kPlatShift, 0)};
+			RoofTile roof{0, -1};
+			if (!roofAboveRegion(meta, query, objTileReg, roof))
+				return 0;
+			if (roof.platform > objRoofPlatNum) {
+				objRoofID = roof.id;
+				objRoofPlatNum = roof.platform;
 			}
 		}
 	}

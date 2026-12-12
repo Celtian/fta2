@@ -134,6 +134,22 @@ class LanguageMenuProbe {
                                phase, targetSelected, selected->isSelected(), other->isSelected())
                     .c_str());
     }
+    void openLanguageChoices(Saga2::ModalWindow* modal) {
+        using namespace Saga2;
+        child = modal;
+        require(child->getExtent().width == 487 && child->getExtent().height == 200,
+                "language dialog is not compact");
+        requireSingleSelectedLanguage(modal);
+        require(modal->keyTest('\r')->getExtent().y == 140 &&
+                    modal->keyTest(ASCII_ESCAPE)->getExtent().y == 140,
+                "language confirmation buttons were not moved");
+        selected = modal->keyTest(std::toupper(targetKey));
+        other = modal->keyTest(std::toupper(otherKey));
+        checkSelection(before == target);
+        key(targetKey);
+        phase = 2;
+    }
+
     void chooseLanguage(Saga2::ModalWindow* modal) {
         using namespace Saga2;
         switch (phase) {
@@ -147,18 +163,7 @@ class LanguageMenuProbe {
         case 1: {
             if (modal == options)
                 return;
-            child = modal;
-            require(child->getExtent().width == 487 && child->getExtent().height == 200,
-                    "language dialog is not compact");
-            requireSingleSelectedLanguage(modal);
-            require(modal->keyTest('\r')->getExtent().y == 140 &&
-                        modal->keyTest(ASCII_ESCAPE)->getExtent().y == 140,
-                    "language confirmation buttons were not moved");
-            selected = modal->keyTest(std::toupper(targetKey));
-            other = modal->keyTest(std::toupper(otherKey));
-            checkSelection(before == target);
-            key(targetKey);
-            phase = 2;
+            openLanguageChoices(modal);
             break;
         }
         case 2:
@@ -375,10 +380,55 @@ static void verifyLiveToggles(const Path& output, Saga2::gWindow* options, int p
     pressLiveControl(options, point.x, point.y);
 }
 
-static void liveOptionsCase(const Path& output, bool wide, bool sidebar, Language source,
-                            bool pregame, bool individual, unsigned& cases) {
-    using namespace Saga2;
+struct LiveLayout {
+    bool wide;
+    bool sidebar;
+    unsigned cases;
+    Saga2::ContainerNode& floating;
+    Saga2::gWindow& inventory;
+};
 
+static void verifyLiveWidth(const Path& output, Saga2::gWindow* options, int phase,
+                            const LiveLayout& layout) {
+    using namespace Saga2;
+    const bool selected = phase % 2 ? !layout.wide : layout.wide;
+    require((activeDisplayMode == DisplayMode::Widescreen) == selected &&
+                g_platform->getWidth() == (selected ? 854 : 640),
+            "Widescreen did not apply in open Options");
+    require(options->getExtent().x == (g_platform->getWidth() - 487) / 2,
+            "live Options is not centered");
+    require(layout.floating.getWindow() == &layout.inventory &&
+                layout.inventory.getExtent().x + layout.inventory.getExtent().width <=
+                    g_platform->getWidth(),
+            "floating inventory was lost or clipped");
+    if (phase < 6)
+        pressLiveControl(options, 223, 145);
+    else {
+        g_platform->capture(output /
+                            String::format("live-options-%02u-width.ppm", layout.cases).c_str());
+        pressLiveControl(options, 223, 168);
+    }
+}
+
+static void verifyLiveLayout(const Path& output, Saga2::ModalWindow* options, int phase,
+                             const LiveLayout& layout) {
+    using namespace Saga2;
+    if (phase == 0) {
+        pressLiveControl(options, 223, 145);
+        return;
+    }
+    if (phase <= 6) {
+        verifyLiveWidth(output, options, phase, layout);
+        return;
+    }
+    const bool selected = phase == 7 ? !layout.sidebar : layout.sidebar;
+    require(menConBtn->getExtent().width == (selected ? 28 : 44),
+            "sidebar did not apply in open Options");
+    pressLiveControl(options, 223, phase == 7 ? 168 : 191);
+}
+
+static void prepareLiveOptions(bool wide, bool sidebar, Language source, bool individual) {
+    using namespace Saga2;
     if (GameMode::_newmodeFlag)
         GameMode::update();
     setLanguage(source);
@@ -390,6 +440,13 @@ static void liveOptionsCase(const Path& output, bool wide, bool sidebar, Languag
         setControlPanelsToIndividualMode(0);
     else
         setControlPanelsToTrioMode();
+}
+
+static void liveOptionsCase(const Path& output, bool wide, bool sidebar, Language source,
+                            bool pregame, bool individual, unsigned& cases) {
+    using namespace Saga2;
+
+    prepareLiveOptions(wide, sidebar, source, individual);
     ContainerNode floating(*g_vm->_cnm, getCenterActorID(), ContainerNode::kMentalType);
     floating.show();
     auto* inventory = floating.getWindow();
@@ -405,11 +462,6 @@ static void liveOptionsCase(const Path& output, bool wide, bool sidebar, Languag
                                         ConfMan.getInt("music_volume")};
     int phase = 0, ticks = 0, delay = 0;
     ModalWindow* options = nullptr;
-    auto press = [&](int x, int y) {
-        auto* control = options->hitTest(Point16(x, y));
-        require(control, "live setting control missing");
-        clickChoice(control, false);
-    };
     gameFrameHook = [&] {
         require(++ticks < 120, "live Options timed out");
         // Map redraws can rediscover the terrain's ambient theme.
@@ -434,34 +486,8 @@ static void liveOptionsCase(const Path& output, bool wide, bool sidebar, Languag
                                               ConfMan.getInt("speech_volume"),
                                               ConfMan.getInt("music_volume")},
                 "display setting reset sliders");
-        if (phase == 0)
-            press(223, 145);
-        else if (phase <= 6) {
-            const bool selected = phase % 2 ? !wide : wide;
-            require((activeDisplayMode == DisplayMode::Widescreen) == selected &&
-                        g_platform->getWidth() == (selected ? 854 : 640),
-                    "Widescreen did not apply in open Options");
-            require(options->getExtent().x == (g_platform->getWidth() - 487) / 2,
-                    "live Options is not centered");
-            require(floating.getWindow() == inventory &&
-                        inventory->getExtent().x + inventory->getExtent().width <=
-                            g_platform->getWidth(),
-                    "floating inventory was lost or clipped");
-            if (phase < 6)
-                press(223, 145);
-            else {
-                g_platform->capture(output /
-                                    String::format("live-options-%02u-width.ppm", cases).c_str());
-                press(223, 168);
-            }
-        } else if (phase == 7 || phase == 8) {
-            const bool selected = phase == 7 ? !sidebar : sidebar;
-            require(menConBtn->getExtent().width == (selected ? 28 : 44),
-                    "sidebar did not apply in open Options");
-            if (phase == 7)
-                press(223, 168);
-            else
-                press(223, 191);
+        if (phase <= 8) {
+            verifyLiveLayout(output, options, phase, {wide, sidebar, cases, floating, *inventory});
         } else {
             verifyLiveToggles(output, options, phase,
                               {clock, night, aggression, weapon, speech, pregame, cases});

@@ -822,15 +822,14 @@ TilePoint *PathRequest::collectResultVertices(TilePoint *begin, TilePoint *res) 
 		if (cell->direction == kDirInvalid)
 			break;
 
-		if (cell->direction != prevDir || ABS(cell->height - prevHeight) > kMaxStepHeight) {
-			if (res <= begin)
-				break;
-
+		const bool vertex = cell->direction != prevDir || ABS(cell->height - prevHeight) > kMaxStepHeight;
+		if (vertex && res <= begin)
+			break;
+		if (vertex) {
 			coords.u = (_bestLoc.u << kTileUVShift) + _baseCoords.u + kTileUVSize / 2;
 			coords.v = (_bestLoc.v << kTileUVShift) + _baseCoords.v + kTileUVSize / 2;
 			coords.z = cell->height;
 			*--res = coords;
-
 			prevDir = cell->direction;
 			prevHeight = cell->height;
 		}
@@ -1319,25 +1318,16 @@ int16 DestinationPathRequest::evaluateStairs(
     Direction stairDir,         //  Direction of up stairs
     int16 baseAltitude,         //  Altitude of bottom of the stairs
     int16 upperAltitude) {      //  Altitude of the top of the stairs
-	int16   cost = 0;
+	// Penalize stairs that lead away from the destination altitude.
+	const bool upstairs = moveDir == stairDir;
+	const bool away = _targetCoords.z >= upperAltitude
+	                      ? !upstairs
+	                      : _targetCoords.z <= baseAltitude && upstairs;
+	if (!away)
+		return 0;
 
-	//  Determine if the stairs are going towards the
-	//  altitude of the target coordinates.  If not, assign
-	//  additional costs.
-
-	if (_targetCoords.z >= upperAltitude) {
-		if (moveDir != stairDir) {
-			cost = ((testPt.z - _centerPt.z)
-			        * (testPt.z - _centerPt.z)) >> 4;
-		}
-	} else if (_targetCoords.z <= baseAltitude) {
-		if (moveDir == stairDir) {
-			cost = ((testPt.z - _centerPt.z)
-			        * (testPt.z - _centerPt.z)) >> 4;
-		}
-	}
-
-	return cost;
+	const int heightChange = testPt.z - _centerPt.z;
+	return (heightChange * heightChange) >> 4;
 }
 
 //  Evaluate the cost of moving to the specified point from the

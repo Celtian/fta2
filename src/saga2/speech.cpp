@@ -118,6 +118,17 @@ static void findSpeechButtons(TextSpan *lineList, int16 lineCount, TextSpan *but
 	buttonList->pixelWidth = buttonPixels;
 }
 
+static void appendWrappedLine(TextSpan *&line, int16 &count, int16 characters,
+                              int16 pixels, bool finalLine) {
+	const int16 limit = finalLine ? 64 : 63;
+	if (count >= limit)
+		error("Dialogue exceeds the 64-line layout capacity");
+	line->charWidth = characters;
+	line->pixelWidth = pixels;
+	++line;
+	++count;
+}
+
 int16 buttonWrap(
     TextSpan        *lineList,              // indicates where line breaks are
     TextSpan        *buttonList,            // indicates where button breaks are
@@ -752,12 +763,7 @@ int16 buttonWrap(
 
 		// If deliberate end of line
 		if (c == '\n' || c == '\r' || c == '\0') {
-			if (lineCount >= 64 || (lineCount == 63 && c != '\0'))
-				error("Dialogue exceeds the 64-line layout capacity");
-			lineList->charWidth = i - line_start;
-			lineList->pixelWidth = linePixels;
-			lineList++;
-			lineCount++;
+			appendWrappedLine(lineList, lineCount, i - line_start, linePixels, c == '\0');
 
 			line_start = i + 1;
 
@@ -789,11 +795,7 @@ int16 buttonWrap(
 
 		//  If pixel runs off end of line
 		if (linePixels > width && last_space > 0) {
-			if (lineCount >= 63) error("Dialogue exceeds the 64-line layout capacity");
-			lineList->charWidth = last_space - line_start;
-			lineList->pixelWidth = last_space_pixels;
-			lineList++;
-			lineCount++;
+			appendWrappedLine(lineList, lineCount, last_space - line_start, last_space_pixels, false);
 
 			line_start = last_space + 1;
 

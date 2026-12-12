@@ -470,29 +470,28 @@ bool MotionTask::landingAction(Native::List<MotionTask *>::iterator it) {
 	GameObject *obj = _object;
 	Actor *a = (Actor *)_object;
 	StandingTileInfo sti;
-	bool moveTaskDone = false;
 	if (_flags & kMfReset) {
 		int16 newAction = _motionType == kMotionTypeLand ? kActionJumpUp : kActionFallBadly;
 
 		if (!a->isActionAvailable(newAction)) {
 			if (_prevMotionType == kMotionTypeWalk)
 				resumeWalkAfterLanding(it);
-			return moveTaskDone;
+			return false;
 		}
 		a->setAction(newAction, 0);
 		a->setInterruptablity(false);
 		_flags &= ~kMfReset;
-		return moveTaskDone;
-	} else if (a->nextAnimationFrame() || (_flags & kMfInWater)) {
-		if (_prevMotionType == kMotionTypeWalk) {
-			resumeWalkAfterLanding(it);
-		} else if (freeFall(obj->_data.location, sti) == false)
-			moveTaskDone = true;
-	} else if (_prevMotionType == kMotionTypeWalk && _flags & kMfRequestRun && _runCount == 0 &&
-			   !(_flags & kMfInWater)) {
-		resumeWalkAfterLanding(it);
+		return false;
 	}
-	return moveTaskDone;
+	if (a->nextAnimationFrame() || (_flags & kMfInWater)) {
+		if (_prevMotionType != kMotionTypeWalk)
+			return !freeFall(obj->_data.location, sti);
+		resumeWalkAfterLanding(it);
+		return false;
+	}
+	if (_prevMotionType == kMotionTypeWalk && (_flags & kMfRequestRun) && _runCount == 0)
+		resumeWalkAfterLanding(it);
+	return false;
 }
 
 bool MotionTask::jumpAction() {

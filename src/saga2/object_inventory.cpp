@@ -344,32 +344,27 @@ void GameObject::evalEnchantments() {
                          kObjectNoRecycle)
 
 int32 GameObject::canStackOrMerge(GameObject *dropObj, GameObject *target) {
-	int32       cSet = dropObj->proto()->containmentSet();
+	auto *prototype = dropObj->proto();
+	const int32 containment = prototype->containmentSet();
+	if (dropObj->getNameIndex() != target->getNameIndex() || prototype != target->proto())
+		return kCannotStackOrMerge;
+	if (containment & (ProtoObj::kIsIntangible | ProtoObj::kIsContainer))
+		return kCannotStackOrMerge;
 
-	//  If the names are the same, and the prototype is the same, and the object
-	//  being dropped is neither an intangible object nor a container,
-	//  then stacking / merging may be possible.
-
-	if (dropObj->getNameIndex() == target->getNameIndex()
-	        &&  dropObj->proto() == target->proto()
-	        &&  !(cSet & (ProtoObj::kIsIntangible | ProtoObj::kIsContainer))) {
-		//  If it is a mergeable object
-		if (dropObj->proto()->flags & ResourceObjectPrototype::kObjPropMergeable) {
-			//  If the flags are the same, and neither object has children,
-			//  then we can merge
-			if (((dropObj->_data.objectFlags & noMergeFlags) == (target->_data.objectFlags & noMergeFlags))
-			        &&  dropObj->IDChild() == Nothing
-			        &&  target->IDChild() == Nothing) {
-				return kCanMerge;
-			}
-		} else if (!(cSet & (ProtoObj::kIsWearable | ProtoObj::kIsWeapon | ProtoObj::kIsArmor))
-		           ||  !isActor(target->IDParent())) {
-			//  We can stack if the pile we are stacking on is in a container.
-			if (!isWorld(target->IDParent())
-			        &&  target->getLocation().z != 0)
-				return kCanStack;
-		}
+	if (prototype->flags & ResourceObjectPrototype::kObjPropMergeable) {
+		const auto dropFlags = dropObj->_data.objectFlags & noMergeFlags;
+		const auto targetFlags = target->_data.objectFlags & noMergeFlags;
+		if (dropFlags == targetFlags && dropObj->IDChild() == Nothing && target->IDChild() == Nothing)
+			return kCanMerge;
+		return kCannotStackOrMerge;
 	}
+
+	const ObjectID parent = target->IDParent();
+	const int32 equipment = ProtoObj::kIsWearable | ProtoObj::kIsWeapon | ProtoObj::kIsArmor;
+	if ((containment & equipment) && isActor(parent))
+		return kCannotStackOrMerge;
+	if (!isWorld(parent) && target->getLocation().z != 0)
+		return kCanStack;
 	return kCannotStackOrMerge;
 }
 

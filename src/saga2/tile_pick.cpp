@@ -244,66 +244,99 @@ bool pointOnHiddenSurface(const TilePoint &tileCoords, const TilePoint &pickCoor
 	tCoords.z = 0;
 	origin = _mCoords << kPlatShift;
 
-	int i;
-
-	for (i = 0; i < kMaxPlatforms; i++) {
-		Platform *p;
-		int16 h, trFlags;
-
-		if ((p = mt->fetchPlatform(g_vm->_currentMapNum, i)) == nullptr)
+	for (int i = 0; i < kMaxPlatforms; i++) {
+		Platform *platform = mt->fetchPlatform(g_vm->_currentMapNum, i);
+		if (platform == nullptr || !(platform->flags & kPlVisible) || platformRipped(platform))
 			continue;
 
-		if (!(p->flags & kPlVisible) || platformRipped(p))
+		int16 height, terrainFlags;
+		adjTile = platform->fetchTile(g_vm->_currentMapNum, tCoords, origin, height, terrainFlags);
+		if (adjTile == nullptr || height > pickCoords.z)
 			continue;
-
-		//  Fetch the tile at this location
-		adjTile = p->fetchTile(g_vm->_currentMapNum, tCoords, origin, h, trFlags);
-
-		if (adjTile == nullptr)
-			continue;
-
-		//  If current tile is higher or lower than the picked point
-		//  skip this tile.
-		if (h > pickCoords.z)
-			continue;
-		if (h + adjTile->attrs.terrainHeight <= pickCoords.z)
-			continue;
-
-		//  If adjacent subtile is not raised, skip this tile
-		if (!(adjTile->attrs.testTerrain(adjSubMask) & kTerrainRaised))
-			continue;
-
-		break;
+		if (height + adjTile->attrs.terrainHeight > pickCoords.z &&
+		    (adjTile->attrs.testTerrain(adjSubMask) & kTerrainRaised))
+			return true;
 	}
-
-	//  If all platforms have been checked, the pick point is valid
-	if (i >= kMaxPlatforms)
-		return false;
-
-	return true;
+	return false;
 }
 
 //-----------------------------------------------------------------------
 //	Return the TilePoint at which the mouse it pointing
+
+static bool pickIntersectsTile(const TileInfo &tile, const StandingTileInfo &standing,
+                               const Point32 &position, int16 zMin, int16 zMax, uint8 *imageData) {
+	const int16 height = standing.surfaceHeight;
+	if (height + tile.attrs.terrainHeight < zMin || height > zMax + kMaxStepHeight)
+		return false;
+	if (position.y - height < ABS(position.x >> 1) || tile.attrs.height <= 0)
+		return false;
+	return isTilePixelOpaque(position.x, position.y - height, tile.attrs.height, imageData);
+}
+
+static bool pickFacesProtagonist(const TilePoint &tile, const TilePoint &picked,
+                                 const TilePoint &protagonist, SurfaceType surface) {
+	if (surface != surfaceHoriz && pointOnHiddenSurface(tile, picked, surface))
+		surface = surface == surfaceVertU ? surfaceVertV : surfaceVertU;
+	if (surface == surfaceVertU)
+		return picked.v >= protagonist.v;
+	if (surface == surfaceVertV)
+		return picked.u >= protagonist.u;
+	return true;
+}
+
+struct TilePickRay {
+	Point32 position;
+	int16 minHeight;
+	int16 maxHeight;
+	const TilePoint &protagonist;
+};
+
+struct PickedTile {
+	TilePoint point;
+	TilePoint floor;
+	ActiveItemPtr activeItem = nullptr;
+};
+
+static void pickPlatformTile(MetaTile &meta, const TilePoint &coordinates, const TilePoint &origin,
+                             const TilePickRay &ray, PickedTile &picked) {
+	for (int i = 0; i < kMaxPlatforms; i++) {
+		Platform *platform = meta.fetchPlatform(g_vm->_currentMapNum, i);
+		if (platform == nullptr)
+			continue;
+		if (platformRipped(platform))
+			break;
+		if (!(platform->flags & kPlVisible))
+			continue;
+
+		StandingTileInfo standing;
+		uint8 *imageData;
+		TileInfo *tile = platform->fetchTAGInstance(g_vm->_currentMapNum, coordinates, origin,
+		                                           &imageData, standing);
+		if (tile == nullptr ||
+		    !pickIntersectsTile(*tile, standing, ray.position, ray.minHeight, ray.maxHeight, imageData))
+			continue;
+
+		const TilePoint tileOrigin = coordinates + origin;
+		TilePoint point, floor;
+		const SurfaceType surface =
+		    pointOnTile(tile, ray.position, standing.surfaceHeight, tileOrigin, point, floor);
+		if (standing.surfaceTAG == nullptr &&
+		    !pickFacesProtagonist(tileOrigin, point, ray.protagonist, surface))
+			continue;
+		picked = {point, floor, standing.surfaceTAG};
+	}
+}
 
 StaticTilePoint pickTile(Point32 pos, const TilePoint &protagPos, StaticTilePoint *floorResult,
                          ActiveItemPtr *pickTAI) {
 	WorldMapData *curMap = &mapList[g_vm->_currentMapNum];
 	StaticTilePoint result = {0, 0, 0};
 
-	TilePoint pickCoords, floorCoords, pCoords, fCoords, coords, tileCoords;
+	TilePoint coords, tileCoords;
 	Point32 relPos; // pick pos relative to tile.
 	int16 zMax, zMin, mag;
-	TilePoint _mCoords, tCoords, origin, testCoords, deltaP;
+	TilePoint _mCoords, tCoords, origin;
 	MetaTile *mt;
-	ActiveItemPtr bestTileTAI = nullptr;
-	TileInfo *ti, *bestTile = nullptr;
-	uint8 *imageData;
-	int i;
-
-#ifdef DAVIDR
-	TilePoint bestTP;
-#endif
 
 	//  First, calculate the mouse click coords naively -- in other
 	//  words, assume that the Z coordinate of the click is the same
@@ -313,9 +346,9 @@ StaticTilePoint pickTile(Point32 pos, const TilePoint &protagPos, StaticTilePoin
 	//  Calculate the mouse click position on the map
 	pos.x += tileScroll.x;
 	pos.y += tileScroll.y + protagPos.z;
-	pickCoords = XYToUV(pos);
-	pickCoords.z = protagPos.z;
-	floorCoords = pickCoords;
+	TilePoint fallback = XYToUV(pos);
+	fallback.z = protagPos.z;
+	PickedTile picked{fallback, fallback};
 
 	//  Now we do a different pick routine, one that considers the
 	//  mouse click as a "rifle shot" which penetrates the screen.
@@ -362,71 +395,9 @@ StaticTilePoint pickTile(Point32 pos, const TilePoint &protagPos, StaticTilePoin
 
 	//  While we are less than the pick altitude
 	while (relPos.y < zMax + kTileDX + kMaxStepHeight - ABS(relPos.x >> 1)) {
-		//  If there is a metatile on this spot
 		if (mt != nullptr) {
-			//  Iterate through all platforms
-			for (i = 0; i < kMaxPlatforms; i++) {
-				Platform *p;
-				StandingTileInfo sti;
-
-				if ((p = mt->fetchPlatform(g_vm->_currentMapNum, i)) == nullptr)
-					continue;
-
-				if (platformRipped(p))
-					break;
-				if (!(p->flags & kPlVisible))
-					continue;
-
-				//  Fetch the tile at this location
-
-				ti = p->fetchTAGInstance(g_vm->_currentMapNum, tCoords, origin, &imageData, sti);
-				if (ti == nullptr)
-					continue;
-
-				//  Reject the tile if it's too low.
-				if (sti.surfaceHeight + ti->attrs.terrainHeight < zMin)
-					continue;
-
-				//  Reject the tile if it's too high.
-				if (sti.surfaceHeight > zMax + kMaxStepHeight)
-					continue;
-
-				//  Reject the tile if mouse position is below lower tile
-				//  boundary
-				if ((relPos.y - sti.surfaceHeight) < ABS(relPos.x >> 1))
-					continue;
-
-				if (ti->attrs.height <= 0)
-					continue;
-				if (!(isTilePixelOpaque(relPos.x, relPos.y - sti.surfaceHeight, ti->attrs.height,
-										imageData)))
-					continue;
-
-				SurfaceType surface;
-
-				//  Determine picked point on tile
-				surface =
-					pointOnTile(ti, relPos, sti.surfaceHeight, tCoords + origin, pCoords, fCoords);
-
-				if (sti.surfaceTAG == nullptr) {
-					if (surface != surfaceHoriz &&
-						pointOnHiddenSurface(tCoords + origin, pCoords, surface)) {
-						surface = surface == surfaceVertU ? surfaceVertV : surfaceVertU;
-					}
-
-					//  If pick point is on vertical surface
-					//  not facing protagonist, reject tile
-					if (surface == surfaceVertU && pCoords.v < protagPos.v)
-						continue;
-					if (surface == surfaceVertV && pCoords.u < protagPos.u)
-						continue;
-				}
-
-				pickCoords = pCoords;
-				floorCoords = fCoords;
-				bestTile = ti;
-				bestTileTAI = sti.surfaceTAG;
-			}
+			const TilePickRay ray{relPos, zMin, zMax, protagPos};
+			pickPlatformTile(*mt, tCoords, origin, ray, picked);
 		}
 
 		//  Crabwalk down through the tile positions
@@ -459,21 +430,12 @@ StaticTilePoint pickTile(Point32 pos, const TilePoint &protagPos, StaticTilePoin
 		zMax = protagPos.z + kMaxPickHeight + (coords - protagPos).quickHDistance();
 	}
 
-	result.set(pickCoords.u, pickCoords.v, pickCoords.z);
-
-	//  If no tile was found, return the default.
-	if (!bestTile) {
-		if (floorResult)
-			floorResult->set(floorCoords.u, floorCoords.v, floorCoords.z);
-		if (pickTAI)
-			*pickTAI = nullptr;
-		return result;
-	}
+	result.set(picked.point.u, picked.point.v, picked.point.z);
 
 	if (floorResult)
-		floorResult->set(floorCoords.u, floorCoords.v, floorCoords.z);
+		floorResult->set(picked.floor.u, picked.floor.v, picked.floor.z);
 	if (pickTAI)
-		*pickTAI = bestTileTAI;
+		*pickTAI = picked.activeItem;
 	return result;
 }
 

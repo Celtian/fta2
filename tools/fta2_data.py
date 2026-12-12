@@ -187,6 +187,15 @@ def extract(game_dir: Path, output: Path) -> dict:
     return manifest
 
 
+def verify_original_files(game_dir: Path, manifest: Path) -> dict:
+    baseline = json.loads(manifest.read_text())["files"]
+    for name, expected in baseline.items():
+        path = game_dir / name
+        if path.stat().st_size != expected["size"] or sha256(path.read_bytes()) != expected["sha256"]:
+            raise DataError(f"Original file changed: {name}")
+    return {"verified_files": len(baseline)}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -209,12 +218,7 @@ def main() -> int:
         elif args.command == "extract":
             result = extract(args.data_dir, args.output)
         else:
-            baseline = json.loads(args.manifest.read_text())["files"]
-            for name, expected in baseline.items():
-                p = args.data_dir / name
-                if p.stat().st_size != expected["size"] or sha256(p.read_bytes()) != expected["sha256"]:
-                    raise DataError(f"Original file changed: {name}")
-            result = {"verified_files": len(baseline)}
+            result = verify_original_files(args.data_dir, args.manifest)
         print(json.dumps(result, indent=2))
         return 0
     except (DataError, OSError, struct.error, ValueError) as exc:

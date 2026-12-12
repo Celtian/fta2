@@ -113,40 +113,30 @@ static void collectVisiblePlatforms(MetaTile *meta, Platform **list, uint16 roof
 	*put = nullptr;
 }
 
-inline void drawMetaRow(gPixelMap &drawMap, TilePoint coords, Point16 pos) {
-	WorldMapData *curMap = &mapList[g_vm->_currentMapNum];
-
-	int16 uOrg = coords.u * kPlatformWidth, vOrg = coords.v * kPlatformWidth;
-
-	Platform *drawList[kMaxPlatforms + 1], **put = drawList;
-
-	int16 mapSizeMask = curMap->mapSize - 1, mapEdgeType = curMap->map->edgeType;
-	uint16 *mapData = curMap->map->mapData;
-
-	MetaTilePtr *metaArray = curMap->metaList->_tiles;
-
-	int16 layerLimit;
-
-	for (; pos.x < drawMap._size.x + kMetaDX; coords.u++, coords.v--, uOrg += kPlatformWidth,
-	                                          vOrg -= kPlatformWidth, pos.x += kMetaTileWidth) {
-		MetaTilePtr metaPtr = rowMetaTile(curMap, coords);
-		put = drawList;
-
-		if (metaPtr == nullptr)
+template <typename Draw>
+static void visitMetaRow(gPixelMap &map, TilePoint coordinates, Point16 position,
+                         uint16 roofID, int heightLimit, Draw draw) {
+	WorldMapData *world = &mapList[g_vm->_currentMapNum];
+	TilePoint origin(coordinates.u * kPlatformWidth, coordinates.v * kPlatformWidth, 0);
+	for (; position.x < map._size.x + kMetaDX; ++coordinates.u, --coordinates.v,
+	       origin.u += kPlatformWidth, origin.v -= kPlatformWidth, position.x += kMetaTileWidth) {
+		MetaTile *meta = rowMetaTile(world, coordinates);
+		if (meta == nullptr)
 			return;
 
-		//  REM: Reject whole metatiles based on coords, based on
-		//  max height
-
-		collectVisiblePlatforms(
-			metaPtr, drawList, rippedRoofID,
-			{pos.y, drawMap._size.y, kTileHeight * (kPlatformWidth - 1) + kMaxTileHeight * 2 + 64});
-
-		if (drawList[0] != nullptr) {
-			drawPlatform(drawMap, drawList, pos, uOrg, vOrg);
-		}
-		//  gThread::yield();
+		Platform *platforms[kMaxPlatforms + 1];
+		collectVisiblePlatforms(meta, platforms, roofID, {position.y, map._size.y, heightLimit});
+		draw(platforms, position, origin);
 	}
+}
+
+inline void drawMetaRow(gPixelMap &map, TilePoint coordinates, Point16 position) {
+	visitMetaRow(map, coordinates, position, rippedRoofID,
+	             kTileHeight * (kPlatformWidth - 1) + kMaxTileHeight * 2 + 64,
+	             [&](Platform **platforms, Point16 screen, const TilePoint &origin) {
+		             if (platforms[0] != nullptr)
+			             drawPlatform(map, platforms, screen, origin.u, origin.v);
+	             });
 }
 
 //-----------------------------------------------------------------------
@@ -623,40 +613,15 @@ void maskPlatform(gPixelMap &sMap,
 	}
 }
 
-void maskMetaRow(gPixelMap &sMap, TilePoint coords, TilePoint relLoc, Point16 pos, uint16 roofID) {
-	WorldMapData *curMap = &mapList[g_vm->_currentMapNum];
-
-	int16 uOrg = coords.u * kPlatformWidth, vOrg = coords.v * kPlatformWidth;
-
-	Platform *drawList[kMaxPlatforms + 1], **put = drawList;
-
-	int16 mapSizeMask = curMap->mapSize - 1, mapEdgeType = curMap->map->edgeType;
-	uint16 *mapData = curMap->map->mapData;
-
-	MetaTilePtr *metaArray = curMap->metaList->_tiles;
-
-	int16 layerLimit;
-
-	for (; pos.x < sMap._size.x + kMetaDX; coords.u++, coords.v--, relLoc.u += kPlatUVSize,
-	                                       relLoc.v -= kPlatUVSize, uOrg += kPlatformWidth,
-	                                       vOrg -= kPlatformWidth, pos.x += kMetaTileWidth) {
-		MetaTilePtr metaPtr = rowMetaTile(curMap, coords);
-		put = drawList;
-
-		if (metaPtr == nullptr)
-			return;
-
-		//  REM: Reject whole metatiles based on coords, based on
-		//  max height
-
-		collectVisiblePlatforms(
-			metaPtr, drawList, roofID,
-			{pos.y, sMap._size.y, kTileHeight * (kPlatformWidth - 1) + kMaxTileHeight + 192});
-
-		if (drawList[0] != nullptr) {
-			maskPlatform(sMap, drawList, pos, relLoc, uOrg, vOrg);
-		}
-	}
+void maskMetaRow(gPixelMap &map, TilePoint coordinates, TilePoint relative, Point16 position, uint16 roofID) {
+	visitMetaRow(map, coordinates, position, roofID,
+	             kTileHeight * (kPlatformWidth - 1) + kMaxTileHeight + 192,
+	             [&](Platform **platforms, Point16 screen, const TilePoint &origin) {
+		             if (platforms[0] != nullptr)
+			             maskPlatform(map, platforms, screen, relative, origin.u, origin.v);
+		             relative.u += kPlatUVSize;
+		             relative.v -= kPlatUVSize;
+	             });
 }
 
 void drawTileMask(const Point16 &sPos, gPixelMap &sMap, TilePoint loc,

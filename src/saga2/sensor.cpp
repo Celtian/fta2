@@ -416,6 +416,13 @@ static bool actorCanSeeTarget(GameObject *observer, GameObject *target) {
 	       && lineOfSight(observer, target, kTerrainTransparent);
 }
 
+static bool hiddenFromSensor(GameObject *observer, Actor *target, uint32 senseFlags, bool protagonist) {
+	// The center actor can always sense an invisible protagonist.
+	if (protagonist && observer == getCenterActor())
+		return false;
+	return !(senseFlags & kActorSeeInvis) && target->hasEffect(kActorInvisible);
+}
+
 bool ProtaganistSensor::check(SenseInfo &info, uint32 senseFlags) {
 	static PlayerActorID    playerActorIDs[] = {
 		FTA_JULIAN,
@@ -439,14 +446,8 @@ bool ProtaganistSensor::check(SenseInfo &info, uint32 senseFlags) {
 		if (senseFlags & (1 << kActorBlind))
 			continue;
 
-		//  This extra test is a HACK to ensure that the center actor
-		//  will be able to sense a protagonist even if the protagonist
-		//  is invisible.
-		if (!objIsActor || getObject() != getCenterActor()) {
-			if (!(senseFlags & kActorSeeInvis)
-			        &&  protag->hasEffect(kActorInvisible))
-				continue;
-		}
+		if (hiddenFromSensor(getObject(), protag, senseFlags, objIsActor))
+			continue;
 
 		//  Skip if out of _range
 		if (getRange() != 0
@@ -493,17 +494,10 @@ bool ObjectSensor::check(SenseInfo &info, uint32 senseFlags) {
 	        iter.next(&objToTest)) {
 		if (senseFlags & (1 << kActorBlind))
 			continue;
-		bool objToTestIsActor = isActor(objToTest);
-
-		//  This extra test is a HACK to ensure that the center actor
-		//  will be able to sense a protagonist even if the protagonist
-		//  is invisible.
-		if (objToTestIsActor
-		        && (!objIsActor
-		            ||  getObject() != getCenterActor()
-		            ||  !isPlayerActor((Actor *)objToTest))) {
-			Actor *a = (Actor *) objToTest;
-			if (!(senseFlags & kActorSeeInvis) && a->hasEffect(kActorInvisible))
+		if (isActor(objToTest)) {
+			Actor *actor = (Actor *)objToTest;
+			const bool protagonist = objIsActor && getObject() == getCenterActor() && isPlayerActor(actor);
+			if (hiddenFromSensor(getObject(), actor, senseFlags, protagonist))
 				continue;
 		}
 		//  Skip if object is out of _range

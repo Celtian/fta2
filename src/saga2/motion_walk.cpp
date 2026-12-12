@@ -196,35 +196,29 @@ static Direction stairFacing(const StandingTileInfo &surface) {
 	return stairsDir;
 }
 
-int16 MotionTask::walkAnimation(WalkState &state) {
-	Actor *a = (Actor *)_object;
-	int16 newAction;
-	if (state.sti.surfaceTile != nullptr &&
-		(state.sti.surfaceTile->combinedTerrainMask() & kTerrainStair) &&
-		a->isActionAvailable(kActionSpecial7)) {
-		const Direction stairsDir = stairFacing(state.sti);
+static bool isStairSurface(const StandingTileInfo &surface) {
+	return surface.surfaceTile != nullptr &&
+	       (surface.surfaceTile->combinedTerrainMask() & kTerrainStair);
+}
 
-		if (a->_currentFacing == stairsDir) {
-			//  walk up stairs
-			newAction = kActionSpecial7;
+int16 MotionTask::walkAnimation(WalkState &state) {
+	Actor *actor = (Actor *)_object;
+	if (isStairSurface(state.sti) && actor->isActionAvailable(kActionSpecial7)) {
+		const Direction uphill = stairFacing(state.sti);
+		if (actor->_currentFacing == uphill) {
 			_flags |= kMfOnStairs;
-		} else if (a->_currentFacing == ((stairsDir - 4) & 0x7)) {
-			//  walk down stairs
-			newAction = kActionSpecial8;
-			_flags |= kMfOnStairs;
-		} else {
-			_flags &= ~kMfOnStairs;
-			if (state.walkType == WalkState::kWalkStairs)
-				state.walkType = WalkState::kWalkNormal;
-			newAction = (state.walkType == WalkState::kWalkRun) ? kActionRun : kActionWalk;
+			return kActionSpecial7;
 		}
-	} else {
-		_flags &= ~kMfOnStairs;
-		if (state.walkType == WalkState::kWalkStairs)
-			state.walkType = WalkState::kWalkNormal;
-		newAction = (state.walkType == WalkState::kWalkRun) ? kActionRun : kActionWalk;
+		if (actor->_currentFacing == ((uphill - 4) & 0x7)) {
+			_flags |= kMfOnStairs;
+			return kActionSpecial8;
+		}
 	}
-	return newAction;
+
+	_flags &= ~kMfOnStairs;
+	if (state.walkType == WalkState::kWalkStairs)
+		state.walkType = WalkState::kWalkNormal;
+	return state.walkType == WalkState::kWalkRun ? kActionRun : kActionWalk;
 }
 
 void MotionTask::continueWalkAnimation(WalkState &state) {
@@ -301,13 +295,8 @@ void MotionTask::advanceWalkPosition(WalkState &state) {
 	//  This is a kludge to keep the character from
 	//  "jumping" as he climbs up a small step.
 
-	if (tHeight >=
-			_object->_data.location.z -
-				kMaxSmoothStep * ((state.sti.surfaceTile != nullptr &&
-								   (state.sti.surfaceTile->combinedTerrainMask() & kTerrainStair))
-									  ? 4
-									  : 1) &&
-		tHeight < state.newPos.z)
+	const int smoothStep = kMaxSmoothStep * (isStairSurface(state.sti) ? 4 : 1);
+	if (tHeight >= _object->_data.location.z - smoothStep && tHeight < state.newPos.z)
 		state.newPos.z = tHeight;
 
 	if (freeFall(state.newPos, state.sti) == false) {

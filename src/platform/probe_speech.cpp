@@ -233,50 +233,10 @@ static void drainVoiceQueue(const std::array<uint32, 3>& ids) {
     require(!audio->talking(), "finished voice still playing");
 }
 
-void verifyVoicePlayback(const Path& output) {
+static void verifyFinalVoiceRecording() {
     auto require = voiceProbeRequire;
-    auto vm = Saga2::g_vm;
-    auto audio = vm->_audio;
-    auto mixer = g_platform->getMixer();
-    require(vm->_speechVoice, "validated voice archive was not enabled");
-    require(Saga2::speechList.speechCount() == 0, "unexpected initial dialogue");
-    const auto rng = vm->_rnd->getSeed();
-    const auto actor = Saga2::getCenterActorID();
-    const auto position = Saga2::centerActorCoords();
-    const auto subtitles = ConfMan.getBool("subtitles");
-    const auto volume = ConfMan.getInt("speech_volume");
-    std::array<uint32, 3> ids{};
-    std::array<int, 2> samples{};
-    findVoiceRecordings(ids, samples);
-    auto drain = [&] { drainVoiceQueue(ids); };
-    uint32 missing[] = {ids[0], MKTAG('Z', '9', '9', '9'), 0};
-    require(!Saga2::sayVoice(missing) && audio->_speechQueue.empty(),
-            "partially missing utterance was queued");
-    ConfMan.setInt("speech_volume", 0);
-    vm->syncSoundSettings();
-    require(!Saga2::sayVoice(ids.data()), "zero volume suppressed text fallback");
-    ConfMan.setInt("speech_volume", 192);
-    ConfMan.setBool("speech_mute", true);
-    vm->syncSoundSettings();
-    require(!Saga2::sayVoice(ids.data()), "muted voice suppressed text fallback");
-    ConfMan.setBool("speech_mute", false);
-    vm->syncSoundSettings();
-    require(!Saga2::sayVoiceAt(ids.data(), Saga2::Point32(10000, 10000)),
-            "inaudible distant voice suppressed text fallback");
-    require(Saga2::sayVoice(ids.data()) && audio->_speechQueue.size() == 2,
-            "valid utterance was not accepted before playback");
-    audio->playMe();
-    require(audio->talking(), "decoded recording did not start");
-    mixer->pauseAll(true);
-    mixer->advance(480000);
-    mixer->pauseAll(false);
-    require(audio->talking(), "pause advanced voice playback");
-    audio->stopVoice();
-    require(!audio->talking() && audio->_speechQueue.empty() && !audio->saying(ids[0]) &&
-                !audio->saying(ids[1]),
-            "aborting voice left pending segments");
-    require(Saga2::sayVoice(ids.data()), "voice replay failed");
-    drain();
+    auto* audio = Saga2::g_vm->_audio;
+    auto* mixer = g_platform->getMixer();
     uint32 tail[] = {MKTAG('I', '1', '9', '4'), 0};
     require(Saga2::sayVoice(tail), "recording beyond the 256 MiB boundary was not loaded");
     audio->playMe();
@@ -288,6 +248,15 @@ void verifyVoicePlayback(const Path& output) {
     }
     audio->playFlag();
     require(!audio->saying(tail[0]), "last archive recording retained an active marker");
+}
+
+static void verifyVoicedDialogue(const Path& output, Saga2::ObjectID actor,
+                                const std::array<uint32, 3>& ids,
+                                const std::array<int, 2>& samples) {
+    auto require = voiceProbeRequire;
+    auto* vm = Saga2::g_vm;
+    auto* audio = vm->_audio;
+    auto* mixer = g_platform->getMixer();
     for (int variant = 0; variant < 3; ++variant) {
         ConfMan.setBool("subtitles", variant == 0);
         vm->syncSoundSettings();
@@ -316,11 +285,58 @@ void verifyVoicePlayback(const Path& output) {
             require(speech->longEnough() && audio->_speechQueue.empty(),
                     "skipping dialogue retained voice segments");
         } else {
-            drain();
+            drainVoiceQueue(ids);
             require(speech->longEnough(), "dialogue did not finish with its voice");
         }
         speech->dispose();
     }
+}
+
+void verifyVoicePlayback(const Path& output) {
+    auto require = voiceProbeRequire;
+    auto vm = Saga2::g_vm;
+    auto audio = vm->_audio;
+    auto mixer = g_platform->getMixer();
+    require(vm->_speechVoice, "validated voice archive was not enabled");
+    require(Saga2::speechList.speechCount() == 0, "unexpected initial dialogue");
+    const auto rng = vm->_rnd->getSeed();
+    const auto actor = Saga2::getCenterActorID();
+    const auto position = Saga2::centerActorCoords();
+    const auto subtitles = ConfMan.getBool("subtitles");
+    const auto volume = ConfMan.getInt("speech_volume");
+    std::array<uint32, 3> ids{};
+    std::array<int, 2> samples{};
+    findVoiceRecordings(ids, samples);
+    uint32 missing[] = {ids[0], MKTAG('Z', '9', '9', '9'), 0};
+    require(!Saga2::sayVoice(missing) && audio->_speechQueue.empty(),
+            "partially missing utterance was queued");
+    ConfMan.setInt("speech_volume", 0);
+    vm->syncSoundSettings();
+    require(!Saga2::sayVoice(ids.data()), "zero volume suppressed text fallback");
+    ConfMan.setInt("speech_volume", 192);
+    ConfMan.setBool("speech_mute", true);
+    vm->syncSoundSettings();
+    require(!Saga2::sayVoice(ids.data()), "muted voice suppressed text fallback");
+    ConfMan.setBool("speech_mute", false);
+    vm->syncSoundSettings();
+    require(!Saga2::sayVoiceAt(ids.data(), Saga2::Point32(10000, 10000)),
+            "inaudible distant voice suppressed text fallback");
+    require(Saga2::sayVoice(ids.data()) && audio->_speechQueue.size() == 2,
+            "valid utterance was not accepted before playback");
+    audio->playMe();
+    require(audio->talking(), "decoded recording did not start");
+    mixer->pauseAll(true);
+    mixer->advance(480000);
+    mixer->pauseAll(false);
+    require(audio->talking(), "pause advanced voice playback");
+    audio->stopVoice();
+    require(!audio->talking() && audio->_speechQueue.empty() && !audio->saying(ids[0]) &&
+                !audio->saying(ids[1]),
+            "aborting voice left pending segments");
+    require(Saga2::sayVoice(ids.data()), "voice replay failed");
+    drainVoiceQueue(ids);
+    verifyFinalVoiceRecording();
+    verifyVoicedDialogue(output, actor, ids, samples);
     ConfMan.setInt("speech_volume", volume);
     ConfMan.setBool("subtitles", subtitles);
     vm->syncSoundSettings();

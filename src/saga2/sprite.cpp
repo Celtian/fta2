@@ -658,10 +658,63 @@ ColorSchemeList::~ColorSchemeList() {
 	free(_schemes);
 }
 
+static void loadPoseList(ActorAppearance &appearance, uint32 id) {
+	Native::SeekableReadStream *poseStream = loadResourceToStream(poseRes, id, "pose list");
+
+	if (poseStream == nullptr) {
+		warning("LoadActorAppearance: Could not load pose list");
+		return;
+	}
+	ActorAnimSet *as = new ActorAnimSet;
+	appearance._poseList = as;
+	as->numAnimations = poseStream->readUint32LE();
+	as->poseOffset = poseStream->readUint32LE();
+
+	// compute number of ActorPoses
+	uint32 poseBytes = poseStream->size() - as->poseOffset;
+	const int poseSize = 14;
+
+	debugC(1, kDebugLoading, "Pose List: bytes: %ld numAnimations: %d  poseOffset: %d calculated offset: %d numPoses: %d",
+		long(poseStream->size()), as->numAnimations, as->poseOffset, 8 + as->numAnimations * 32, poseBytes / poseSize);
+
+	if (poseBytes % poseSize != 0)
+		warning("Incorrect number of poses, %d bytes more", poseBytes % poseSize);
+
+	as->numPoses = poseBytes / poseSize;
+
+	as->animations = (ActorAnimation **)malloc(as->numAnimations * sizeof(ActorAnimation *));
+
+	for (uint i = 0; i < as->numAnimations; i++)
+		as->animations[i] = new ActorAnimation(poseStream);
+
+	as->poses = (ActorPose **)malloc(as->numPoses * sizeof(ActorPose *));
+
+	for (uint i = 0; i < as->numPoses; i++)
+		as->poses[i] = new ActorPose(poseStream);
+
+	delete poseStream;
+}
+
+static ColorSchemeList *loadSchemeList(uint32 id) {
+	if (schemeRes->seek(id) == 0) {
+		warning("LoadActorAppearance: Could not load scheme list");
+		return nullptr;
+	}
+	const int colorSchemeSize = 44;
+
+	if (schemeRes->size(id) % colorSchemeSize != 0)
+		warning("Incorrect number of colorschemes, %d bytes more", schemeRes->size(id) % colorSchemeSize);
+
+	const int schemeListSize = schemeRes->size(id) / colorSchemeSize;
+	auto *stream = loadResourceToStream(schemeRes, id, "scheme list");
+	auto *schemes = new ColorSchemeList(schemeListSize, stream);
+
+	delete stream;
+	return schemes;
+}
+
 ActorAppearance *LoadActorAppearance(uint32 id, int16 banksNeeded) {
 	int16           bank;
-	int schemeListSize;
-	Native::SeekableReadStream *stream;
 
 	//  Search the table for either a matching appearance,
 	//  or for an empty one.
@@ -725,55 +778,8 @@ ActorAppearance *LoadActorAppearance(uint32 id, int16 banksNeeded) {
 	//  Load in new frame lists and sprite banks
 	aa->loadSpriteBanks(banksNeeded);
 
-	Native::SeekableReadStream *poseStream = loadResourceToStream(poseRes, id, "pose list");
-
-	if (poseStream == nullptr) {
-		warning("LoadActorAppearance: Could not load pose list");
-	} else {
-		ActorAnimSet *as = new ActorAnimSet;
-		aa->_poseList = as;
-		as->numAnimations = poseStream->readUint32LE();
-		as->poseOffset = poseStream->readUint32LE();
-
-		// compute number of ActorPoses
-		uint32 poseBytes = poseStream->size() - as->poseOffset;
-		const int poseSize = 14;
-
-		debugC(1, kDebugLoading, "Pose List: bytes: %ld numAnimations: %d  poseOffset: %d calculated offset: %d numPoses: %d",
-			long(poseStream->size()), as->numAnimations, as->poseOffset, 8 + as->numAnimations * 32, poseBytes / poseSize);
-
-		if (poseBytes % poseSize != 0)
-			warning("Incorrect number of poses, %d bytes more", poseBytes % poseSize);
-
-		as->numPoses = poseBytes / poseSize;
-
-		as->animations = (ActorAnimation **)malloc(as->numAnimations * sizeof(ActorAnimation *));
-
-		for (uint i = 0; i < as->numAnimations; i++)
-			as->animations[i] = new ActorAnimation(poseStream);
-
-		as->poses = (ActorPose **)malloc(as->numPoses * sizeof(ActorPose *));
-
-		for (uint i = 0; i < as->numPoses; i++)
-			as->poses[i] = new ActorPose(poseStream);
-
-		delete poseStream;
-	}
-
-	if (schemeRes->seek(id) == 0) {
-		warning("LoadActorAppearance: Could not load scheme list");
-	} else {
-		const int colorSchemeSize = 44;
-
-		if (schemeRes->size(id) % colorSchemeSize != 0)
-			warning("Incorrect number of colorschemes, %d bytes more", schemeRes->size(id) % colorSchemeSize);
-
-		schemeListSize = schemeRes->size(id) / colorSchemeSize;
-		stream = loadResourceToStream(schemeRes, id, "scheme list");
-		aa->_schemeList = new ColorSchemeList(schemeListSize, stream);
-
-		delete stream;
-	}
+	loadPoseList(*aa, id);
+	aa->_schemeList = loadSchemeList(id);
 
 	return aa;
 }

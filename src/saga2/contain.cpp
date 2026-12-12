@@ -506,17 +506,10 @@ ContainerNode::ContainerNode(ContainerManager &cl, ObjectID id, int typ) {
 	GameObject      *obj = GameObject::objectAddress(id);
 	PlayerActorID   ownerID;
 
-	//  Convert the possessor() of the object to a player actor ID,
-	//  if it is indeed a player actor; Else set to "nobody".
-	if (isActor(id)) {
-		if (actorIDToPlayerID(id, ownerID) == false)
-			ownerID = ContainerNode::kNobody;
-	} else {
-		ObjectID        possessor = obj->possessor();
-
-		if (possessor == Nothing || actorIDToPlayerID(possessor, ownerID) == false)
-			ownerID = ContainerNode::kNobody;
-	}
+	// Resolve the owning protagonist, if there is one.
+	const ObjectID possessor = isActor(id) ? id : obj->possessor();
+	if (possessor == Nothing || !actorIDToPlayerID(possessor, ownerID))
+		ownerID = ContainerNode::kNobody;
 
 	//  Compute the initial position of the container window
 	switch (typ) {
@@ -863,28 +856,23 @@ ContainerNode *CreateReadyContainerNode(PlayerActorID player) {
 }
 
 ContainerNode *OpenMindContainer(PlayerActorID player, int16 open, int16 type) {
-	ContainerNode   *cn;
-	ObjectID        id = getPlayerActorAddress(player)->getActorID();
-
-	if (!(cn = g_vm->_cnm->find(id, ContainerNode::kMentalType))) {
-		cn = new ContainerNode(*g_vm->_cnm, id, ContainerNode::kMentalType);
-		cn->_mindType = type;
-
-		//  If node was successfully created, and we wanted it open, and the owner
-		//  is the center actor or no-actor then make the container window visible.
-		if (open && id == getCenterActorID()) {
-			cn->show();
-		}
-	} else {
-		IntangibleContainerWindow   *cw = (IntangibleContainerWindow *)cn->getWindow();
-
-		if (cw && (type != cn->_mindType)) {
-			cn->_mindType = type;
-			setMindContainer(cn->_mindType, *cw);
-			cw->update(cw->getView().getExtent());
-		}
+	const ObjectID id = getPlayerActorAddress(player)->getActorID();
+	ContainerNode *node = g_vm->_cnm->find(id, ContainerNode::kMentalType);
+	if (node == nullptr) {
+		node = new ContainerNode(*g_vm->_cnm, id, ContainerNode::kMentalType);
+		node->_mindType = type;
+		if (open && id == getCenterActorID())
+			node->show();
+		return node;
 	}
-	return cn;
+
+	auto *window = static_cast<IntangibleContainerWindow *>(node->getWindow());
+	if (window == nullptr || type == node->_mindType)
+		return node;
+	node->_mindType = type;
+	setMindContainer(type, *window);
+	window->update(window->getView().getExtent());
+	return node;
 }
 
 /* ===================================================================== *
@@ -953,10 +941,10 @@ void saveContainerNodes(Native::OutSaveFile *outS) {
 	for (Native::List<ContainerNode *>::iterator it = g_vm->_cnm->_list.begin(); it != g_vm->_cnm->_list.end(); ++it) {
 		ContainerNode *n = *it;
 
-		if (n->getType() != ContainerNode::kReadyType) {
-			debugC(3, kDebugSaveload, "Saving ContainerNode %d", i++);
-			n->write(out);
-		}
+		if (n->getType() == ContainerNode::kReadyType)
+			continue;
+		debugC(3, kDebugSaveload, "Saving ContainerNode %d", i++);
+		n->write(out);
 	}
 	CHUNK_END;
 }
