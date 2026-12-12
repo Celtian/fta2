@@ -148,26 +148,27 @@ void checkSensors() {
 			continue;
 		}
 
-		if (--sensor->_checkCtr <= 0) {
-			assert(sensor->_checkCtr == 0);
+		if (--sensor->_checkCtr > 0)
+			continue;
 
-			SenseInfo   info;
-			GameObject  *senseobj = sensor->getObject();
-			uint32      sFlags = kNonActorSenseFlags;
-			if (isActor(senseobj)) {
-				Actor *a = (Actor *)senseobj;
-				sFlags = a->_enchantmentFlags;
-			}
+		assert(sensor->_checkCtr == 0);
 
-			if (sensor->check(info, sFlags)) {
-				assert(info.sensedObject != nullptr);
-				assert(isObject(info.sensedObject) || isActor(info.sensedObject));
-
-				sensor->getObject()->senseObject(sensor->thisID(), info.sensedObject->thisID());
-			}
-
-			sensor->_checkCtr = kSensorCheckRate;
+		SenseInfo   info;
+		GameObject  *senseobj = sensor->getObject();
+		uint32      sFlags = kNonActorSenseFlags;
+		if (isActor(senseobj)) {
+			Actor *a = (Actor *)senseobj;
+			sFlags = a->_enchantmentFlags;
 		}
+
+		if (sensor->check(info, sFlags)) {
+			assert(info.sensedObject != nullptr);
+			assert(isObject(info.sensedObject) || isActor(info.sensedObject));
+
+			sensor->getObject()->senseObject(sensor->thisID(), info.sensedObject->thisID());
+		}
+
+		sensor->_checkCtr = kSensorCheckRate;
 	}
 
 	for (uint i = 0; i < deadSensors.size(); ++i)

@@ -1140,6 +1140,16 @@ void GameObject::deleteObject() {
 		_data.parentID = Nothing;
 }
 
+static GameObject *findWorldAncestor(ObjectID ancestorID) {
+	while (ancestorID > ImportantLimbo) {
+		GameObject *ancestor = GameObject::objectAddress(ancestorID);
+		ancestorID = ancestor->IDParent();
+		if (isWorld(ancestorID))
+			return ancestor;
+	}
+	return nullptr;
+}
+
 //  Delete this object and every object it contains
 
 void GameObject::deleteObjectRecursive() {
@@ -1151,33 +1161,21 @@ void GameObject::deleteObjectRecursive() {
 		//  If the object is already in a world there's nothing to do.
 		if (isWorld(_data.parentID))
 			return;
-		ObjectID ancestorID = _data.parentID;
-
-		//  Search up the parent chain
-		while (ancestorID > ImportantLimbo) {
-			GameObject *ancestor = objectAddress(ancestorID);
-
-			//  If this ancestor is in a world, drop the object and
-			//  we're done.
-			if (isWorld(ancestor->_data.parentID)) {
-				ancestor->dropInventoryObject(this, isMergeable() ? _data.massCount : 1);
-				return;
-			}
-
-			ancestorID = ancestor->_data.parentID;
+		if (GameObject *ancestor = findWorldAncestor(_data.parentID)) {
+			ancestor->dropInventoryObject(this, isMergeable() ? _data.massCount : 1);
+			return;
 		}
 	}
 	//  The object is not important so recursively call this function
 	//  for all of its children.
 	else if (_data.childID != Nothing) {
-		GameObject *childObj, *nextChildObj;
-
-		for (childObj = objectAddress(_data.childID); childObj != nullptr;
-			 childObj = nextChildObj) {
-			nextChildObj = childObj->_data.siblingID != Nothing
-							   ? objectAddress(childObj->_data.siblingID)
-							   : nullptr;
-			childObj->deleteObjectRecursive();
+		GameObject *child = objectAddress(_data.childID);
+		while (child) {
+			// Cache the sibling before running the child's deletion script.
+			const ObjectID sibling = child->_data.siblingID;
+			GameObject *next = sibling != Nothing ? objectAddress(sibling) : nullptr;
+			child->deleteObjectRecursive();
+			child = next;
 		}
 	}
 

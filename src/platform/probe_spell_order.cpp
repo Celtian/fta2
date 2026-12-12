@@ -57,15 +57,22 @@ class SpellOrderingProbe {
             GameMode::update();
         Event event;
         while (g_platform->pollEvent(event)) {
-            if (event.type == EVENT_KEYDOWN)
+            switch (event.type) {
+            case EVENT_KEYDOWN:
                 vm->_toolBase->handleKeyStroke(event);
-            else if (event.type == EVENT_MOUSEMOVE || event.type == EVENT_LBUTTONDOWN ||
-                     event.type == EVENT_LBUTTONUP || event.type == EVENT_MOUSEWHEEL ||
-                     event.type == EVENT_FOCUSLOST) {
-                // Independent clicks must not accidentally exercise the double-click path.
-                if (event.type == EVENT_LBUTTONDOWN)
-                    timestamp += quickClick ? 100 : 400;
+                break;
+            case EVENT_LBUTTONDOWN:
+                // Keep independent clicks outside the double-click interval.
+                timestamp += quickClick ? 100 : 400;
+                [[fallthrough]];
+            case EVENT_MOUSEMOVE:
+            case EVENT_LBUTTONUP:
+            case EVENT_MOUSEWHEEL:
+            case EVENT_FOCUSLOST:
                 vm->_toolBase->handleMouse(event, timestamp);
+                break;
+            default:
+                break;
             }
         }
     }

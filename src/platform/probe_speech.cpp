@@ -1,3 +1,4 @@
+#include <optional>
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "platform/smoke_probe_internal.h"
 namespace Native::Probe {
@@ -98,6 +99,16 @@ void SpeechToggleProbe::tick() {
     }
 }
 
+static std::optional<Saga2::Point16> findContinueChoice(Saga2::Speech& speech) {
+    for (int y = 0; y < 480; y += 2)
+        for (int x = 0; x < 560; x += 2) {
+            const Saga2::Point16 point(x, y);
+            if (Saga2::pickSpeechButton(point, speech._speechImage._size.x, speech._textPort) == 1)
+                return point;
+        }
+    return std::nullopt;
+}
+
 void SpeechFallbackProbe::tick() {
     auto vm = Saga2::g_vm;
     controls.require(++ticks < 100, "unvoiced dialogue did not finish");
@@ -156,18 +167,9 @@ void SpeechFallbackProbe::tick() {
         controls.require(Saga2::speechList.currentActive() == speech && speech->longEnough(),
                          "choice dialogue did not wait for input after its reading timer");
         HotKeysProbe::key(SDLK_G);
-        bool found = false;
-        for (int y = 0; y < 480 && !found; y += 2) {
-            for (int x = 0; x < 560; x += 2) {
-                if (Saga2::pickSpeechButton(Saga2::Point16(x, y), speech->_speechImage._size.x,
-                                            speech->_textPort) == 1) {
-                    controls.clickAt(vm->_toolBase->topWindow(), x, y);
-                    found = true;
-                    break;
-                }
-            }
-        }
-        controls.require(found, "cannot locate the Continue choice");
+        const auto choice = findContinueChoice(*speech);
+        controls.require(choice.has_value(), "cannot locate the Continue choice");
+        controls.clickAt(vm->_toolBase->topWindow(), choice->x, choice->y);
         phase = 3;
         break;
     }

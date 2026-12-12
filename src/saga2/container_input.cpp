@@ -55,15 +55,19 @@ static bool isReorderableSpell(GameObject *object) {
 		   !object->isTrueSkill();
 }
 
+static bool matchesSpellDrag(GameObject *object, ObjectID container, const TilePoint &slot) {
+	return object->IDParent() == container && isReorderableSpell(object) &&
+		   object->getLocation() == slot;
+}
+
 bool ContainerView::validSpellDrag() const {
 	if (_spellDragObject == Nothing || _node.getType() != ContainerNode::kMentalType ||
 		_node._mindType != 1 || !_containerObject ||
 		_containerObject->thisID() != _spellDragContainer)
 		return false;
 	const auto object = GameObject::objectAddress(_spellDragObject);
-	return object->IDParent() == _spellDragContainer &&
-		   _containerObject->possessor() == _node.getObject() && isReorderableSpell(object) &&
-		   object->getLocation() == _spellDragSlot &&
+	return _containerObject->possessor() == _node.getObject() &&
+		   matchesSpellDrag(object, _spellDragContainer, _spellDragSlot) &&
 		   g_vm->_mouseInfo->getObjectId() == _spellDragObject;
 }
 
@@ -443,11 +447,9 @@ static void moveSwapStack(GameObject *source, const TilePoint &from, const TileP
 }
 
 bool ContainerView::canSwapInView(Point16 position, GameObject *source) const {
-	if (_node.getType() != ContainerNode::kPhysicalType ||
-		!_node.isAccessable(getCenterActorID()) || !gridDropInside(position) ||
-		source->parent() != _containerObject)
+	if (_node.getType() != ContainerNode::kPhysicalType || !_node.isAccessable(getCenterActorID()))
 		return false;
-	return true;
+	return gridDropInside(position) && source->parent() == _containerObject;
 }
 
 bool ContainerView::trySwapPhysical(Point16 position, GameObject *source, GameObject *target,
@@ -458,7 +460,7 @@ bool ContainerView::trySwapPhysical(Point16 position, GameObject *source, GameOb
 	const auto to = pickObjectSlot(position);
 	if (from.u < 0 || from.u >= _totalRows || from.v < 0 || from.v >= _visibleCols)
 		return false;
-	if (from.u == to.u && from.v == to.v)
+	if (sameInventoryCell(from, to))
 		return true;
 	if (!validPhysicalSwap(source, target, to, count))
 		return false;

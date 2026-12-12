@@ -164,6 +164,15 @@ uint16          uMaxMasks[4] = { 0x0000, 0x000F, 0x00FF, 0x0FFF },
                                          vMaxMasks[4] = { 0x0000, 0x1111, 0x3333, 0x7777 },
                                                  vMinMasks[4] = { 0xFFFF, 0xEEEE, 0xCCCC, 0x8888 };
 
+static uint16 sectionMask(int position, int first, int last, uint16 firstMask, uint16 lastMask) {
+	uint16 mask = 0xFFFF;
+	if (position == first)
+		mask &= firstMask;
+	if (position == last)
+		mask &= lastMask;
+	return mask;
+}
+
 uint32 volumeTerrain(int16 mapNum, const TileRegion &vol) {
 	uint32      terrain = 0;            // accumulated terrain
 	TilePoint   tilePt;
@@ -196,24 +205,12 @@ uint32 volumeTerrain(int16 mapNum, const TileRegion &vol) {
 	for (tilePt.v = footprint.min.v;
 	        tilePt.v <= footprint.max.v;
 	        tilePt.v++) {
-		uint16      vSectionMask = 0xFFFF;
-
-		if (tilePt.v == footprint.min.v)
-			vSectionMask &= vMinMasks[subPos.min.v];
-
-		if (tilePt.v == footprint.max.v)
-			vSectionMask &= vMaxMasks[subPos.max.v];
-
-		for (tilePt.u = footprint.min.u;
-		        tilePt.u <= footprint.max.u;
-		        tilePt.u++) {
-			uint16  uSectionMask = vSectionMask;
-
-			if (tilePt.u == footprint.min.u)
-				uSectionMask &= uMinMasks[subPos.min.u];
-
-			if (tilePt.u == footprint.max.u)
-				uSectionMask &= uMaxMasks[subPos.max.u];
+		const uint16 vSectionMask = sectionMask(tilePt.v, footprint.min.v, footprint.max.v,
+		                                         vMinMasks[subPos.min.v], vMaxMasks[subPos.max.v]);
+		for (tilePt.u = footprint.min.u; tilePt.u <= footprint.max.u; ++tilePt.u) {
+			const uint16 uSectionMask = vSectionMask &
+			    sectionMask(tilePt.u, footprint.min.u, footprint.max.u,
+			                uMinMasks[subPos.min.u], uMaxMasks[subPos.max.u]);
 
 			terrain |= tileTerrain(
 			               mapNum,

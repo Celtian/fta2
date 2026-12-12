@@ -365,33 +365,27 @@ void MotionTask::fireBowAction() {
 			a->turn(_direction);
 
 		_flags &= ~kMfReset;
-	} else if (a->_currentFacing != _direction)
+		return;
+	}
+	if (a->_currentFacing != _direction) {
 		a->turn(_direction);
-	else {
-		//  If the actors appearance becomes NULL, make sure this action
-		//  no longer depends upon the animation
-		if ((_flags & kMfNextAnim) && a->_appearance == nullptr)
-			_flags &= ~kMfNextAnim;
+		return;
+	}
 
-		//  If the action counter has reached zero, get a projectile and
-		//  fire it
-		if (actionCounter == 0) {
-			releaseBowProjectile();
-		}
+	if ((_flags & kMfNextAnim) && !a->_appearance)
+		_flags &= ~kMfNextAnim;
+	if (actionCounter == 0)
+		releaseBowProjectile();
 
-		if (_flags & kMfNextAnim) {
-			//  Run through the animation frames
-			if (!a->nextAnimationFrame()) {
-				if (actionCounter >= 0)
-					actionCounter--;
-			} else
-				remove();
-		} else {
-			if (actionCounter > 0)
-				actionCounter--;
-			else
-				remove();
-		}
+	if (_flags & kMfNextAnim) {
+		if (a->nextAnimationFrame())
+			remove();
+		else if (actionCounter >= 0)
+			--actionCounter;
+	} else if (actionCounter > 0) {
+		--actionCounter;
+	} else {
+		remove();
 	}
 }
 
@@ -402,62 +396,63 @@ void MotionTask::castSpellAction() {
 	Actor *a = (Actor *)_object;
 
 	//  Turn until facing the target
-	if (a->_currentFacing != _direction)
+	if (a->_currentFacing != _direction) {
 		a->turn(_direction);
-	else {
-		if (_flags & kMfReset) {
-			if (a->_appearance != nullptr && a->isActionAvailable(kActionCastSpell)) {
-				//  Calculate the number of frames in the animation before the
-				//  spell is case
-				actionCounter = a->animationFrames(kActionCastSpell, _direction) - 1;
-				a->setAction(kActionCastSpell, 0);
+		return;
+	}
 
-				//  Set this flag to indicate that the animation is actually
-				//  being played
-				_flags |= kMfNextAnim;
-			} else {
-				actionCounter = 3;
+	if (_flags & kMfReset) {
+		if (a->_appearance != nullptr && a->isActionAvailable(kActionCastSpell)) {
+			//  Calculate the number of frames in the animation before the
+			//  spell is case
+			actionCounter = a->animationFrames(kActionCastSpell, _direction) - 1;
+			a->setAction(kActionCastSpell, 0);
 
-				//  Clear this flag to indicate that the animation is not
-				//  being played
-				_flags &= ~kMfNextAnim;
-			}
-
-			_flags &= ~kMfReset;
-		}
-
-		//  If the actors appearance becomes NULL, make sure this action
-		//  no longer depends upon the animation
-		if ((_flags & kMfNextAnim) && a->_appearance == nullptr)
-			_flags &= ~kMfNextAnim;
-
-		if (actionCounter == 0) {
-			if (_spellObj) {
-				if (_flags & kMfTAGTarg) {
-					assert(_targetTAG->_data.itemType == kActiveTypeInstance);
-					_spellObj->implementAction(_spellObj->getSpellID(), a->thisID(), _targetTAG);
-				} else if (_flags & kMfLocTarg) {
-					_spellObj->implementAction(_spellObj->getSpellID(), a->thisID(), _targetLoc);
-				} else if (_targetObj) {
-					_spellObj->implementAction(_spellObj->getSpellID(), a->thisID(),
-					                           _targetObj->thisID());
-				}
-			}
-		}
-
-		if (_flags & kMfNextAnim) {
-			//  Run through the animation frames
-			if (!a->nextAnimationFrame()) {
-				if (actionCounter >= 0)
-					actionCounter--;
-			} else
-				remove();
+			//  Set this flag to indicate that the animation is actually
+			//  being played
+			_flags |= kMfNextAnim;
 		} else {
-			if (actionCounter > 0)
-				actionCounter--;
-			else
-				remove();
+			actionCounter = 3;
+
+			//  Clear this flag to indicate that the animation is not
+			//  being played
+			_flags &= ~kMfNextAnim;
 		}
+
+		_flags &= ~kMfReset;
+	}
+
+	//  If the actors appearance becomes NULL, make sure this action
+	//  no longer depends upon the animation
+	if ((_flags & kMfNextAnim) && a->_appearance == nullptr)
+		_flags &= ~kMfNextAnim;
+
+	if (actionCounter == 0) {
+		if (_spellObj) {
+			if (_flags & kMfTAGTarg) {
+				assert(_targetTAG->_data.itemType == kActiveTypeInstance);
+				_spellObj->implementAction(_spellObj->getSpellID(), a->thisID(), _targetTAG);
+			} else if (_flags & kMfLocTarg) {
+				_spellObj->implementAction(_spellObj->getSpellID(), a->thisID(), _targetLoc);
+			} else if (_targetObj) {
+				_spellObj->implementAction(_spellObj->getSpellID(), a->thisID(),
+				                           _targetObj->thisID());
+			}
+		}
+	}
+
+	if (_flags & kMfNextAnim) {
+		//  Run through the animation frames
+		if (!a->nextAnimationFrame()) {
+			if (actionCounter >= 0)
+				actionCounter--;
+		} else
+			remove();
+	} else {
+		if (actionCounter > 0)
+			actionCounter--;
+		else
+			remove();
 	}
 }
 

@@ -299,25 +299,16 @@ void initPrototypes() {
 //	Cleanup the prototype lists
 
 void cleanupPrototypes() {
-	for (uint i = 0; i < nameListCount; ++i) {
-		if (g_vm->_nameList[i])
-			delete[] g_vm->_nameList[i];
-	}
-
+	for (uint i = 0; i < nameListCount; ++i)
+		delete[] g_vm->_nameList[i];
 	g_vm->_nameList.clear();
 
-	for (uint i = 0; i < g_vm->_actorProtos.size(); ++i) {
-		if (g_vm->_actorProtos[i])
-			delete g_vm->_actorProtos[i];
-	}
-
+	for (auto *prototype : g_vm->_actorProtos)
+		delete prototype;
 	g_vm->_actorProtos.clear();
 
-	for (uint i = 0; i < g_vm->_objectProtos.size(); ++i) {
-		if (g_vm->_objectProtos[i])
-			delete g_vm->_objectProtos[i];
-	}
-
+	for (auto *prototype : g_vm->_objectProtos)
+		delete prototype;
 	g_vm->_objectProtos.clear();
 }
 

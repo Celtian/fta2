@@ -266,7 +266,6 @@ bool ActorProto::acceptDropAction(ObjectID dObj,      // object dropped on
 		return true;
 	}
 
-	Location newLoc;
 	uint16 dropType;
 	//  For now, we'll just drop the object into the actor's
 	//  inventory.
@@ -295,30 +294,18 @@ bool ActorProto::acceptDropAction(ObjectID dObj,      // object dropped on
 	scf.indirectObject = dObj;
 
 	if (dropType & kIsIntangible) {
-		//  Set up the arguments we want to pass to the script
-
 		scf.value = droppedObj->proto()->lockType + kSenseIdeaGreeting;
-
-		//  Invoke the script...
-
-		if (dropType & kIsConcept) {
+		if (dropType & kIsConcept)
 			runObjectMethod(dObj, Method_Actor_onTalkTo, scf);
-		} else if (dropType & kIsPsych) {
-			//  What to do???
-		} else if (dropType & (kIsSpell | kIsSkill)) {
-			//  What to do???
-			//  Cast the spell on the actor?
-		}
-	} else {
-		scf.value = count;
-
-		result = runObjectMethod(dObj, Method_Actor_onReceive, scf);
-
-		if (result == kScriptResultFinished && scf.returnVal != kActionResultNotDone)
-			return scf.returnVal == kActionResultSuccess;
-
-		placeReceivedObject(a, {enactor, count, droppedID}, droppedObj, dropType);
+		return true;
 	}
+
+	scf.value = count;
+	result = runObjectMethod(dObj, Method_Actor_onReceive, scf);
+	if (result == kScriptResultFinished && scf.returnVal != kActionResultNotDone)
+		return scf.returnVal == kActionResultSuccess;
+
+	placeReceivedObject(a, {enactor, count, droppedID}, droppedObj, dropType);
 
 	return true;
 }

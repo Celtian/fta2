@@ -145,33 +145,22 @@ TaskResult HuntTask::update() {
 	        &&  targetHasChanged((GotoTask *)_subTask))
 		removeGotoTask();
 
-	//  Determine if there is a goto subtask
 	if (!(_huntFlags & kHuntGoto)) {
-		GotoTask    *gotoResult;
-
-		//  Try to set up a goto subtask
-		if ((gotoResult = setupGoto()) != nullptr) {
-			if (_huntFlags & kHuntWander) removeWanderTask();
-
-			_subTask = gotoResult;
+		if (GotoTask *task = setupGoto()) {
+			if (_huntFlags & kHuntWander)
+				removeWanderTask();
+			_subTask = task;
 			_huntFlags |= kHuntGoto;
-		} else {
-			//  If we couldn't setup a goto task, setup a wander task
-			if (!(_huntFlags & kHuntWander)) {
-				if ((_subTask = new WanderTask(_stack)) != nullptr)
-					_huntFlags |= kHuntWander;
-			}
+		} else if (!(_huntFlags & kHuntWander)) {
+			_subTask = new WanderTask(_stack);
+			if (_subTask)
+				_huntFlags |= kHuntWander;
 		}
+	}
 
-}
-
-//  If there is a subtask, update it
-if ((_huntFlags & (kHuntGoto| kHuntWander)) && _subTask)
-	_subTask->update();
-
-//  If we're not at the target, we know the hunt task is not
-//  done
-return kTaskNotDone;
+	if ((_huntFlags & (kHuntGoto | kHuntWander)) && _subTask)
+		_subTask->update();
+	return kTaskNotDone;
 
 }
 
@@ -905,22 +894,18 @@ void HuntToBeNearActorTask::evaluateTarget() {
 		//  Iterate through each actor in the array and determine if
 		//  there is a line of sight to that actor
 		for (i = 0; i < taa.actors; i++) {
-			if (tracking()
-			        ||  a->canSenseSpecificActor(
-			            info,
-			            kMaxSenseRange,
-			            _actorArray[i])
-			        ||  a->canSenseSpecificActorIndirectly(
-			            info,
-			            kMaxSenseRange,
-			            _actorArray[i])) {
-				if (_currentTarget != _actorArray[i]) {
-					if (atTarget()) atTargetabortTask();
-					_currentTarget = _actorArray[i];
-				}
-
+			Actor *candidate = _actorArray[i];
+			const bool sensed = tracking() ||
+			    a->canSenseSpecificActor(info, kMaxSenseRange, candidate) ||
+			    a->canSenseSpecificActorIndirectly(info, kMaxSenseRange, candidate);
+			if (!sensed)
+				continue;
+			if (_currentTarget == candidate)
 				break;
-			}
+			if (atTarget())
+				atTargetabortTask();
+			_currentTarget = candidate;
+			break;
 		}
 
 		_targetEvaluateCtr = kTargetEvaluateRate;
@@ -1284,28 +1269,29 @@ void HuntToKillTask::evaluateWeapon() {
 			continue;
 		}
 
-		if (cSet & ProtoObj::kIsWeapon) {
-			WeaponProto     *weaponProto = (WeaponProto *)proto;
-			int             weaponRating;
+		if (!(cSet & ProtoObj::kIsWeapon))
+			continue;
 
-			if (_currentTarget) {
-				warning("%s: _currentTarget = NULL (weaponRating = 0)", a->originalName());
-				weaponRating =  weaponProto->weaponRating(obj->thisID(),
-				                                          actorID,
-				                                          _currentTarget->thisID());
-			} else
-				weaponRating = 0;
+		WeaponProto     *weaponProto = (WeaponProto *)proto;
+		int             weaponRating;
 
-			//  a rating of zero means this weapon is useless
-			if (weaponRating == 0) continue;
+		if (_currentTarget) {
+			warning("%s: _currentTarget = NULL (weaponRating = 0)", a->originalName());
+			weaponRating =  weaponProto->weaponRating(obj->thisID(),
+			                                          actorID,
+			                                          _currentTarget->thisID());
+		} else
+			weaponRating = 0;
 
-			if (obj == currentWeapon)
-				weaponRating += kCurrentWeaponBonus;
+		//  a rating of zero means this weapon is useless
+		if (weaponRating == 0) continue;
 
-			if (weaponRating > bestWeaponRating) {
-				bestWeaponRating = weaponRating;
-				bestWeapon = obj;
-			}
+		if (obj == currentWeapon)
+			weaponRating += kCurrentWeaponBonus;
+
+		if (weaponRating > bestWeaponRating) {
+			bestWeaponRating = weaponRating;
+			bestWeapon = obj;
 		}
 	}
 

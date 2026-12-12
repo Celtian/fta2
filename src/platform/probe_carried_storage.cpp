@@ -76,13 +76,63 @@ static void drainStorageEvents(uint32& timestamp) {
         GameMode::update();
     Event event;
     while (g_platform->pollEvent(event)) {
-        if (event.type == EVENT_KEYDOWN)
+        switch (event.type) {
+        case EVENT_KEYDOWN:
             vm->_toolBase->handleKeyStroke(event);
-        else if (event.type == EVENT_MOUSEMOVE || event.type == EVENT_LBUTTONDOWN ||
-                 event.type == EVENT_LBUTTONUP) {
+            break;
+        case EVENT_MOUSEMOVE:
+        case EVENT_LBUTTONDOWN:
+        case EVENT_LBUTTONUP:
             handleStorageMouse(event, timestamp);
+            break;
+        default:
+            break;
         }
     }
+}
+
+static Saga2::Point16 findCarriedStorageTarget(const Saga2::Point16& projected,
+                                              Saga2::ObjectID actorID,
+                                              Saga2::StaticTilePoint& pickedPosition) {
+    using namespace Saga2;
+    Point16 hit(-1, -1);
+    for (int y = projected.y - 70; y <= projected.y && hit.x < 0; ++y) {
+        for (int x = projected.x - 24; x <= projected.x + 24; ++x) {
+            if (pickObject(StaticPoint32{x, y}, pickedPosition) != actorID)
+                continue;
+            hit = Point16(x, y);
+            break;
+        }
+    }
+    return hit;
+}
+
+static std::vector<Saga2::GameObject*> tangibleChildren(Saga2::Actor* actor) {
+    using namespace Saga2;
+    std::vector<GameObject*> children;
+    ContainerIterator carried(actor);
+    GameObject* child;
+    while (carried.next(&child) != Nothing)
+        if (child->containmentSet() & ProtoObj::kIsTangible)
+            children.push_back(child);
+    return children;
+}
+
+static std::pair<Saga2::GameObject*, int> findRemainingCoins(Saga2::ProtoObj* prototype,
+                                                            const Saga2::Location& home) {
+    using namespace Saga2;
+    GameObject* remainder = nullptr;
+    int remaining = 0;
+    for (int id = 4; id < objectCount; ++id) {
+        auto object = GameObject::objectAddress(id);
+        if (object->proto() != prototype || object->IDParent() != home._context)
+            continue;
+        if (object->getLocation() != TilePoint(home))
+            continue;
+        remaining += object->getExtra();
+        remainder = object;
+    }
+    return {remainder, remaining};
 }
 
 void verifyCarriedStorage(const Path& output) {
@@ -120,12 +170,8 @@ void verifyCarriedStorage(const Path& output) {
                 actor->setInterruptablity(true);
                 actor->stopMoving();
                 vm->_mTaskList->collectRetired();
-                std::vector<GameObject*> existing;
-                ContainerIterator carried(actor);
+                auto existing = tangibleChildren(actor);
                 GameObject* child;
-                while (carried.next(&child) != Nothing)
-                    if (child->containmentSet() & ProtoObj::kIsTangible)
-                        existing.push_back(child);
                 for (auto object : existing)
                     object->move(Location(0, 0, 1, ImportantLimbo));
                 auto create = [&](int proto, ObjectID parent, int row, int col, int amount = 1) {
@@ -238,16 +284,7 @@ void verifyCarriedStorage(const Path& output) {
                 incoming->move(home);
                 receive(incoming, 5);
                 requireWide(coins->getExtra() == 25, "automatic partial merge lost quantity");
-                int remaining = 0;
-                GameObject* remainder = nullptr;
-                for (int id = 4; id < objectCount; ++id) {
-                    auto object = GameObject::objectAddress(id);
-                    if (object->proto() == coins->proto() && object->IDParent() == home._context &&
-                        object->getLocation() == TilePoint(home)) {
-                        remaining += object->getExtra();
-                        remainder = object;
-                    }
-                }
+                auto [remainder, remaining] = findRemainingCoins(coins->proto(), home);
                 requireWide(remaining == 25, "automatic partial merge lost its source remainder");
                 ++guards;
                 fillers[1]->move(Location(0, 0, 1, ImportantLimbo));
@@ -395,14 +432,9 @@ void verifyCarriedStorage(const Path& output) {
                 reDrawScreen();
                 Point16 projected;
                 TileToScreenCoords(actor->getLocation(), projected);
-                Point16 hit(-1, -1);
                 StaticTilePoint pickedPosition;
-                for (int py = projected.y - 70; py <= projected.y && hit.x < 0; ++py)
-                    for (int px = projected.x - 24; px <= projected.x + 24; ++px)
-                        if (pickObject(StaticPoint32{px, py}, pickedPosition) == actor->thisID()) {
-                            hit = Point16(px, py);
-                            break;
-                        }
+                const auto hit = findCarriedStorageTarget(projected, actor->thisID(), pickedPosition);
+
                 requireWide(hit.x >= 0, "cannot locate receiving brother in map sprites");
                 vm->_mouseInfo->copyObject(source, GrabInfo::kIntDrop);
                 // The normal map loop refreshes this cache between input events.

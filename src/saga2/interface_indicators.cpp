@@ -789,6 +789,16 @@ static void combineManaPixels(gPixelMap &mixMap, gPixelMap &tempMap) {
 	}
 }
 
+static void loadManaGlyph(gPixelMap &map, ImageHeader &header) {
+	map._size = header.size;
+	if (!header.compress) {
+		map._data = reinterpret_cast<uint8 *>(header.data);
+		return;
+	}
+	map._data = new uint8[map.bytes()]();
+	unpackImage(&map, map._size.x, map._size.y, header.data);
+}
+
 void CManaIndicator::drawClipped(gPort &port,
                                  const Point16 &offset,
                                  const Rect16 &clipRect) {
@@ -851,27 +861,8 @@ void CManaIndicator::drawClipped(gPort &port,
 		ImageHeader *starHdr = (ImageHeader *)_starImages[_manaLines[i].starImageIndex];
 		ImageHeader *ringHdr = (ImageHeader *)_ringImages[_manaLines[i].ringImageIndex];
 
-		// set the buffer blit area to the image size
-		starMap._size = starHdr->size;
-		ringMap._size = ringHdr->size;
-
-		// see if it's compressed
-		if (starHdr->compress) {
-			// allocation of the temp buffer
-			starMap._data = new uint8[starMap.bytes()]();
-
-			// if it is then upack it to spec'ed coords.
-			unpackImage(&starMap, starMap._size.x, starMap._size.y, starHdr->data);
-		} else starMap._data = (uint8 *)starHdr->data;
-
-		// see if it's compressed
-		if (ringHdr->compress) {
-			// allocation of the temp buffer
-			ringMap._data = new uint8[ringMap.bytes()]();
-
-			// if it is then upack it to spec'ed coords.
-			unpackImage(&ringMap, ringMap._size.x, ringMap._size.y, ringHdr->data);
-		} else ringMap._data = (uint8 *)ringHdr->data;
+		loadManaGlyph(starMap, *starHdr);
+		loadManaGlyph(ringMap, *ringHdr);
 
 		// now blit the rings to the mixing surface
 		TBlit(&mixMap, &ringMap, _manaLines[i].ringPos.x, _manaLines[i].ringPos.y);

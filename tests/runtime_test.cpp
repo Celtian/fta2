@@ -39,38 +39,44 @@ struct MotionTaskTestAccess {
 } // namespace Saga2
 static void checkInventoryWheelAndClock() {
     using namespace Saga2::InventoryUI;
+    struct WheelCase {
+        int start, rows;
+        float delta;
+        int target;
+        float remainder;
+    };
     float remainder = 0;
-    check(scrollRows(0, 4, 8, -0.25f, remainder) == 0 && remainder == -0.25f,
-          "Fractional inventory wheel input was lost");
-    check(scrollRows(0, 4, 8, -0.75f, remainder) == 1 && remainder == 0,
-          "One wheel notch must scroll one row");
-    check(scrollRows(1, 4, 8, -100, remainder) == 4 && remainder == 0,
-          "Inventory wheel exceeded its last row");
-    check(scrollRows(4, 4, 8, 1, remainder) == 3,
-          "Wheel reversal retained discarded steps at the limit");
-    check(scrollRows(3, 4, 8, 100, remainder) == 0,
-          "Inventory wheel exceeded its first row");
-    check(scrollRows(0, 4, 4, -1, remainder) == 0,
-          "Non-overflowing inventory must not scroll");
-    check(scrollRows(2, 4, 8, std::numeric_limits<float>::infinity(), remainder) == 2 &&
-              scrollRows(2, 4, 8, std::numeric_limits<float>::quiet_NaN(), remainder) == 2,
-          "Invalid wheel input changed the position");
-    check(scrollRows(0, 4, 8, -std::numeric_limits<float>::max(), remainder) == 4,
-          "Large wheel input overflowed");
-    check(slotNumber(0, 0, 4) == 1 && slotNumber(1, 0, 4) == 5 && slotNumber(7, 3, 4) == 32,
-          "Slot numbering must continue across all rows");
-    check(scrollRows(0, 4, 20, -100, remainder) == 16 &&
-              scrollRows(16, 4, 20, 1, remainder) == 15 && slotNumber(19, 3, 4) == 80,
-          "Mental inventory must retain its original twenty-row capacity");
+    for (const auto& test : {
+             WheelCase{0, 8, -0.25f, 0, -0.25f}, WheelCase{0, 8, -0.75f, 1, 0},
+             WheelCase{1, 8, -100, 4, 0}, WheelCase{4, 8, 1, 3, 0},
+             WheelCase{3, 8, 100, 0, 0}, WheelCase{0, 4, -1, 0, 0},
+             WheelCase{2, 8, std::numeric_limits<float>::infinity(), 2, 0},
+             WheelCase{2, 8, std::numeric_limits<float>::quiet_NaN(), 2, 0},
+             WheelCase{0, 8, -std::numeric_limits<float>::max(), 4, 0},
+             WheelCase{0, 20, -100, 16, 0}, WheelCase{16, 20, 1, 15, 0},
+         }) {
+        check(scrollRows(test.start, 4, test.rows, test.delta, remainder) == test.target,
+              "Inventory wheel selected the wrong row");
+        check(remainder == test.remainder, "Inventory wheel retained the wrong fractional input");
+    }
+    check(slotNumber(0, 0, 4) == 1, "First inventory slot");
+    check(slotNumber(1, 0, 4) == 5, "First slot on the second row");
+    check(slotNumber(7, 3, 4) == 32, "Last physical inventory slot");
+    check(slotNumber(19, 3, 4) == 80, "Last mental inventory slot");
     constexpr unsigned frames = Saga2::CalendarTime::kFramesPerHour;
-    check(std::string(clockText(0, 5, 0, frames).data()) == "Day 1 05:00" &&
-              std::string(clockText(0, 5, frames / 2, frames).data()) == "Day 1 05:30" &&
-              std::string(clockText(0, 23, frames - 1, frames).data()) == "Day 1 23:59" &&
-              std::string(clockText(1, 0, 0, frames).data()) == "Day 2 00:00" &&
-              std::string(clockText(65535, 23, frames - 1, frames).data()) ==
-                  "Day 65536 23:59",
-          "Game calendar clock formatting failed");
+    struct ClockCase {
+        unsigned day, hour, frame;
+        const char* text;
+    };
+    for (const auto& test : {
+             ClockCase{0, 5, 0, "Day 1 05:00"}, ClockCase{0, 5, frames / 2, "Day 1 05:30"},
+             ClockCase{0, 23, frames - 1, "Day 1 23:59"}, ClockCase{1, 0, 0, "Day 2 00:00"},
+             ClockCase{65535, 23, frames - 1, "Day 65536 23:59"},
+         })
+        check(std::string(clockText(test.day, test.hour, test.frame, frames).data()) == test.text,
+              "Game calendar clock formatting failed");
 }
+
 static void mustFail(const std::function<void()>& fn) {
     bool failed = false;
     try {
@@ -113,6 +119,141 @@ static void checkCursorRefresh() {
               CursorMan.hotY == 1,
           "Cursor pixels must refresh when the bitmap address and size are reused");
 }
+static void checkWheelAt(Platform& platform, SDL_Window* window, float gameX, float gameY) {
+    Event nativeEvent;
+    while (platform.pollEvent(nativeEvent)) {
+    }
+    float windowX = 0, windowY = 0;
+    check(SDL_RenderCoordinatesToWindow(SDL_GetRenderer(window), gameX, gameY, &windowX,
+                                        &windowY),
+          "Cannot convert wheel position");
+    for (auto direction : {SDL_MOUSEWHEEL_NORMAL, SDL_MOUSEWHEEL_FLIPPED}) {
+        for (float delta : {1.f, -1.f, 0.25f, -0.75f, 3.f, 0.f}) {
+            SDL_Event wheel{};
+            wheel.type = SDL_EVENT_MOUSE_WHEEL;
+            wheel.wheel.windowID = SDL_GetWindowID(window);
+            wheel.wheel.mouse_x = windowX;
+            wheel.wheel.mouse_y = windowY;
+            wheel.wheel.y = delta;
+            wheel.wheel.x = 2; // Horizontal movement must not become vertical input.
+            wheel.wheel.direction = direction;
+            check(SDL_PushEvent(&wheel), "Cannot inject wheel input");
+        }
+    }
+    for (auto direction : {SDL_MOUSEWHEEL_NORMAL, SDL_MOUSEWHEEL_FLIPPED}) {
+        for (float delta : {1.f, -1.f, 0.25f, -0.75f, 3.f, 0.f}) {
+            bool received = platform.pollEvent(nativeEvent);
+            check(received && nativeEvent.type == EVENT_MOUSEWHEEL &&
+                      nativeEvent.mouse.x == gameX && nativeEvent.mouse.y == gameY &&
+                      nativeEvent.wheelY ==
+                          (direction == SDL_MOUSEWHEEL_FLIPPED ? -delta : delta),
+                  String::format(
+                      "Wheel translation failed: received=%d type=%d position=%d,%d "
+                      "expected=%.0f,%.0f delta=%g input=%g direction=%d",
+                      received, nativeEvent.type, nativeEvent.mouse.x, nativeEvent.mouse.y,
+                      gameX, gameY, nativeEvent.wheelY, delta, direction)
+                      .c_str());
+        }
+    }
+    check(!platform.pollEvent(nativeEvent), "Unexpected event after wheel input");
+}
+
+static void checkKeyboardShortcuts(Platform& platform, SDL_Window* window) {
+    Event nativeEvent;
+    while (platform.pollEvent(nativeEvent)) {
+    }
+    struct SelectionKey {
+        SDL_Scancode scancode;
+        SDL_Keycode key;
+        int ascii;
+        int selection;
+    };
+    const auto selectionKeys = {SelectionKey{SDL_SCANCODE_1, SDLK_1, '1', '1'},
+                                SelectionKey{SDL_SCANCODE_2, SDLK_2, '2', '2'},
+                                SelectionKey{SDL_SCANCODE_3, SDLK_3, '3', '3'},
+                                SelectionKey{SDL_SCANCODE_KP_1, SDLK_KP_1, '1', '1'},
+                                SelectionKey{SDL_SCANCODE_KP_2, SDLK_KP_2, '2', '2'},
+                                SelectionKey{SDL_SCANCODE_KP_3, SDLK_KP_3, '3', '3'},
+                                SelectionKey{SDL_SCANCODE_KP_4, SDLK_KP_4, '4', '4'},
+                                SelectionKey{SDL_SCANCODE_KP_5, SDLK_KP_5, '5', '5'},
+                                SelectionKey{SDL_SCANCODE_KP_6, SDLK_KP_6, '6', '6'},
+                                SelectionKey{SDL_SCANCODE_KP_7, SDLK_KP_7, '7', '7'},
+                                SelectionKey{SDL_SCANCODE_KP_8, SDLK_KP_8, '8', '8'},
+                                SelectionKey{SDL_SCANCODE_KP_9, SDLK_KP_9, '9', '9'},
+                                SelectionKey{SDL_SCANCODE_KP_0, SDLK_KP_0, '0', '0'}};
+    for (auto input : selectionKeys) {
+        SDL_Event key{};
+        key.type = SDL_EVENT_KEY_DOWN;
+        key.key.windowID = SDL_GetWindowID(window);
+        key.key.scancode = input.scancode;
+        key.key.key = input.key;
+        key.key.down = true;
+        check(SDL_PushEvent(&key), "Cannot inject character selection key");
+    }
+    for (auto input : selectionKeys) {
+        check(platform.pollEvent(nativeEvent) && nativeEvent.type == EVENT_KEYDOWN,
+              "Character selection key did not reach the game");
+        check(nativeEvent.kbd.ascii == input.ascii, "Character selection dialog text changed");
+        check(nativeEvent.kbd.keycode == input.selection, "Character selection key code changed");
+    }
+    check(!platform.pollEvent(nativeEvent), "Unexpected event after digit input");
+    SDL_Event focusLost{};
+    focusLost.type = SDL_EVENT_WINDOW_FOCUS_LOST;
+    check(SDL_PushEvent(&focusLost), "Cannot inject focus loss");
+    check(platform.pollEvent(nativeEvent) && nativeEvent.type == EVENT_FOCUSLOST,
+          "Focus loss must reach the UI so active spell drags can be cancelled");
+    struct MapShortcut {
+        SDL_Keymod modifiers;
+        int flags;
+        int ascii;
+    };
+    for (auto [modifiers, expectedFlags, expectedKey] :
+         {MapShortcut{SDL_KMOD_NONE, 0, 'g'}, MapShortcut{SDL_KMOD_LSHIFT, KBD_SHIFT, 'G'},
+          MapShortcut{SDL_KMOD_RSHIFT, KBD_SHIFT, 'G'}, MapShortcut{SDL_KMOD_LCTRL, KBD_CTRL, 'g'},
+          MapShortcut{SDL_KMOD_RALT, KBD_ALT, 'g'}}) {
+        SDL_SetModState(modifiers);
+        SDL_Event key{};
+        key.type = SDL_EVENT_KEY_DOWN;
+        key.key.windowID = SDL_GetWindowID(window);
+        key.key.scancode = SDL_SCANCODE_G;
+        key.key.key = SDLK_G;
+        key.key.mod = modifiers;
+        key.key.down = true;
+        check(SDL_PushEvent(&key), "Cannot inject map shortcut key");
+        bool received = false;
+        for (int attempt = 0; attempt < 4 && !received; ++attempt)
+            received = platform.pollEvent(nativeEvent);
+        check(received && nativeEvent.type == EVENT_KEYDOWN, "Map shortcut did not reach the game");
+        check(nativeEvent.kbd.ascii == expectedKey, "Map shortcut ASCII translation changed");
+        check(nativeEvent.kbd.keycode == 'g', "Map shortcut key code changed");
+        check(nativeEvent.kbd.flags == expectedFlags, "Map shortcut modifiers changed");
+    }
+    SDL_SetModState(SDL_KMOD_NONE);
+    check(!platform.pollEvent(nativeEvent), "Unexpected event after map shortcut input");
+    for (auto key : {SDLK_RETURN, SDLK_KP_ENTER}) {
+        for (bool repeat : {false, true}) {
+            SDL_Event shortcut{};
+            shortcut.type = SDL_EVENT_KEY_DOWN;
+            shortcut.key.windowID = SDL_GetWindowID(window);
+            shortcut.key.key = key;
+            shortcut.key.mod = SDL_KMOD_RALT;
+            shortcut.key.down = true;
+            shortcut.key.repeat = repeat;
+            check(SDL_PushEvent(&shortcut), "Cannot inject Alt+Enter");
+        }
+    }
+    SDL_Event enter{};
+    enter.type = SDL_EVENT_KEY_DOWN;
+    enter.key.windowID = SDL_GetWindowID(window);
+    enter.key.key = SDLK_RETURN;
+    enter.key.down = true;
+    check(SDL_PushEvent(&enter), "Cannot inject ordinary Enter");
+    check(platform.pollEvent(nativeEvent) && nativeEvent.type == EVENT_KEYDOWN &&
+              nativeEvent.kbd.ascii == ASCII_RETURN,
+          "Alt+Enter reached the game or ordinary Enter was swallowed");
+    check(!platform.pollEvent(nativeEvent), "Repeated Alt+Enter reached the game");
+}
+
 static void checkWindowInputAndScaling(Platform& platform) {
     int count = 0;
     auto windows = SDL_GetWindows(&count);
@@ -120,46 +261,8 @@ static void checkWindowInputAndScaling(Platform& platform) {
     auto window = windows[0];
     SDL_free(windows);
     Event nativeEvent;
-    auto checkWheel =
-        [&](float gameX, float gameY) {
-            while (platform.pollEvent(nativeEvent)) {
-            }
-            float windowX = 0, windowY = 0;
-            check(SDL_RenderCoordinatesToWindow(SDL_GetRenderer(window), gameX, gameY, &windowX,
-                                                &windowY),
-                  "Cannot convert wheel position");
-            for (auto direction : {SDL_MOUSEWHEEL_NORMAL, SDL_MOUSEWHEEL_FLIPPED}) {
-                for (float delta : {1.f, -1.f, 0.25f, -0.75f, 3.f, 0.f}) {
-                    SDL_Event wheel{};
-                    wheel.type = SDL_EVENT_MOUSE_WHEEL;
-                    wheel.wheel.windowID = SDL_GetWindowID(window);
-                    wheel.wheel.mouse_x = windowX;
-                    wheel.wheel.mouse_y = windowY;
-                    wheel.wheel.y = delta;
-                    wheel.wheel.x = 2; // Horizontal movement must not become vertical input.
-                    wheel.wheel.direction = direction;
-                    check(SDL_PushEvent(&wheel), "Cannot inject wheel input");
-                }
-            }
-            for (auto direction : {SDL_MOUSEWHEEL_NORMAL, SDL_MOUSEWHEEL_FLIPPED}) {
-                for (float delta : {1.f, -1.f, 0.25f, -0.75f, 3.f, 0.f}) {
-                    bool received = platform.pollEvent(nativeEvent);
-                    check(received && nativeEvent.type == EVENT_MOUSEWHEEL &&
-                              nativeEvent.mouse.x == gameX && nativeEvent.mouse.y == gameY &&
-                              nativeEvent.wheelY ==
-                                  (direction == SDL_MOUSEWHEEL_FLIPPED ? -delta : delta),
-                          String::format(
-                              "Wheel translation failed: received=%d type=%d position=%d,%d "
-                              "expected=%.0f,%.0f delta=%g input=%g direction=%d",
-                              received, nativeEvent.type, nativeEvent.mouse.x, nativeEvent.mouse.y,
-                              gameX, gameY, nativeEvent.wheelY, delta, direction)
-                              .c_str());
-                }
-            }
-            check(!platform.pollEvent(nativeEvent), "Unexpected event after wheel input");
-        };
     check(SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN, "Fullscreen startup");
-    checkWheel(320, 240);
+    checkWheelAt(platform, window, 320, 240);
     auto toggleFullscreen = [&] {
         SDL_Event event{};
         event.type = SDL_EVENT_KEY_DOWN;
@@ -180,7 +283,7 @@ static void checkWindowInputAndScaling(Platform& platform) {
                   String::format("Window size %d x %d, expected %d x %d", actualWidth, actualHeight,
                                  width, height)
                       .c_str());
-            checkWheel(platform.getWidth() / 2, 240);
+            checkWheelAt(platform, window, platform.getWidth() / 2, 240);
         };
     toggleFullscreen();
     checkSize(640, 480);
@@ -243,96 +346,8 @@ static void checkWindowInputAndScaling(Platform& platform) {
     SDL_PumpEvents();
     auto point = platform.windowToGame(320, 240);
     check(point.x == 320 && point.y == 240, "Mouse 1:1 mapping");
-    checkWheel(320, 240);
-    while (platform.pollEvent(nativeEvent)) {
-    }
-    struct SelectionKey {
-        SDL_Scancode scancode;
-        SDL_Keycode key;
-        int ascii;
-        int selection;
-    };
-    const auto selectionKeys = {SelectionKey{SDL_SCANCODE_1, SDLK_1, '1', '1'},
-                                SelectionKey{SDL_SCANCODE_2, SDLK_2, '2', '2'},
-                                SelectionKey{SDL_SCANCODE_3, SDLK_3, '3', '3'},
-                                SelectionKey{SDL_SCANCODE_KP_1, SDLK_KP_1, '1', '1'},
-                                SelectionKey{SDL_SCANCODE_KP_2, SDLK_KP_2, '2', '2'},
-                                SelectionKey{SDL_SCANCODE_KP_3, SDLK_KP_3, '3', '3'},
-                                SelectionKey{SDL_SCANCODE_KP_4, SDLK_KP_4, '4', '4'},
-                                SelectionKey{SDL_SCANCODE_KP_5, SDLK_KP_5, '5', '5'},
-                                SelectionKey{SDL_SCANCODE_KP_6, SDLK_KP_6, '6', '6'},
-                                SelectionKey{SDL_SCANCODE_KP_7, SDLK_KP_7, '7', '7'},
-                                SelectionKey{SDL_SCANCODE_KP_8, SDLK_KP_8, '8', '8'},
-                                SelectionKey{SDL_SCANCODE_KP_9, SDLK_KP_9, '9', '9'},
-                                SelectionKey{SDL_SCANCODE_KP_0, SDLK_KP_0, '0', '0'}};
-    for (auto input : selectionKeys) {
-        SDL_Event key{};
-        key.type = SDL_EVENT_KEY_DOWN;
-        key.key.windowID = SDL_GetWindowID(window);
-        key.key.scancode = input.scancode;
-        key.key.key = input.key;
-        key.key.down = true;
-        check(SDL_PushEvent(&key), "Cannot inject character selection key");
-    }
-    for (auto input : selectionKeys) {
-        check(platform.pollEvent(nativeEvent) && nativeEvent.type == EVENT_KEYDOWN &&
-                  nativeEvent.kbd.ascii == input.ascii &&
-                  nativeEvent.kbd.keycode == input.selection,
-              "Character selection key translation or dialog text changed");
-    }
-    check(!platform.pollEvent(nativeEvent), "Unexpected event after digit input");
-    SDL_Event focusLost{};
-    focusLost.type = SDL_EVENT_WINDOW_FOCUS_LOST;
-    check(SDL_PushEvent(&focusLost), "Cannot inject focus loss");
-    check(platform.pollEvent(nativeEvent) && nativeEvent.type == EVENT_FOCUSLOST,
-          "Focus loss must reach the UI so active spell drags can be cancelled");
-    for (auto modifiers :
-         {SDL_KMOD_NONE, SDL_KMOD_LSHIFT, SDL_KMOD_RSHIFT, SDL_KMOD_LCTRL, SDL_KMOD_RALT}) {
-        SDL_SetModState(modifiers);
-        SDL_Event key{};
-        key.type = SDL_EVENT_KEY_DOWN;
-        key.key.windowID = SDL_GetWindowID(window);
-        key.key.scancode = SDL_SCANCODE_G;
-        key.key.key = SDLK_G;
-        key.key.mod = modifiers;
-        key.key.down = true;
-        check(SDL_PushEvent(&key), "Cannot inject map shortcut key");
-        bool received = false;
-        for (int attempt = 0; attempt < 4 && !received; ++attempt)
-            received = platform.pollEvent(nativeEvent);
-        const int expectedFlags = (modifiers & SDL_KMOD_SHIFT ? KBD_SHIFT : 0) |
-                                  (modifiers & SDL_KMOD_CTRL ? KBD_CTRL : 0) |
-                                  (modifiers & SDL_KMOD_ALT ? KBD_ALT : 0);
-        const int expectedKey = modifiers & SDL_KMOD_SHIFT ? 'G' : 'g';
-        check(received && nativeEvent.type == EVENT_KEYDOWN &&
-                  nativeEvent.kbd.ascii == expectedKey && nativeEvent.kbd.keycode == 'g' &&
-                  nativeEvent.kbd.flags == expectedFlags,
-              "Map shortcut translation or modifiers changed");
-    }
-    SDL_SetModState(SDL_KMOD_NONE);
-    check(!platform.pollEvent(nativeEvent), "Unexpected event after map shortcut input");
-    for (auto key : {SDLK_RETURN, SDLK_KP_ENTER}) {
-        for (bool repeat : {false, true}) {
-            SDL_Event shortcut{};
-            shortcut.type = SDL_EVENT_KEY_DOWN;
-            shortcut.key.windowID = SDL_GetWindowID(window);
-            shortcut.key.key = key;
-            shortcut.key.mod = SDL_KMOD_RALT;
-            shortcut.key.down = true;
-            shortcut.key.repeat = repeat;
-            check(SDL_PushEvent(&shortcut), "Cannot inject Alt+Enter");
-        }
-    }
-    SDL_Event enter{};
-    enter.type = SDL_EVENT_KEY_DOWN;
-    enter.key.windowID = SDL_GetWindowID(window);
-    enter.key.key = SDLK_RETURN;
-    enter.key.down = true;
-    check(SDL_PushEvent(&enter), "Cannot inject ordinary Enter");
-    check(platform.pollEvent(nativeEvent) && nativeEvent.type == EVENT_KEYDOWN &&
-              nativeEvent.kbd.ascii == ASCII_RETURN,
-          "Alt+Enter reached the game or ordinary Enter was swallowed");
-    check(!platform.pollEvent(nativeEvent), "Repeated Alt+Enter reached the game");
+    checkWheelAt(platform, window, 320, 240);
+    checkKeyboardShortcuts(platform, window);
     check(SDL_SetWindowFullscreen(window, false), "Leave fullscreen after shortcuts");
     SDL_SyncWindow(window);
     SDL_SetWindowSize(window, 1280, 720);
@@ -342,14 +357,14 @@ static void checkWindowInputAndScaling(Platform& platform) {
     check(point.x == 0 && point.y == 0, "Letterbox left edge");
     point = platform.windowToGame(1120, 720);
     check(point.x == 640 && point.y == 480, "Letterbox right edge");
-    checkWheel(0, 0);
-    checkWheel(320, 240);
+    checkWheelAt(platform, window, 0, 0);
+    checkWheelAt(platform, window, 320, 240);
     auto classic = DisplayLayout::forMode(DisplayMode::Classic);
     auto wide = DisplayLayout::forMode(DisplayMode::Widescreen);
-    check(classic.screenWidth == 640 && classic.mapWidth == 440 && wide.screenWidth == 854 &&
-              wide.mapWidth == 654 && wide.mapHeight == classic.mapHeight &&
-              wide.screenWidth - wide.mapX - wide.mapWidth == 180,
-          "Display layout dimensions");
+    check(classic.screenWidth == 640 && classic.mapWidth == 440, "Classic layout width");
+    check(wide.screenWidth == 854 && wide.mapWidth == 654, "Widescreen layout width");
+    check(wide.mapHeight == classic.mapHeight, "Widescreen changed the map height");
+    check(wide.screenWidth - wide.mapX - wide.mapWidth == 180, "Widescreen sidebar width");
     Saga2::Renderer backgrounds;
     const auto windowID = SDL_GetWindowID(window);
     for (int cycle = 0; cycle < 6; ++cycle) {
@@ -358,15 +373,15 @@ static void checkWindowInputAndScaling(Platform& platform) {
         backgrounds.restoreSavedBackBuffer(Saga2::kBeforeOpeningMenu);
         check(!backgrounds.hasSavedBackBuffer(Saga2::kBeforeOpeningMenu),
               "Background with old dimensions was restored");
-        check(platform.getWidth() == 854 && platform.lockScreen()->pitch == 854 &&
-                  SDL_GetWindowID(window) == windowID,
-              "Framebuffer resize recreated the window or kept its old pitch");
+        check(platform.getWidth() == 854, "Framebuffer resize kept the old width");
+        check(platform.lockScreen()->pitch == 854, "Framebuffer resize kept the old pitch");
+        check(SDL_GetWindowID(window) == windowID, "Framebuffer resize recreated the window");
         int width = 0, height = 0;
         SDL_GetWindowSize(window, &width, &height);
         check(width == 1280 && height == 720, "Framebuffer resize changed window size");
-        checkWheel(20, 20);
-        checkWheel(670, 435);
-        checkWheel(800, 240);
+        checkWheelAt(platform, window, 20, 20);
+        checkWheelAt(platform, window, 670, 435);
+        checkWheelAt(platform, window, 800, 240);
         SDL_Event shortcut{};
         shortcut.type = SDL_EVENT_KEY_DOWN;
         shortcut.key.key = SDLK_RETURN;
@@ -376,7 +391,7 @@ static void checkWindowInputAndScaling(Platform& platform) {
             check(SDL_PushEvent(&shortcut), "Cannot inject wide Alt+Enter");
             while (platform.pollEvent(nativeEvent)) {
             }
-            checkWheel(427, 240);
+            checkWheelAt(platform, window, 427, 240);
         }
         platform.fillScreen(Rect(850, 475, 854, 480), 31);
         platform.updateScreen();

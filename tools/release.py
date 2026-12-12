@@ -102,6 +102,15 @@ def prepare_version(root, part, dry_run=False):
             "Publish with: git push")
 
 
+def resolve_tag_commit(root, tag, pushed_tag, version):
+    if git(root, "tag", "--list", tag):
+        commit = git(root, "rev-parse", "--verify", f"refs/tags/{tag}^{{commit}}")
+        return commit, cmake_version(git(root, "show", f"{commit}:CMakeLists.txt"))
+    if pushed_tag:
+        raise ValueError(f"Workflow tag is missing from the checkout: {tag}")
+    return git(root, "rev-parse", "HEAD"), version
+
+
 def resolve_target(root, tag="", ref=""):
     """Resolve manual branch runs and tag pushes to one immutable source commit."""
     pushed_tag = ref.removeprefix("refs/tags/") if ref.startswith("refs/tags/") else ""
@@ -111,13 +120,7 @@ def resolve_target(root, tag="", ref=""):
     tag = pushed_tag or tag or "v" + version
     if not re.fullmatch(r"v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)", tag):
         raise ValueError("Release tag must use vMAJOR.MINOR.PATCH")
-    if git(root, "tag", "--list", tag):
-        commit = git(root, "rev-parse", "--verify", f"refs/tags/{tag}^{{commit}}")
-        version = cmake_version(git(root, "show", f"{commit}:CMakeLists.txt"))
-    else:
-        if pushed_tag:
-            raise ValueError(f"Workflow tag is missing from the checkout: {tag}")
-        commit = git(root, "rev-parse", "HEAD")
+    commit, version = resolve_tag_commit(root, tag, pushed_tag, version)
     verify_tag(version, tag)
     return {"tag": tag, "commit": commit}
 
@@ -180,6 +183,15 @@ def validate_embedded_source_members(root, members, source_name, complete):
         raise ValueError("Runtime ZIP must embed exactly its corresponding source and manifest")
 
 
+def audit_embedded_source(archive, root, source_name, version, package_manifest):
+    payload = archive.read(f"{root}/source/{source_name}")
+    manifest = (package_manifest.get("source") if package_manifest is not None else
+                json.loads(archive.read(f"{root}/source/manifest.json")))
+    expected_manifest = embedded_source_manifest(payload, root, source_name, version)
+    if manifest != expected_manifest:
+        raise ValueError("Embedded source checksum/size manifest does not match its contents")
+
+
 def audit_bundle(path, version, complete=False):
     if path.name not in runtime_names(version):
         raise ValueError(f"Unexpected release asset: {path.name}")
@@ -197,12 +209,7 @@ def audit_bundle(path, version, complete=False):
         runtime_members = engine_members(root, members, complete)
         validate_runtime_layout(root, runtime_members)
         validate_embedded_source_members(root, source_members, source_name, complete)
-        payload = archive.read(f"{root}/source/{source_name}")
-        manifest = (package_manifest.get("source") if complete else
-                    json.loads(archive.read(f"{root}/source/manifest.json")))
-        expected_manifest = embedded_source_manifest(payload, root, source_name, version)
-        if manifest != expected_manifest:
-            raise ValueError("Embedded source checksum/size manifest does not match its contents")
+        audit_embedded_source(archive, root, source_name, version, package_manifest)
         if archive.testzip() is not None:
             raise ValueError("Runtime ZIP failed its CRC check")
 

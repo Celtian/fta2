@@ -519,9 +519,7 @@ void Mixer::render(float* out, int frames) {
         return;
     if (_music)
         _music(out, frames);
-    for (int i = 0; i < frames * 2; ++i)
-        if (out[i] != 0)
-            ++_musicNonzero;
+    _musicNonzero += std::count_if(out, out + frames * 2, [](float sample) { return sample != 0; });
     for (auto& c : _channels) {
         float volume = float(c.volume) / 255;
         if (c.type == kSpeechSoundType)

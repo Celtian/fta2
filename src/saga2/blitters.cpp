@@ -233,12 +233,8 @@ static void drawTileRun(const gPixelMap &target, TileRun run, bool mask) {
 void drawTile(gPixelMap *map, int32 x, int32 y, int32 height, uint8 *srcData, bool mask) {
 	const byte *tilePointer;
 	const byte *readPointer;
-	byte *drawPointer;
 	Point32 drawPoint;
-	int widthCount;
-	int row, col, count, lowBound;
-	int bgRunCount;
-	int fgRunCount;
+	int row, lowBound;
 	const int32 SAGA_ISOTILE_WIDTH = 64;
 	Point16 point(x - 32, y);
 
@@ -260,38 +256,24 @@ void drawTile(gPixelMap *map, int32 x, int32 y, int32 height, uint8 *srcData, bo
 	readPointer = tilePointer;
 	lowBound = MIN((int)(drawPoint.y + height), (int)map->_size.y);
 	for (row = drawPoint.y; row < lowBound; row++) {
-		widthCount = 0;
-		if (row >= 0) {
-			drawPointer = map->_data + drawPoint.x + (row * map->_size.x);
-			col = drawPoint.x;
-			for (;;) {
-				bgRunCount = *readPointer++;
-				widthCount += bgRunCount;
-				if (widthCount >= SAGA_ISOTILE_WIDTH)
-					break;
-
-				drawPointer += bgRunCount;
-				col += bgRunCount;
-				fgRunCount = *readPointer++;
-				widthCount += fgRunCount;
-
-				drawTileRun(*map, {col, fgRunCount, drawPointer, readPointer}, mask);
-
-				readPointer += fgRunCount;
-				drawPointer += fgRunCount;
+		int widthCount = 0;
+		const bool visible = row >= 0;
+		byte *drawPointer = visible ? map->_data + drawPoint.x + row * map->_size.x : nullptr;
+		int col = drawPoint.x;
+		for (;;) {
+			const int background = *readPointer++;
+			widthCount += background;
+			if (widthCount >= SAGA_ISOTILE_WIDTH)
+				break;
+			const int foreground = *readPointer++;
+			widthCount += foreground;
+			if (visible) {
+				drawPointer += background;
+				col += background;
+				drawTileRun(*map, {col, foreground, drawPointer, readPointer}, mask);
+				drawPointer += foreground;
 			}
-		} else {
-			for (;;) {
-				bgRunCount = *readPointer++;
-				widthCount += bgRunCount;
-				if (widthCount >= SAGA_ISOTILE_WIDTH)
-					break;
-
-				fgRunCount = *readPointer++;
-				widthCount += fgRunCount;
-
-				readPointer += fgRunCount;
-			}
+			readPointer += foreground;
 		}
 	}
 

@@ -833,38 +833,25 @@ extern int16 openMindType;
 //  kind of container is appropriate, and also if a container of that
 //  type is already open.
 ContainerNode *CreateContainerNode(ObjectID id, bool open, int16) {
-	ContainerNode   *cn = nullptr;
-	GameObject      *obj = GameObject::objectAddress(id);
-	PlayerActorID   owner;
+	GameObject *obj = GameObject::objectAddress(id);
+	const bool actor = isActor(id);
+	PlayerActorID owner;
+	if (!actorIDToPlayerID(actor ? id : obj->possessor(), owner))
+		owner = ContainerNode::kNobody;
 
-	if (isActor(id)) {
-		if (actorIDToPlayerID(id, owner) == false)
-			owner = ContainerNode::kNobody;
-
-		if (((Actor *)obj)->isDead()) {
-			//  Open dead container for dead actor
-			if (!(cn = g_vm->_cnm->find(owner, ContainerNode::kDeadType)))
-				cn = new ContainerNode(*g_vm->_cnm, id, ContainerNode::kDeadType);
-		} else if (owner != ContainerNode::kNobody) {
-			return OpenMindContainer(owner, open, /*mType*/ openMindType);
-		} else {
+	if (actor && !static_cast<Actor *>(obj)->isDead()) {
+		if (owner == ContainerNode::kNobody)
 			error("Attempt to open non-dead actor as a container");
-		}
-	} else {
-		if (actorIDToPlayerID(obj->possessor(), owner) == false)
-			owner = ContainerNode::kNobody;
-
-		if (!(cn = g_vm->_cnm->find(id, ContainerNode::kPhysicalType)))
-			cn = new ContainerNode(*g_vm->_cnm, id, ContainerNode::kPhysicalType);
+		return OpenMindContainer(owner, open, openMindType);
 	}
 
-	//  If node was successfully created, and we wanted it open, and the owner
-	//  is the center actor or no-actor then make the container window visible.
-	if (cn != nullptr
-	        &&  open
-	        && (owner == getCenterActorID() || owner == ContainerNode::kNobody)) {
+	const auto type = actor ? ContainerNode::kDeadType : ContainerNode::kPhysicalType;
+	ContainerNode *cn = g_vm->_cnm->find(actor ? ObjectID(owner) : id, type);
+	if (!cn)
+		cn = new ContainerNode(*g_vm->_cnm, id, type);
+
+	if (open && (owner == getCenterActorID() || owner == ContainerNode::kNobody))
 		cn->show();
-	}
 
 	return cn;
 }

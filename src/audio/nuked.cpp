@@ -424,42 +424,7 @@ static void OPL3_ChannelUpdateRhythm(opl3_chip *chip, uint8_t data)
     uint8_t chnum;
 
     chip->rhy = data & 0x3f;
-    if (chip->rhy & 0x20)
-    {
-        channel6 = &chip->channel[6];
-        channel7 = &chip->channel[7];
-        channel8 = &chip->channel[8];
-        channel6->out[0] = &channel6->slotz[1]->out;
-        channel6->out[1] = &channel6->slotz[1]->out;
-        channel6->out[2] = &chip->zeromod;
-        channel6->out[3] = &chip->zeromod;
-        channel6->out_cnt = 2;
-        channel7->out[0] = &channel7->slotz[0]->out;
-        channel7->out[1] = &channel7->slotz[0]->out;
-        channel7->out[2] = &channel7->slotz[1]->out;
-        channel7->out[3] = &channel7->slotz[1]->out;
-        channel7->out_cnt = 4;
-        channel8->out[0] = &channel8->slotz[0]->out;
-        channel8->out[1] = &channel8->slotz[0]->out;
-        channel8->out[2] = &channel8->slotz[1]->out;
-        channel8->out[3] = &channel8->slotz[1]->out;
-        channel8->out_cnt = 4;
-        for (chnum = 6; chnum < 9; chnum++)
-        {
-            chip->channel[chnum].chtype = ch_drum;
-        }
-        OPL3_ChannelSetupAlg(channel6);
-        OPL3_ChannelSetupAlg(channel7);
-        OPL3_ChannelSetupAlg(channel8);
-        /* hh, tc, tom, sd, bd: preserve the original key update order. */
-        OPL3_SetDrumKey(channel7->slotz[0], chip->rhy & 0x01);
-        OPL3_SetDrumKey(channel8->slotz[1], chip->rhy & 0x02);
-        OPL3_SetDrumKey(channel8->slotz[0], chip->rhy & 0x04);
-        OPL3_SetDrumKey(channel7->slotz[1], chip->rhy & 0x08);
-        OPL3_SetDrumKey(channel6->slotz[0], chip->rhy & 0x10);
-        OPL3_SetDrumKey(channel6->slotz[1], chip->rhy & 0x10);
-    }
-    else
+    if (!(chip->rhy & 0x20))
     {
         for (chnum = 6; chnum < 9; chnum++)
         {
@@ -468,7 +433,40 @@ static void OPL3_ChannelUpdateRhythm(opl3_chip *chip, uint8_t data)
             OPL3_EnvelopeKeyOff(chip->channel[chnum].slotz[0], egk_drum);
             OPL3_EnvelopeKeyOff(chip->channel[chnum].slotz[1], egk_drum);
         }
+        return;
     }
+    channel6 = &chip->channel[6];
+    channel7 = &chip->channel[7];
+    channel8 = &chip->channel[8];
+    channel6->out[0] = &channel6->slotz[1]->out;
+    channel6->out[1] = &channel6->slotz[1]->out;
+    channel6->out[2] = &chip->zeromod;
+    channel6->out[3] = &chip->zeromod;
+    channel6->out_cnt = 2;
+    channel7->out[0] = &channel7->slotz[0]->out;
+    channel7->out[1] = &channel7->slotz[0]->out;
+    channel7->out[2] = &channel7->slotz[1]->out;
+    channel7->out[3] = &channel7->slotz[1]->out;
+    channel7->out_cnt = 4;
+    channel8->out[0] = &channel8->slotz[0]->out;
+    channel8->out[1] = &channel8->slotz[0]->out;
+    channel8->out[2] = &channel8->slotz[1]->out;
+    channel8->out[3] = &channel8->slotz[1]->out;
+    channel8->out_cnt = 4;
+    for (chnum = 6; chnum < 9; chnum++)
+    {
+        chip->channel[chnum].chtype = ch_drum;
+    }
+    OPL3_ChannelSetupAlg(channel6);
+    OPL3_ChannelSetupAlg(channel7);
+    OPL3_ChannelSetupAlg(channel8);
+    /* hh, tc, tom, sd, bd: preserve the original key update order. */
+    OPL3_SetDrumKey(channel7->slotz[0], chip->rhy & 0x01);
+    OPL3_SetDrumKey(channel8->slotz[1], chip->rhy & 0x02);
+    OPL3_SetDrumKey(channel8->slotz[0], chip->rhy & 0x04);
+    OPL3_SetDrumKey(channel7->slotz[1], chip->rhy & 0x08);
+    OPL3_SetDrumKey(channel6->slotz[0], chip->rhy & 0x10);
+    OPL3_SetDrumKey(channel6->slotz[1], chip->rhy & 0x10);
 }
 
 static void OPL3_ChannelWriteA0(opl3_channel *channel, uint8_t data)

@@ -205,3 +205,8 @@ terrain, sprite/effect and hover routing. Original integer widths, world-record
 stride, copy/search/tie order, RNG calls and imported licence notices are retained.
 No additional upstream source or dependency version is imported. Native probes
 and Python tooling retain their original scenario and catalog traversal order.
+
+The minimum-7.2 pass gives Nuked OPL3's melodic rhythm-register path an early
+return. It preserves channel setup and drum key update order. The SAGA2 changes
+simplify existing container, sensing, combat and rendering routines while
+retaining their upstream licence notices and source revision.

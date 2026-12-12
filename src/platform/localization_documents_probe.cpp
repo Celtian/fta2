@@ -117,6 +117,17 @@ static std::vector<byte> documentPixels(const Saga2::Rect16& box) {
     return result;
 }
 
+static void captureCredits(Saga2::CDocument& document, const Path& output, unsigned script,
+                           bool wide, bool sidebar, Language language, int pagesPerSpread) {
+    if (script != Saga2::resImports->reserved[0])
+        return;
+    for (int page = 0; page < document.pageCount(); page += pagesPerSpread) {
+        document.gotoPage(page);
+        g_platform->capture(output / String::format("credits-%d-%d-%d-%d.ppm",
+                                                    wide, sidebar, int(language), page).c_str());
+    }
+}
+
 unsigned documents(const Path& output, unsigned& screenshots) {
     using namespace Saga2;
     const auto scripts = collectDocumentScripts();
@@ -156,16 +167,7 @@ unsigned documents(const Path& output, unsigned& screenshots) {
                         g_vm->_toolBase->handleMouse(event, 0);
                         ++wheelChecks;
                     };
-                    if (script == resImports->reserved[0]) {
-                        // Capture every credits spread, including fragmented role descriptions.
-                        for (int page = 0; page < document.pageCount(); page += app.numPages) {
-                            document.gotoPage(page);
-                            g_platform->capture(output / String::format("credits-%d-%d-%d-%d.ppm",
-                                                                        wide, sidebar, int(value),
-                                                                        page)
-                                                             .c_str());
-                        }
-                    }
+                    captureCredits(document, output, script, wide, sidebar, value, app.numPages);
                     for (int page = 0; page < document.pageCount(); page += app.numPages) {
                         document.gotoPage(page);
                         const auto incremental = documentPixels(box);
